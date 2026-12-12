@@ -1,4 +1,4 @@
-"""Lip-Sync-Test v2: Mundbilder aus dem ganzen Clip, als zusammenhängende Folge gewählt.
+"""Lip-Sync-Test v3: Mundbilder aus dem ganzen Clip, als zusammenhängende Folge gewählt.
 
 Aufruf (venv aus _tools):
   python -I lipsync_test.py <quelle.mp4> <visem.json> <ton.wav> <ausgabe.mp4> [--landmarks cache.npz] [--strip folge.png]
@@ -131,17 +131,19 @@ def targets(cue_path, audio, n, fps, o, w):
     closed = np.quantile(o, 0.02)
     env = envelope(audio, fps, n)
     to, tw, tww = np.zeros(n), np.zeros(n), np.zeros(n)
+    contact = np.zeros(n, bool)
     for k in range(n):
         lo, hi = int(k / fps * hz), max(int((k + 1) / fps * hz), int(k / fps * hz) + 1)
         mid = (lo + hi) // 2
         to[k] = closed + (fo[mid] - closed) * (0.7 + 0.5 * env[k])  # lautere Stellen öffnen weiter
         tw[k], tww[k] = fw[mid], ww[mid]
-        if np.mean(shape[lo:hi] == "A") >= 0.5 or np.all(shape[lo:hi] == "X"):  # Lippenschluss bleibt hart
+        contact[k] = np.mean(shape[lo:hi] == "A") >= 0.5
+        if contact[k] or np.all(shape[lo:hi] == "X"):  # Lippenschluss bleibt hart
             to[k] = closed
-    return to, tw, tww
+    return to, tw, tww, contact
 
 
-def choose_frames(to, tw, tww, o, w, pose, lips, base_idx, lam=0.2, pose_w=0.3):
+def choose_frames(to, tw, tww, o, w, pose, lips, base_idx, contact, closed_ids, lam=0.2, pose_w=0.3):
     """Viterbi: Quellbild je Ausgabebild. Kosten = Ziel + Kopfneigung + Abweichung vom natürlichen Nachfolger."""
     z = lambda a, ref: (a - ref.mean()) / (ref.std() + 1e-6)
     zo, zw = z(o, o), z(w, w)
@@ -149,13 +151,24 @@ def choose_frames(to, tw, tww, o, w, pose, lips, base_idx, lam=0.2, pose_w=0.3):
     nxt = np.vstack([lips[1:], lips[-1:]])  # natürlicher Nachfolger jedes Bilds
     step = np.median(((lips[1:] - lips[:-1]) ** 2).mean((1, 2)))
     trans = ((nxt[:, None] - lips[None]) ** 2).mean((2, 3)) / (step + 1e-9)  # [i, j]
-    trans = lam * np.minimum(trans, 25.0)
+    # Auch bei einem Schnitt sollen Mundwinkel und Kiefer nur kurze Wege gehen.
+    delta = ((lips[:, None] - lips[None]) ** 2).sum(3).mean(2)
+    trans = lam * np.minimum(trans, 18.0) + 0.30 * delta / .02**2
+    trans += 0.38 * (np.arange(len(o))[:, None] + 1 != np.arange(len(o)))
+    np.fill_diagonal(trans, np.diag(trans) + 0.35)
     N, T = len(o), len(to)
+    forbidden = np.ones(N, bool)
+    if closed_ids:
+        forbidden[closed_ids] = False
     cost = np.zeros(N)
     back = np.zeros((T, N), np.int32)
     for k in range(T):
         data = (zo - z(to[k], o)) ** 2 + tww[k] * (zw - z(tw[k], w)) ** 2
         data = data + pose_w * ((zp - zp[base_idx[k]]) ** 2).sum(1)
+        if to[k] <= np.quantile(o, .04):
+            data += 9 * np.minimum(o / .022, 1)**2
+        if closed_ids and contact[k]:
+            data[forbidden] = np.inf
         if k:
             tot = cost[:, None] + trans
             back[k] = tot.argmin(0)
@@ -173,11 +186,12 @@ def main():
     ap.add_argument("video"); ap.add_argument("visem"); ap.add_argument("audio"); ap.add_argument("out")
     ap.add_argument("--landmarks"); ap.add_argument("--strip"); ap.add_argument("--stats")
     ap.add_argument("--lam", type=float, default=0.2)
+    ap.add_argument("--closed", nargs="+", type=int, help="geprüfte Quellbilder mit Lippenschluss, ab 0")
     a = ap.parse_args()
 
     frames, fps = read_frames(a.video)
     raw, lm_ms = landmarks(a.video, a.landmarks)
-    pts = smooth_time(raw)
+    pts = smooth_time(raw, (1, 6, 1))
     ref = pts[0]
     N = len(frames)
     h, w = frames[0].shape[:2]
@@ -194,11 +208,11 @@ def main():
     n = int(dur * fps)
     pp = list(range(N)) + list(range(N - 2, 0, -1))  # Basisbilder im Ping-Pong
     base_idx = [pp[k % len(pp)] for k in range(n)]
-    to, tw, tww = targets(a.visem, a.audio, n, fps, o, wd)
+    to, tw, tww, contact = targets(a.visem, a.audio, n, fps, o, wd)
     t0 = time.perf_counter()
-    sel = choose_frames(to, tw, tww, o, wd, pose, lips, base_idx, lam=a.lam)
+    sel = choose_frames(to, tw, tww, o, wd, pose, lips, base_idx, contact, a.closed, lam=a.lam)
     t_vit = time.perf_counter() - t0
-    natural = float(np.mean([abs(sel[k] - sel[k - 1]) == 1 for k in range(1, n)]))
+    natural = float(np.mean([sel[k] - sel[k - 1] == 1 for k in range(1, n)]))
 
     # Feste Maske in Normlage: Mund und Kinn über alle Quellbilder, damit sie nicht von Bild zu Bild wechselt
     mask_c = np.zeros((h, w), np.uint8)
@@ -208,8 +222,8 @@ def main():
         poly = np.vstack([(ring - ctr) * 1.45 + ctr, c[CHIN] + (c[CHIN] - ctr) * 0.05])
         cv2.fillConvexPoly(mask_c, cv2.convexHull(poly.astype(np.int32)), 255)
 
-    tmp = Path(a.out).with_suffix(".stumm.mp4")
-    vw = cv2.VideoWriter(str(tmp), cv2.VideoWriter_fourcc(*"mp4v"), fps, (w, h))
+    tmp = Path(a.out).with_suffix(".stumm.mkv")
+    vw = cv2.VideoWriter(str(tmp), cv2.VideoWriter_fourcc(*"FFV1"), fps, (w, h))
     win = None
     t_warp = t_blend = 0.0
     shifts, crops = [], []
@@ -248,7 +262,7 @@ def main():
     vw.release()
     if a.strip:
         cv2.imwrite(a.strip, np.vstack([np.hstack(crops[:12]), np.hstack(crops[12:24])]))
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(tmp), "-i", a.audio, "-c:v", "libx264", "-crf", "18",
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(tmp), "-i", a.audio, "-c:v", "libx264", "-crf", "15",
                     "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", a.out], check=True)
     tmp.unlink()
     sh = np.abs(np.array(shifts)) if shifts else np.zeros((1, 2))

@@ -75,3 +75,26 @@ uv venv --python 3.12 "$d\_tools\venv"; uv pip install --python "$d\_tools\venv\
 # face_landmarker.task und Rhubarb nach _tools laden (siehe CONTEXT.md)
 & "$d\_tools\venv\Scripts\python.exe" -I "$d\scripts\lipsync_test.py" quelle.mp4 visem.json ton.wav ausgabe.mp4 --landmarks cache.npz
 ```
+
+## Dritter Durchlauf
+
+Gleiche Qwen-Tonspuren und gleicher Quellclip. Deutsche CTC-Zeichenzeiten aus dem vorgegebenen Text, heuristischer Vorlauf von 55 ms für P/B und 25 ms sonst. Die Zeichen sind keine phonetische Transkription. Die Auswahl begrenzt den Lippenweg bei Schnitten. FFV1 als Zwischenformat.
+
+Beide Versionen mit check_de.py neu gemessen. Als geschlossen zählt am Zielbild ein Lippenabstand unter 2 % des Augenabstands. Die Zeitmarken stammen aus demselben Modell wie die Steuerung. Damit prüft der Test die Umsetzung, keine unabhängige Lauterkennung. Die Kontaktstreifen zeigen oben v2, unten v3.
+
+| Maß | A v2 | A v3 | B v2 | B v3 |
+|---|---:|---:|---:|---:|
+| M/B/P geschlossen | 6/10 | 9/10 | 4/7 | 7/7 |
+| Lippenweg p95 | 2,17 | 2,07 | 2,52 | 2,35 |
+| Sprünge über 4 % | 3 | 1 | 1 | 2 |
+| RMS gegen Öffnung ohne Versatz | 0,24 | 0,32 | 0,19 | 0,43 |
+
+Modell jonatasgrosman/wav2vec2-large-xlsr-53-german mit config.json, vocab.json und pytorch_model.bin lokal unter _tools/de. Aus dem Testordner in PowerShell ausführen.
+
+~~~powershell
+& 'D:/Projekte/ACC Tauri/output/qwen3-tts-spike/.venv/Scripts/python.exe' -I scripts/align_de.py audio/qwen-de-a.wav audio/qwen-de-b.wav
+foreach($n in 'qwen-de-a','qwen-de-b'){
+    & _tools/venv/Scripts/python.exe -I scripts/lipsync_test.py quelle/pexels-8814493.mp4 audio/$n.v3.json audio/$n.wav ergebnis/$n-v3.mp4 --landmarks _tools/landmarks-8814493.npz --closed 25 61 81 146 147 148 149 214 263 279
+}
+& _tools/venv/Scripts/python.exe -I scripts/check_de.py
+~~~

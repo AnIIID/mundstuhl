@@ -1,0 +1,6 @@
+# Lip-Sync-Skripte
+
+- Aus dem Elternordner starten. Renderer und Prüfung nutzen Python aus der lokalen venv mit -I.
+- align_de.py nutzt die Qwen-venv mit PyTorch und Transformers. WAV und gleichnamige TXT enthalten Ton und wortgetreuen Text.
+- check_de.py vergleicht beide deutschen Fassungen an gemeinsamen CTC-Marken. Die Öffnung ist ein Schätzwert. Kontaktbilder visuell prüfen.
+- Die Quellbildnummern für --closed sind nullbasiert und gelten nur für das jeweils geprüfte Video.
