@@ -1,0 +1,15 @@
+{
+  "bilder": 206,
+  "aufloesung": "540x960",
+  "fps": 25.0,
+  "landmarken_ms": 7.13,
+  "warp_maske_ms": 1.3,
+  "poisson_ms": 7.09,
+  "viterbi_gesamt_ms": 102.6,
+  "anteil_natuerliche_nachfolger": 0.532,
+  "verschiedene_quellbilder": 80,
+  "nachrichten_px_mittel": [
+    1.45,
+    1.52
+  ]
+}

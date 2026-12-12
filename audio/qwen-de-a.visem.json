@@ -1,0 +1,328 @@
+{
+ "metadata": {
+  "quelle": "whisper-wortzeiten + buchstabenregeln",
+  "text": "Guten Morgen! Heute probieren wir etwas Neues aus. Mein Mund bewegt sich passend zu einem Text, den ich nie gesprochen habe."
+ },
+ "mouthCues": [
+  {
+   "start": 0.0,
+   "end": 0.039,
+   "value": "B"
+  },
+  {
+   "start": 0.039,
+   "end": 0.137,
+   "value": "F"
+  },
+  {
+   "start": 0.137,
+   "end": 0.26,
+   "value": "B"
+  },
+  {
+   "start": 0.26,
+   "end": 0.341,
+   "value": "A"
+  },
+  {
+   "start": 0.341,
+   "end": 0.477,
+   "value": "E"
+  },
+  {
+   "start": 0.477,
+   "end": 0.7,
+   "value": "B"
+  },
+  {
+   "start": 0.7,
+   "end": 1.04,
+   "value": "X"
+  },
+  {
+   "start": 1.04,
+   "end": 1.158,
+   "value": "B"
+  },
+  {
+   "start": 1.158,
+   "end": 1.254,
+   "value": "E"
+  },
+  {
+   "start": 1.254,
+   "end": 1.6,
+   "value": "B"
+  },
+  {
+   "start": 1.6,
+   "end": 1.654,
+   "value": "A"
+  },
+  {
+   "start": 1.654,
+   "end": 1.694,
+   "value": "B"
+  },
+  {
+   "start": 1.694,
+   "end": 1.793,
+   "value": "E"
+  },
+  {
+   "start": 1.793,
+   "end": 1.847,
+   "value": "A"
+  },
+  {
+   "start": 1.847,
+   "end": 2.08,
+   "value": "B"
+  },
+  {
+   "start": 2.08,
+   "end": 2.121,
+   "value": "G"
+  },
+  {
+   "start": 2.121,
+   "end": 2.22,
+   "value": "B"
+  },
+  {
+   "start": 2.22,
+   "end": 2.313,
+   "value": "C"
+  },
+  {
+   "start": 2.313,
+   "end": 2.359,
+   "value": "B"
+  },
+  {
+   "start": 2.359,
+   "end": 2.417,
+   "value": "G"
+  },
+  {
+   "start": 2.417,
+   "end": 2.534,
+   "value": "D"
+  },
+  {
+   "start": 2.534,
+   "end": 2.668,
+   "value": "B"
+  },
+  {
+   "start": 2.668,
+   "end": 2.74,
+   "value": "E"
+  },
+  {
+   "start": 2.74,
+   "end": 3.0,
+   "value": "B"
+  },
+  {
+   "start": 3.0,
+   "end": 3.118,
+   "value": "D"
+  },
+  {
+   "start": 3.118,
+   "end": 3.235,
+   "value": "F"
+  },
+  {
+   "start": 3.235,
+   "end": 3.38,
+   "value": "B"
+  },
+  {
+   "start": 3.38,
+   "end": 3.8,
+   "value": "X"
+  },
+  {
+   "start": 3.8,
+   "end": 3.865,
+   "value": "A"
+  },
+  {
+   "start": 3.865,
+   "end": 3.901,
+   "value": "D"
+  },
+  {
+   "start": 3.901,
+   "end": 3.98,
+   "value": "B"
+  },
+  {
+   "start": 3.98,
+   "end": 4.04,
+   "value": "A"
+  },
+  {
+   "start": 4.04,
+   "end": 4.14,
+   "value": "F"
+  },
+  {
+   "start": 4.14,
+   "end": 4.22,
+   "value": "B"
+  },
+  {
+   "start": 4.22,
+   "end": 4.284,
+   "value": "A"
+  },
+  {
+   "start": 4.284,
+   "end": 4.377,
+   "value": "C"
+  },
+  {
+   "start": 4.377,
+   "end": 4.434,
+   "value": "G"
+  },
+  {
+   "start": 4.434,
+   "end": 4.527,
+   "value": "C"
+  },
+  {
+   "start": 4.527,
+   "end": 4.78,
+   "value": "B"
+  },
+  {
+   "start": 4.78,
+   "end": 4.85,
+   "value": "A"
+  },
+  {
+   "start": 4.85,
+   "end": 4.976,
+   "value": "D"
+  },
+  {
+   "start": 4.976,
+   "end": 5.077,
+   "value": "B"
+  },
+  {
+   "start": 5.077,
+   "end": 5.179,
+   "value": "C"
+  },
+  {
+   "start": 5.179,
+   "end": 5.337,
+   "value": "B"
+  },
+  {
+   "start": 5.337,
+   "end": 5.48,
+   "value": "F"
+  },
+  {
+   "start": 5.48,
+   "end": 5.509,
+   "value": "D"
+  },
+  {
+   "start": 5.509,
+   "end": 5.574,
+   "value": "B"
+  },
+  {
+   "start": 5.574,
+   "end": 5.646,
+   "value": "C"
+  },
+  {
+   "start": 5.646,
+   "end": 5.7,
+   "value": "A"
+  },
+  {
+   "start": 5.7,
+   "end": 5.8,
+   "value": "B"
+  },
+  {
+   "start": 5.8,
+   "end": 6.0,
+   "value": "C"
+  },
+  {
+   "start": 6.0,
+   "end": 6.2,
+   "value": "B"
+  },
+  {
+   "start": 6.2,
+   "end": 6.46,
+   "value": "X"
+  },
+  {
+   "start": 6.46,
+   "end": 7.078,
+   "value": "B"
+  },
+  {
+   "start": 7.078,
+   "end": 7.153,
+   "value": "C"
+  },
+  {
+   "start": 7.153,
+   "end": 7.19,
+   "value": "B"
+  },
+  {
+   "start": 7.19,
+   "end": 7.242,
+   "value": "A"
+  },
+  {
+   "start": 7.242,
+   "end": 7.279,
+   "value": "B"
+  },
+  {
+   "start": 7.279,
+   "end": 7.373,
+   "value": "E"
+  },
+  {
+   "start": 7.373,
+   "end": 7.59,
+   "value": "B"
+  },
+  {
+   "start": 7.59,
+   "end": 7.815,
+   "value": "D"
+  },
+  {
+   "start": 7.815,
+   "end": 7.939,
+   "value": "A"
+  },
+  {
+   "start": 7.939,
+   "end": 8.04,
+   "value": "B"
+  },
+  {
+   "start": 8.04,
+   "end": 9.04,
+   "value": "X"
+  }
+ ]
+}

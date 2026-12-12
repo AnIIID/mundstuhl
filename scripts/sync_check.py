@@ -12,7 +12,9 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lipsync_test import landmarks  # noqa: E402
+from lipsync_test import landmarks, MOUTH_RING, INNER  # noqa: E402
+
+LIPS = MOUTH_RING + INNER
 
 
 def rms_per_frame(video, fps, n):
@@ -31,7 +33,12 @@ def main():
         opening = np.linalg.norm(pts[:, 13] - pts[:, 14], axis=1) / eye
         env = rms_per_frame(v, fps, len(opening))
         best = max(((np.corrcoef(np.roll(env, lag), opening)[0, 1], lag) for lag in range(-6, 7)))
-        print(f"{Path(v).name}: r(lag 0)={np.corrcoef(env, opening)[0, 1]:+.3f}  bestes r={best[0]:+.3f} bei {best[1]:+d} Bildern")
+        # Sprungmaß: Weg der Lippenpunkte von Bild zu Bild, relativ zu Augen und Nase, in % des Augenabstands
+        rel = (pts[:, LIPS] - pts[:, [33, 263, 4]].mean(1, keepdims=True)) / eye[:, None, None]
+        step = np.linalg.norm(rel[1:] - rel[:-1], axis=2).mean(1) * 100
+        print(f"{Path(v).name}: r(lag 0)={np.corrcoef(env, opening)[0, 1]:+.3f}  bestes r={best[0]:+.3f} bei {best[1]:+d} Bildern"
+              f" | Lippenweg je Bild: Median {np.median(step):.2f}  p95 {np.quantile(step, .95):.2f}  max {step.max():.2f}"
+              f"  Sprünge>4: {int((step > 4).sum())}/{len(step)}")
 
 
 if __name__ == "__main__":

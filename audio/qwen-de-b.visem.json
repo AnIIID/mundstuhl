@@ -1,0 +1,263 @@
+{
+ "metadata": {
+  "quelle": "whisper-wortzeiten + buchstabenregeln",
+  "text": "Am Wochenende fahren wir an die See, packen Brote ein und bauen eine riesige Sandburg mit Wassergraben."
+ },
+ "mouthCues": [
+  {
+   "start": 0.0,
+   "end": 0.137,
+   "value": "D"
+  },
+  {
+   "start": 0.137,
+   "end": 0.22,
+   "value": "A"
+  },
+  {
+   "start": 0.22,
+   "end": 0.285,
+   "value": "G"
+  },
+  {
+   "start": 0.285,
+   "end": 0.414,
+   "value": "E"
+  },
+  {
+   "start": 0.414,
+   "end": 0.479,
+   "value": "B"
+  },
+  {
+   "start": 0.479,
+   "end": 0.583,
+   "value": "C"
+  },
+  {
+   "start": 0.583,
+   "end": 0.634,
+   "value": "B"
+  },
+  {
+   "start": 0.634,
+   "end": 0.738,
+   "value": "C"
+  },
+  {
+   "start": 0.738,
+   "end": 0.9,
+   "value": "B"
+  },
+  {
+   "start": 0.9,
+   "end": 0.957,
+   "value": "G"
+  },
+  {
+   "start": 0.957,
+   "end": 1.111,
+   "value": "D"
+  },
+  {
+   "start": 1.111,
+   "end": 1.24,
+   "value": "B"
+  },
+  {
+   "start": 1.24,
+   "end": 1.358,
+   "value": "G"
+  },
+  {
+   "start": 1.358,
+   "end": 1.64,
+   "value": "B"
+  },
+  {
+   "start": 1.64,
+   "end": 1.783,
+   "value": "D"
+  },
+  {
+   "start": 1.783,
+   "end": 2.067,
+   "value": "B"
+  },
+  {
+   "start": 2.067,
+   "end": 2.32,
+   "value": "C"
+  },
+  {
+   "start": 2.32,
+   "end": 2.66,
+   "value": "X"
+  },
+  {
+   "start": 2.66,
+   "end": 2.812,
+   "value": "A"
+  },
+  {
+   "start": 2.812,
+   "end": 3.088,
+   "value": "D"
+  },
+  {
+   "start": 3.088,
+   "end": 3.46,
+   "value": "B"
+  },
+  {
+   "start": 3.46,
+   "end": 3.535,
+   "value": "A"
+  },
+  {
+   "start": 3.535,
+   "end": 3.589,
+   "value": "B"
+  },
+  {
+   "start": 3.589,
+   "end": 3.725,
+   "value": "E"
+  },
+  {
+   "start": 3.725,
+   "end": 3.84,
+   "value": "B"
+  },
+  {
+   "start": 3.84,
+   "end": 3.964,
+   "value": "D"
+  },
+  {
+   "start": 3.964,
+   "end": 4.24,
+   "value": "B"
+  },
+  {
+   "start": 4.24,
+   "end": 4.429,
+   "value": "F"
+  },
+  {
+   "start": 4.429,
+   "end": 4.58,
+   "value": "B"
+  },
+  {
+   "start": 4.58,
+   "end": 4.693,
+   "value": "A"
+  },
+  {
+   "start": 4.693,
+   "end": 4.759,
+   "value": "D"
+  },
+  {
+   "start": 4.759,
+   "end": 4.826,
+   "value": "F"
+  },
+  {
+   "start": 4.826,
+   "end": 5.0,
+   "value": "B"
+  },
+  {
+   "start": 5.0,
+   "end": 5.065,
+   "value": "D"
+  },
+  {
+   "start": 5.065,
+   "end": 5.918,
+   "value": "B"
+  },
+  {
+   "start": 5.918,
+   "end": 6.063,
+   "value": "D"
+  },
+  {
+   "start": 6.063,
+   "end": 6.179,
+   "value": "B"
+  },
+  {
+   "start": 6.179,
+   "end": 6.259,
+   "value": "A"
+  },
+  {
+   "start": 6.259,
+   "end": 6.404,
+   "value": "F"
+  },
+  {
+   "start": 6.404,
+   "end": 6.52,
+   "value": "B"
+  },
+  {
+   "start": 6.52,
+   "end": 6.627,
+   "value": "A"
+  },
+  {
+   "start": 6.627,
+   "end": 6.84,
+   "value": "B"
+  },
+  {
+   "start": 6.84,
+   "end": 6.904,
+   "value": "G"
+  },
+  {
+   "start": 6.904,
+   "end": 7.033,
+   "value": "D"
+  },
+  {
+   "start": 7.033,
+   "end": 7.135,
+   "value": "B"
+  },
+  {
+   "start": 7.135,
+   "end": 7.238,
+   "value": "C"
+  },
+  {
+   "start": 7.238,
+   "end": 7.392,
+   "value": "B"
+  },
+  {
+   "start": 7.392,
+   "end": 7.52,
+   "value": "D"
+  },
+  {
+   "start": 7.52,
+   "end": 7.591,
+   "value": "A"
+  },
+  {
+   "start": 7.591,
+   "end": 7.7,
+   "value": "B"
+  },
+  {
+   "start": 7.7,
+   "end": 8.7,
+   "value": "X"
+  }
+ ]
+}

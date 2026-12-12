@@ -1,4 +1,29 @@
-# Befund: Lip Sync durch Visem-Tausch (Konzept 1+5+6), erster Test
+# Befund: Lip Sync durch Visem-Tausch (Konzept 1+5+6)
+
+## Zweiter Durchlauf (v2), 2026-12-12
+
+André hat v1 verworfen: Der Mund sprang, die Lippen bewegten sich kaum. Geändert wurde:
+
+- **Ton:** Qwen3-TTS 1.7B CustomVoice (Sprecherin „serena“), lokal auf der RTX 3060, zwei deutsche Sätze und ein englischer (`scripts\treiberton_qwen.py`).
+- **Mundformen für Deutsch:** Rhubarb lieferte für Deutsch fast nur B/C. Jetzt kommen die Wortzeiten aus Whisper und die Formen aus Buchstabenregeln (`scripts\visem_de.py`). Englisch bleibt bei Rhubarb.
+- **Renderer:** Statt 9 Einzelbildern mit harten Wechseln wählt ein Viterbi-Lauf aus allen 313 Quellbildern eine Folge: nah am Ziel (Öffnung, Breite), ähnliche Kopfneigung wie das Basisbild, bevorzugt der natürliche Nachfolger des vorigen Bilds. Dazu geglättete Landmarken, ein einziger Warp, Nachrichten an der Nase per Phasenkorrelation und eine feste Maske.
+
+| Messung | v1 (Windows-TTS) | v2 (Qwen, deutsch) | Originalclip |
+|---|---|---|---|
+| Lippenweg je Bild, p95 (% Augenabstand) | 6,92 | 2,17 | 2,13 |
+| Sprünge über 4 % | 44 von 249 | 3 von 205 | 5 von 205 |
+| Sync-Indiz r passend / vertauscht | 0,56 / 0,09 | 0,29 / 0,13 | 0,10 |
+| Warp + Poisson, ms je Bild | 6,4 | 8,4 | – |
+
+- Die Bewegung ist jetzt so ruhig wie im Original; rund die Hälfte der Bildwechsel sind echte Nachfolgebilder.
+- Der Mund folgt den Formen: gemessene Öffnung bei Lippenschluss (A) 0,02, bei „a“ (D) 0,09–0,11; bei „u“ (F) ist der Mund schmaler (0,50 gegen 0,56).
+- **Das Sync-Indiz ist schwächer als in v1.** Lautstärke gegen Öffnung passt schlecht zu deutschen Lauten (u, o, i sind laut, aber eng). Ob der Mund zum Ton passt, ist damit nicht belegt; das muss ein Mensch oder SyncNet beurteilen.
+- Der Viterbi-Lauf kennt den ganzen Satz (ca. 100 ms für 8 s). Für Live-Betrieb bräuchte er ein kurzes Vorausschaufenster.
+- Die Sprecherin öffnet den Mund im Clip nie weit; weiter als ihr Maximum kann die Bibliothek nicht.
+
+Ergebnis: `ergebnis\qwen-de-a-lipsync.mp4`, `ergebnis\qwen-de-b-lipsync.mp4`, `ergebnis\qwen-en-a-lipsync.mp4`, Vergleich `ergebnis\qwen-vergleich-links-passend-rechts-vertauscht.mp4`.
+
+## Erster Durchlauf (v1)
 
 Stand 2026-12-12. Quelle ist ein echter Stock-Clip statt H3, weil Kie kein Guthaben hatte (HTTP 402).
 

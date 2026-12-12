@@ -4,8 +4,10 @@ Prototyp für Lip Sync durch Visem-Tausch auf einem fertigen Video: Mundbiblioth
 
 ## Inhalt
 
-- `scripts/lipsync_test.py`: Renderer (Bibliothek wählen, Visemfolge abspielen, Zeiten messen).
-- `scripts/sync_check.py`: Sync-Indiz, Tonlautstärke gegen neu gemessene Mundöffnung.
+- `scripts/lipsync_test.py`: Renderer (Viterbi-Auswahl aus allen Quellbildern, Warp, Poisson, Zeiten messen).
+- `scripts/sync_check.py`: Sync-Indiz (Tonlautstärke gegen Mundöffnung) und Sprungmaß der Lippen.
+- `scripts/treiberton_qwen.py`: Treiberton mit Qwen3-TTS; läuft in der venv `ACC Tauri\output\qwen3-tts-spike\.venv`.
+- `scripts/visem_de.py`: deutsche Mundformen aus Whisper-Wortzeiten; läuft in `ACC Tauri\output\tts-hoertest\asr` (CPU).
 - `scripts/kie_t2v.py`: Quellclip per Kie (Kling 2.6 mit Ton); braucht Kie-Guthaben.
 - `quelle/`, `audio/`, `ergebnis/`: Eingangsclip, TTS-Sätze mit Rhubarb-JSON, Ausgaben.
 - `_tools/`: nicht versioniert (venv Python 3.12, `face_landmarker.task`, Rhubarb 1.14, Landmarken-Cache).
@@ -13,5 +15,6 @@ Prototyp für Lip Sync durch Visem-Tausch auf einem fertigen Video: Mundbiblioth
 ## Konventionen
 
 - Python nur aus `_tools/venv` mit `-I` starten; mediapipe hat keine Wheels für das System-Python 3.14.
-- Rhubarb mit `--extendedShapes GHX` und Dialogtext `-d`; die Formen A–H/X sind die Schlüssel der Bibliothek.
-- Keine 50/50-Überblendung zwischen Visemen, sie erzeugt Doppel-Lippen.
+- Rhubarb mit `--extendedShapes GHX` und Dialogtext `-d` nur für Englisch; für Deutsch `visem_de.py` (gleiches JSON-Format).
+- Keine 50/50-Überblendung zwischen Mundbildern, sie erzeugt Doppel-Lippen.
+- Skripte nie wie ein importiertes Paket nennen (`qwen_tts.py` verdeckte das Paket `qwen_tts`).
