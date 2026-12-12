@@ -1,0 +1,19 @@
+{
+  "bilder": 250,
+  "aufloesung": "540x960",
+  "fps": 25.0,
+  "landmarken_ms": 7.13,
+  "warp_maske_ms": 1.27,
+  "poisson_ms": 5.11,
+  "bibliothek": {
+    "X": 148,
+    "A": 149,
+    "B": 281,
+    "C": 100,
+    "D": 10,
+    "E": 177,
+    "F": 167,
+    "G": 278,
+    "H": 237
+  }
+}
