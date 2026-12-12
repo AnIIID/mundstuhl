@@ -4,3 +4,4 @@
 - align_de.py nutzt die Qwen-venv mit PyTorch und Transformers. WAV und gleichnamige TXT enthalten Ton und wortgetreuen Text.
 - check_de.py vergleicht beide deutschen Fassungen an gemeinsamen CTC-Marken. Die Öffnung ist ein Schätzwert. Kontaktbilder visuell prüfen.
 - Die Quellbildnummern für --closed sind nullbasiert und gelten nur für das jeweils geprüfte Video.
+- client.py ist auf den Clip 8814493 und dessen Fenstergröße abgestimmt. Optional Varianten v4 bis v7 als Argumente übergeben. check_de.py akzeptiert dieselben Versionsnamen.
