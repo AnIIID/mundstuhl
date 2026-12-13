@@ -18,6 +18,7 @@ Prototyp für Lip Sync durch Visem-Tausch auf einem fertigen Video: Mundbiblioth
 - Rhubarb mit `--extendedShapes GHX` und Dialogtext `-d` nur für Englisch; für Deutsch `visem_de.py` (gleiches JSON-Format).
 - Keine 50/50-Überblendung zwischen Mundbildern, sie erzeugt Doppel-Lippen.
 - Skripte nie wie ein importiertes Paket nennen (`qwen_tts.py` verdeckte das Paket `qwen_tts`).
-- `mundstudio.html` und `sprecherin.js`: lokale, stumme Canvas-Probe mit Reglern. Bild 304 aus Pexels 8814493, Ausschnitt ab y=60, Lippenkoordinaten in Bildpixeln.
+- `mundstudio.html`, `sprecherin.js` und `wiedergabe.js`: Canvas mit Videotracking, Mundtextur aus Bild 304, zwei vertonten Beispielen und lokaler deutscher Sprachsynthese.
+- `videodaten.py` exportiert Mundpositionen und V3-Lautzeiten nach `videodaten.js` für den lokalen Browserstart.
 - `mundvergleich.py`: PCA-Gegenprobe mit getrennten Testabschnitten. `mundvergleich.png` zeigt Fotoauswahl, Formsteuerung, Projektion aus Zielpixeln und vierfach verstärkte Formfehler.
 - `freistellung.py`: lokale Maskenprobe mit Landmarken und Farbwerten. Erzeugt `mundmasken.png` und `lippenkante.png` mit fünf Varianten der Oberlippenkante.
