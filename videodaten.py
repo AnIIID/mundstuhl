@@ -1,5 +1,6 @@
 """Exportiert Bildpositionen und Mundzeiten für den direkten file://-Start."""
 import json
+import base64
 from pathlib import Path
 import numpy as np
 
@@ -43,9 +44,18 @@ for key in 'ab':
     base = 'audio/qwen-de-'+key
     data = json.loads((root/(base+'.v3.json')).read_text(encoding='utf8'))
     samples.append(dict(marks=[[round(t,4),c] for t,c in data['metadata']['ctc']],text=data['metadata']['text'],bursts=[[round(t,3),v] for t,v in data['metadata']['ctc'] if v in ('p','b')],
-                        src=base+'.wav',
+                        src='data:audio/wav;base64,'+base64.b64encode((root/(base+'.wav')).read_bytes()).decode(),
                         cues=[[c['start'],c['value']] for c in data['mouthCues']]))
-(root/'videodaten.js').write_text('const tracking='+json.dumps(track.astype(float).round(4).tolist())+
+# Bei erneutem Export die beiden aufgenommenen Sprachproben erhalten.
+output = root/'videodaten.js'
+pose = json.loads((root/'_tools/pose.json').read_text())
+probes = [root/f'_tools/probe{i}.json' for i in range(2)]
+if all(p.exists() for p in probes):
+    pose['probes'] = [json.loads(p.read_text()) for p in probes]
+else:
+    pose['probes'] = json.loads(output.read_text('utf8').split('const poseData=',1)[1])['probes']
+output.write_text('const tracking='+json.dumps(track.astype(float).round(4).tolist())+
     '\nconst anchorsByFrame='+json.dumps(points.astype(float).round(1).tolist())+
     '\nconst tissueModel='+json.dumps(fit(series).round(5).tolist())+
-    '\nconst samples='+json.dumps(samples,ensure_ascii=False)+'\n',encoding='utf8')
+    '\nconst samples='+json.dumps(samples,ensure_ascii=False) +
+    '\nconst poseData='+json.dumps(pose,separators=(',',':'))+'\n',encoding='utf8')

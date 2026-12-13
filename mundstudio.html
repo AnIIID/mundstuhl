@@ -122,6 +122,8 @@ section,figure{min-width:0}
 #mouthPair span{display:block;font:600 13px system-ui;padding:6px 9px}
 #mouthPair:not(.compare) span,#mouthPair:not(.compare) #depthCard{display:none}
 #depthCard span{color:#8ce5c5}
+#mouthPair:has(.poseCard:not([hidden])) #detail{margin-top:0}
+figure:has(.poseCard:not([hidden])) #face{max-height:42vh;object-fit:contain}
 </style>
 <header><h1>Mundstudio</h1><small>11 / LAUTSTUDIO</small></header>
 <main><figure><div id="portrait"><canvas id="face" width="540" height="600"></canvas>
@@ -135,8 +137,12 @@ section,figure{min-width:0}
 <output id="time">0:00</output>
 <select aria-label="Geschwindigkeit" id="speed"><option value=".25">0,25×</option><option value=".5">0,5×</option><option value=".75">0,75×</option><option value="1" selected>1×</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option><option value="2">2×</option></select></footer>
 <div id="transcript" aria-label="Synchroner Sprechtext" hidden></div>
-</div><div id="mouthPair"><div><span>Basis</span><div id="detailBox"><canvas id="detail" width="600" height="300"></canvas><svg class="pullMap" id="detailPull" viewBox="0 0 600 300" aria-hidden="true"></svg></div></div>
-<div id="depthCard" title="Geschätzte Wölbung der Lippenmitte relativ zu den Mundwinkeln"><span>Wölbung · Test</span><canvas id="depthView" width="600" height="300"></canvas></div></div></figure>
+</div><div id="mouthPair"><div><span>A · Basis</span><div id="detailBox"><canvas id="detail" width="600" height="300"></canvas><svg class="pullMap" id="detailPull" viewBox="0 0 600 300" aria-hidden="true"></svg></div></div>
+<div id="depthCard" title="Geschätzte Wölbung der Lippenmitte relativ zu den Mundwinkeln"><span>Wölbung · Test</span><canvas id="depthView" width="600" height="300"></canvas></div>
+<div class="poseCard" hidden><span>B · 3D-stabilisiert</span><canvas id="stable" width="600" height="300"></canvas></div>
+<div class="poseCard" hidden><span>C · Stabilisiert + Mundatlas</span><canvas id="hybrid" width="600" height="300"></canvas></div>
+<div class="poseCard" hidden><span id="refTitle">D · LatentSync</span><canvas id="teacher" width="600" height="300"></canvas></div>
+</div></figure>
 <section>
 <details id="diagnose"><summary>Aufnahmetext &amp; Lautdiagnose</summary>
 <div id="pauseCheck" hidden>
@@ -176,6 +182,9 @@ section,figure{min-width:0}
 <p id="motionError" hidden>Bewegungskarte nicht verfügbar. Prüfe WebGL 2 und die Bilddaten.</p>
 <p id="liquidError" hidden>Verflüssigen braucht WebGL 2. Die Originalansicht bleibt verfügbar.</p>
 <div id="liquidTools">
+<label><input id="comparePose" type="checkbox"> Kopfbewegung vergleichen · A–D</label>
+<button id="focusPose">Bild 147 · Guten Morgen</button>
+<p id="poseInfo" hidden></p>
 <footer><output id="soundLabel"></output><output id="liquidFrame"></output></footer>
 <label for="strength">Stärke <output id="strengthValue">100 %</output></label>
 <input id="strength" type="range" min="0" max="100" value="100">
@@ -200,6 +209,7 @@ section,figure{min-width:0}
 <label for="words">Sprechtext <small id="count"></small></label>
 <textarea id="words" rows="3" maxlength="500" lang="de"></textarea>
 <footer><button id="first">Guten Morgen</button><button id="second">Am Wochenende</button></footer>
+<footer><button id="probe0">Text passend</button><button id="probe1">See … Pack bitte</button></footer>
 <p id="mode"></p>
 <button id="serena">Mit Serena vertonen</button>
 <p id="voiceState" role="status">Dieselbe Stimme wie in beiden Beispielen · lokale Berechnung mit Buchstabenzeiten.</p>

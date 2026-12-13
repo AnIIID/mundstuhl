@@ -84,16 +84,19 @@ const liquidRig=(()=>{
  }`
  const fragment=field+`
  uniform highp sampler2D video;
+ uniform vec2 correction;
  out vec4 color;
  void main(){
    vec2 pix=vec2(gl_FragCoord.x,600.-gl_FragCoord.y);
    vec2 a=skull.zw,b=vec2(-a.y,a.x);
    vec2 d=pix-.5-skull.xy;
+   vec2 offsetPose=correction*(1.-smoothstep(48.,85.,length(d-33.*b)/length(a)));
+   d-=offsetPose;
    vec2 q=vec2(dot(d,a),dot(d,b))/dot(a,a);
    float dist;
    vec2 shift=source(q,dist)-q;
    vec2 size=vec2(textureSize(video,0));
-   vec2 base=pix+vec2(0.,60.);
+   vec2 base=pix+vec2(0.,60.)-offsetPose;
    // Nur an der Kontaktlinie und den beiden Innenkanten die Pixelabdeckung
    // integrieren. Jede Teilprobe entscheidet separat, welche Lippe sichtbar ist.
    if(dist*length(a)<1.5 && shape.w!=0.){
@@ -107,7 +110,7 @@ const liquidRig=(()=>{
      color=sum/16.;
    }else{
      vec2 uv=(base+shift.x*a+shift.y*b)/size;
-     color=all(equal(shift,vec2(0.))) ? texelFetch(video,ivec2(base),0) : textureLod(video,uv,0.);
+     color=all(equal(offsetPose,vec2(0.))) && all(equal(shift,vec2(0.))) ? texelFetch(video,ivec2(base),0) : textureLod(video,uv,0.);
    }
  }`
 
@@ -147,7 +150,7 @@ const liquidRig=(()=>{
   gl.linkProgram(program)
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
   gl.useProgram(program)
-  for(const key of ['skull','shape','edge','chin','lips','faceMove'])loc[key]=gl.getUniformLocation(program,key)
+  for(const key of ['skull','shape','edge','chin','lips','faceMove','correction'])loc[key]=gl.getUniformLocation(program,key)
   loc.buffer=gl.createBuffer()
   gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER,loc.buffer)
   gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER,points.byteLength,gl.STREAM_READ)
@@ -250,6 +253,63 @@ const liquidRig=(()=>{
    -gain*active*mood*eyes*.03,gain*active*eyes*(mood>1?-.024:mood*.016)]
  }
 
+ const compare=$('#comparePose'), info=$('#poseInfo')
+ const stable=$('#stable').getContext('2d'), hybrid=$('#hybrid').getContext('2d'), teacher=$('#teacher').getContext('2d')
+ const refs=poseData.teachers.map(([,src])=>{
+  const img=new Image()
+  img.onload=()=>{if(compare.checked&&!session)drawAt(audio.currentTime)}
+  img.src=src
+  return img
+ })
+ const patch=document.createElement('canvas')
+ patch.width=176;patch.height=112
+ const brush=patch.getContext('2d')
+ function compareFrames(data,t,target,gain,x,y,a,b,opening,dx,change){
+  const i=videoFrame,[sx,sy]=poseData.pose[i]
+  if(gain){
+   gl.uniform2f(loc.correction,sx,sy)
+   gl.drawArrays(gl.TRIANGLES,0,3)
+   gl.uniform2f(loc.correction,0,0)
+   stable.drawImage(surface,x-80,y-7,160,80,0,0,600,300)
+  }else stable.drawImage(zoom.canvas,0,0)
+  hybrid.drawImage(stable.canvas,0,0)
+  let note='Atlas nicht nötig'
+  const wanted=gain?opening+(target[0]-opening)*gain:opening
+  if(wanted>opening*(1+change)+1 && wanted>2 && atlas.naturalWidth){
+   const src=mouthFrames[i], width=src[5]+2*dx
+   let best=Infinity,index=0
+   for(const [j,m] of mouthFrames.entries()){
+    const cost=(m[4]-wanted)**2+.18*(m[5]-width)**2+.25*(m[6]-src[6])**2
+    if(cost<best){best=cost;index=j}
+   }
+   const m=mouthFrames[index],cx=(m[7]+m[9])/2,cy=(m[12]+m[14])/2
+   brush.globalCompositeOperation='copy'
+   brush.drawImage(atlas,index%16*176,Math.floor(index/16)*112,176,112,0,0,176,112)
+   brush.globalCompositeOperation='destination-in'
+   brush.save()
+   brush.translate(cx,cy);brush.scale(m[5]*.72,Math.max(24,m[4]*.5+21))
+   const mask=brush.createRadialGradient(0,0,0,0,0,1)
+   mask.addColorStop(.74,'white');mask.addColorStop(1,'transparent')
+   brush.fillStyle=mask;brush.fillRect(-2,-3,4,6);brush.restore()
+   const p=lipProfile[i],mx=p[0],my=p[42]+.15*(wanted-opening)
+   const scale=limit(width/m[5],.85,1.15)
+   hybrid.save()
+   hybrid.scale(3.75,3.75)
+   hybrid.translate(80+sx,7+sy)
+   hybrid.transform(a,b,-b,a,0,0)
+   hybrid.translate(mx,my)
+   hybrid.scale(scale,limit(wanted/Math.max(1,m[4]),.75,1.25))
+   hybrid.drawImage(patch,-cx,-cy)
+   hybrid.restore()
+   note='Atlasbild '+index
+  }
+  const j=samples.indexOf(data),k=Math.floor(t*25+.0001)
+  teacher.clearRect(0,0,600,300)
+  const available=refs[j]?.naturalWidth&&k<poseData.teachers[j][0]
+  if(available)teacher.drawImage(refs[j],k%16*160,Math.floor(k/16)*80,160,80,0,0,600,300)
+  $('#refTitle').textContent=available?'D · LatentSync · '+k:'D · Keine Referenz'
+  info.textContent='Korrektur '+(gain?Math.hypot(sx,sy):0).toFixed(2)+' px · '+note+' · Öffnung '+opening.toFixed(1)+' → '+wanted.toFixed(1)+' px'
+ }
  let textureFrame=null
  function draw(data,t){
   const waiting=clip.readyState<2||clip.seeking
@@ -292,6 +352,7 @@ const liquidRig=(()=>{
     depthView.drawImage(surface,x-80,y-7,160,80,0,0,600,300)
     gl.uniform4f(loc.lips,corner,tilt,round,0)
    }else depthView.drawImage(screen,x-80,y-7,160,80,0,0,600,300)
+   if(compare.checked)compareFrames(data,t,target,gain,x,y,a,b,opening,dx,change)
    showPoints(x,y,a,b,gain)
    lautRig.display(target,data)
    const limited=target&&gain&&target[0]>Math.min(opening*1.46,opening+5)+1

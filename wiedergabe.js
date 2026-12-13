@@ -242,7 +242,7 @@ function loadTrack(next){
   audio.defaultPlaybackRate=+speed.value
   audio.src=track.src
   $('#download').href=track.src
-  $('#download').download=track.file||track.src.split('/').pop()
+  $('#download').download=track.file||('qwen-de-'+(track===samples[0]?'a':'b')+'.wav')
  }else{audio.removeAttribute('src');audio.load()}
  $('#info').textContent=track?.file|| (track?'Spulen und Tempo gelten für Ton und Bild.':'Wähle eine Aufnahme für die gemeinsame Zeitleiste.')
  if(clip.readyState>=1)clip.currentTime=0
@@ -443,6 +443,10 @@ function switchRenderer(){
  const legacy=renderer.value==='legacy', skin=renderer.value==='skin', motion=renderer.value==='motion'
  $('#motionTools').hidden=$('#mapSettings').hidden=!motion
  const liquid=renderer.value==='liquid'
+ const comparing=liquid&&$('#comparePose').checked
+ for(const card of document.querySelectorAll('.poseCard'))card.hidden=!comparing
+ $('#depthCard').hidden=comparing
+ $('#poseInfo').hidden=!comparing
  $('#mouthPair').classList.toggle('compare',liquid)
  $('#liquidTools').hidden=$('#liquidSettings').hidden=!liquid
  $('#manualControls').hidden=motion||liquid
@@ -478,3 +482,31 @@ $('#first').click()
 window.addEventListener('pagehide',()=>endSpeech())
 photo.src=portrait
 atlas.src='sprecherin.webp'
+
+$('#comparePose').onchange=switchRenderer
+$('#focusPose').onclick=()=>{
+ endSpeech()
+ $('#unwarped').checked=false
+ $('#strength').value=100
+ $('#strength').dispatchEvent(new Event('input'))
+ $('#comparePose').checked=true
+ switchRenderer()
+ const focus=()=>jump(5.88)
+ if(track===samples[0]&&audio.readyState){solo.checked=false;focus()}
+ else{
+  $('#first').click()
+  audio.addEventListener('loadedmetadata',focus,{once:true})
+ }
+}
+for(const i of [0,1]){
+ const btn=$('#probe'+i), take=poseData.probes[i]
+ btn.hidden=!take
+ btn.onclick=()=>{
+  endSpeech()
+  words.value=take.text
+  takes.value=''
+  loadTrack({...take,file:'Serena-Probe-'+(i+1)+'.wav',marked:true,
+   bursts:take.marks.filter(([,c])=>c==='p'||c==='b')})
+  update()
+ }
+}
