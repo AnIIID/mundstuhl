@@ -8,8 +8,9 @@ ROOT = Path(__file__).parent
 HISTORY, HIDDEN, ARMS = 4, 16, 8
 
 
-def extract():
-    p = np.load(ROOT / '_tools/landmarks-8814493.npz')['pts'].astype(float)
+def extract(p=None):
+    if p is None:
+        p = np.load(ROOT / '_tools/landmarks-8814493.npz')['pts'].astype(float)
     axis = (p[:, 263] - p[:, 33]) / 140
     rot = np.stack([axis, np.stack([-axis[:, 1], axis[:, 0]], 1)], 2)
     q = (p - p[:, 2:3]) @ rot / (axis**2).sum(1)[:, None, None]
@@ -24,40 +25,41 @@ def extract():
     return p, rot, q, features.round(3)
 
 
-def fit(x, dy, mode):
+def fit(x, dy, mode, hidden=HIDDEN, arms=ARMS, stride=None, decay=.02, steps=160):
     rng = np.random.default_rng(42)
     size = dy.shape[1]
     # Jeder Kontakt liest ein Merkmal zu einem der vier Zeitpunkte.
-    mask = np.zeros((x.shape[1], HIDDEN), bool)
-    for i in range(HIDDEN):
-        mask[rng.choice(len(mask), ARMS, replace=False), i] = True
+    mask = np.zeros((x.shape[1], hidden), bool)
+    for i in range(hidden):
+        mask[rng.choice(len(mask), arms, replace=False), i] = True
     if mode == 'dense':
         mask[:] = True
     w = rng.normal(0, .18, mask.shape) * mask
-    b = np.zeros(HIDDEN)
-    v = rng.normal(0, .045, (HIDDEN, size))
+    b = np.zeros(hidden)
+    v = rng.normal(0, .045, (hidden, size))
     c = np.zeros(size)
     params = [w, b, v, c]
     m, s = [[np.zeros_like(p) for p in params] for _ in range(2)]
     swaps = 0
-    for step in range(1, 161):
+    stride = stride or size
+    for step in range(1, steps+1):
         h = np.tanh(x @ w + b)
         err = (h @ v + c - dy) / len(x)
         dz = (err @ v.T) * (1 - h*h)
         contact = x.T @ dz
-        grads = [contact*mask + .02*w, dz.sum(0), h.T @ err + .02*v, err.sum(0)]
+        grads = [contact*mask + decay*w, dz.sum(0), h.T @ err + decay*v, err.sum(0)]
         for j, (param, grad) in enumerate(zip(params, grads)):
             m[j] = .9*m[j] + .1*grad
             s[j] = .999*s[j] + .001*grad**2
             param -= .012 * (m[j]/(1-.9**step)) / (np.sqrt(s[j]/(1-.999**step)) + 1e-8)
         if mode == 'search' and step % 20 == 0 and step <= 100:
-            for i in range(HIDDEN):
+            for i in range(hidden):
                 active = np.flatnonzero(mask[:, i])
                 weak = active[np.argmin(abs(w[active, i]))]
                 # Freie Nachbarn in der Zeit bevorzugen. Auswahl nur mit Trainingsfehler.
-                near = np.roll(mask[:, i], size) | np.roll(mask[:, i], -size)
-                near[:size] = mask[size:2*size, i]
-                near[-size:] = mask[-2*size:-size, i]
+                near = np.roll(mask[:, i], stride) | np.roll(mask[:, i], -stride)
+                near[:stride] = mask[stride:2*stride, i]
+                near[-stride:] = mask[-2*stride:-stride, i]
                 scores = np.where(mask[:, i], -1, abs(contact[:, i])*(1+.5*near))
                 new = scores.argmax()
                 mask[weak, i], mask[new, i] = False, True
