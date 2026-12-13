@@ -1,5 +1,7 @@
 # Lip-Sync-Skripte
 
+- Mundstudio.cmd startet studio.py mit der Qwen-venv auf 127.0.0.1:8764. Serena (CustomVoice) und CTC laufen nacheinander. Neue Aufnahmen bleiben im Browser bis zum Neuladen.
+
 - Aus dem Elternordner starten. Renderer und Prüfung nutzen Python aus der lokalen venv mit -I.
 - align_de.py nutzt die Qwen-venv mit PyTorch und Transformers. WAV und gleichnamige TXT enthalten Ton und wortgetreuen Text.
 - check_de.py vergleicht beide deutschen Fassungen an gemeinsamen CTC-Marken. Die Öffnung ist ein Schätzwert. Kontaktbilder visuell prüfen.

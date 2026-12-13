@@ -51,7 +51,43 @@ function update(){
  $('#mode').textContent=track?.file?(track.marked?'Eigene Aufnahme · Lautmarken':'Eigene Aufnahme'):sample()?'Beispielaufnahme · Mundformen nach Tonspur':'Eigener Text · Lautzeiten geschätzt'
  speak.disabled=!source||clip.readyState<2||(!track&&!words.value.trim())
 }
-words.oninput=()=>{endSpeech();loadTrack(sample());update()}
+const takes=$('#takes'), renderVoice=$('#serena'), voiceState=$('#voiceState')
+const localStudio=location.origin==='http://127.0.0.1:8764'
+if(!localStudio){
+ renderVoice.hidden=true
+ voiceState.textContent='Für freie Texte mit Serena das Mundstudio über Mundstudio.cmd starten.'
+}
+const recordings=[]
+function useTake(take){
+ endSpeech()
+ words.value=take.text
+ loadTrack({...take,src:URL.createObjectURL(take.blob)})
+ update()
+}
+takes.onchange=()=>{if(takes.value)useTake(recordings[+takes.value])}
+words.oninput=()=>{takes.value='';endSpeech();loadTrack(sample());update()}
+renderVoice.onclick=async()=>{
+ const text=words.value.trim(), previous=track
+ renderVoice.disabled=true
+ voiceState.textContent='Serena spricht und berechnet die Zeitmarken …'
+ try{
+  const res=await fetch('/serena',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(text)})
+  if(!res.ok)throw Error(res.status===400?'Bitte Zahlen ausschreiben und deutschen Text mit Satzzeichen verwenden.':res.status===409?'Serena ist gerade belegt.':'Vertonung fehlgeschlagen. Prüfe das Serverprotokoll.')
+  const {wav,marks,cues}=await res.json()
+  const blob=new Blob([Uint8Array.from(atob(wav),c=>c.charCodeAt(0))],{type:'audio/wav'})
+  const n=recordings.length+1
+  const take={text,marks,cues,bursts:marks.filter(([,c])=>c==='p'||c==='b'),blob,file:'Serena-'+n+'.wav',marked:true}
+  recordings.push(take)
+  takes.add(new Option(n+' · '+text.slice(0,48),String(n-1)))
+  takes.hidden=false
+  if(words.value.trim()===text&&track===previous){
+   takes.value=String(n-1)
+   useTake(take)
+  }
+  voiceState.textContent='Serena · Aufnahme '+n+' bereit. Die Auswahl bleibt bis zum Neuladen erhalten.'
+ }catch(e){voiceState.textContent=e.message}
+ finally{renderVoice.disabled=false}
+}
 ;['first','second'].forEach((id,i)=>$('#'+id).onclick=()=>{
  words.value=samples[i].text;words.oninput()
 })
@@ -330,6 +366,7 @@ speak.onclick=()=>{
 $('#file').onchange=async e=>{
  const file=e.target.files[0]
  if(!file)return
+ takes.value=''
  e.target.value=''
  stop()
  const next={src:URL.createObjectURL(file),file:file.name,cues:[[0,'X']]}

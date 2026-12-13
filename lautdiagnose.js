@@ -119,8 +119,8 @@
  }
  generate()
  // Getrennt von der Lautpaarstatistik, die lange Abstände auslässt.
- const gaps=samples.map(data=>{
-  const words=data.text.match(/[a-zäöüß]+/gi)
+ function wordGaps(data){
+  const words=data.text.toLowerCase().replaceAll('ß','ss').match(/[a-zäöü]+/g)||[]
   const marks=data.marks.filter(m=>m[1]!=='|')
   let pos=0
   return words.slice(1).flatMap((word,j)=>{
@@ -128,7 +128,8 @@
    const start=marks[pos-1][0],end=marks[pos][0]
    return end-start>=.24-1e-6?[{start,end,label:words[j]+' → '+word}]:[]
   })
- })
+ }
+ const gaps=samples.map(wordGaps)
  const guide=$('#pauseGuide')
  guide.onchange=()=>{if(!session)drawAt(audio.currentTime);syncUI()}
  window.guidePause=(data,t,target)=>{
@@ -147,9 +148,9 @@
   }
   return target
  }
- function showGaps(i){
-  $('#pauseCheck').hidden=!gaps[i]?.length
-  $('#pauseList').replaceChildren(...(gaps[i]||[]).map(g=>{
+ function showGaps(list){
+  $('#pauseCheck').hidden=!list.length
+  $('#pauseList').replaceChildren(...list.map(g=>{
    const row=document.createElement('div'),label=document.createElement('span')
    label.textContent=g.label+' · '+Math.round((g.end-g.start)*1000)+' ms'
    row.append(label)
@@ -162,13 +163,15 @@
    return row
   }))
  }
- let last=-2
+ let last=-2,list=[]
  window.updateDiagnosis=(data,time)=>{
   if(!panel.open)return
   const i=samples.indexOf(data)
-  if(i!==last){
-   last=i
-   showGaps(i)
+  if(data!==last){
+   last=data
+   list=gaps[i]??(data?.blob?wordGaps(data):[])
+   guide.disabled=i<0
+   showGaps(list)
    const sorted=(examples[i]||[]).filter(x=>x.frame).sort((a,b)=>b.frame[3]-a.frame[3])
    $('#weak').replaceChildren(...sorted.slice(0,5).map(x=>{
     const button=document.createElement('button')
@@ -178,7 +181,7 @@
    }))
   }
   const at=Math.floor(time*25+.0001)/25
-  const active=gaps[i]?.findIndex(g=>at>=g.start-.08&&at<=g.end+.16)??-1
+  const active=list.findIndex(g=>at>=g.start-.08&&at<=g.end+.16)
   Array.from($('#pauseList').children).forEach((row,j)=>row.classList.toggle('current',j===active))
   const goal=active>=0&&renderer.value==='liquid'?liquidRig.goal(data,at):null
   const dims=a=>a.slice(0,2).map(x=>x.toFixed(1)).join(' / ')

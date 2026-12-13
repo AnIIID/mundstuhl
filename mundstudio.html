@@ -193,6 +193,9 @@ section,figure{min-width:0}
 <textarea id="words" rows="3" maxlength="500" lang="de"></textarea>
 <footer><button id="first">Guten Morgen</button><button id="second">Am Wochenende</button></footer>
 <p id="mode"></p>
+<button id="serena">Mit Serena vertonen</button>
+<p id="voiceState" role="status">Dieselbe Stimme wie in beiden Beispielen · lokale Berechnung mit Buchstabenzeiten.</p>
+<select hidden id="takes" aria-label="Vertonungen dieser Sitzung"><option value="">Weitere Vertonungen dieser Sitzung</option></select>
 <button id="speak" disabled>▶ Sprechen</button>
 <details open><summary>Audiospur</summary>
 <audio id="sound" controls preload="auto"></audio>
@@ -201,7 +204,7 @@ section,figure{min-width:0}
 <label><span><input type="checkbox" id="solo"> Nur Ton vorhören</span><a id="download" download>Ton herunterladen</a></label>
 <p id="info"></p></details>
 <p id="status" role="status">Video wird geladen …</p>
-<p>Für eigenen Text nutzt das Studio eine lokale deutsche Stimme. Die Live-Stimme lässt sich nicht spulen. Bei längeren Aufnahmen wiederholt sich das Video.</p>
+<p>Ohne Vertonung spricht die Systemstimme live mit geschätzten Zeiten. Bei längeren Aufnahmen wiederholt sich das Video.</p>
 </div>
 <div id="settings" hidden><button id="halt" hidden>■ Sprache stoppen</button><div id="liquidSettings" hidden>
 <footer><small>LAUTPROFIL</small><button id="followSound">Tonspur folgen</button></footer>
