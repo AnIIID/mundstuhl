@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url'
 export default async ({goto,sleep,eval:e,press})=>{
  await goto(new URL('./mundstudio.html',import.meta.url).href)
  await sleep(600)
+ await e("renderer.value='motion';switchRenderer()")
  const summary=await e('('+check.toString()+')()')
  const expected=(await readFile(new URL('./_tools/pred-a.txt',import.meta.url),'utf8')).trim().split(/\s+/).map(Number)
  const actual=await e("soundRig.infer(soundModel.examples[0]).flat()")

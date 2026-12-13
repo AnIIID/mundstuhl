@@ -281,5 +281,5 @@ const motionRig=(()=>{
   surface.addEventListener('webglcontextlost',fail)
   picker.onchange=$('#vectors').onchange=()=>{if(!session)drawAt(audio.currentTime)}
  }
- return {init,draw,plan,predict,lookup}
+ return {init,draw,plan,predict,lookup,targets,soundTargets}
 })()

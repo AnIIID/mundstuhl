@@ -20,10 +20,11 @@ Lokaler Lip-Sync-Versuch mit einem fertigen Video. Erste Messwerte stehen in `BE
 - Skripte nie wie ein importiertes Paket nennen (`qwen_tts.py` verdeckte das Paket `qwen_tts`).
 - `mundstudio.html`, `sprecherin.js` und `wiedergabe.js`: Videotracking, Rendererwahl, zwei vertonte Beispiele und lokale Sprachsynthese.
 - `videodaten.py` exportiert Gesichtsanker, P/B-Marken und V3-Lautzeiten nach `videodaten.js` für den lokalen Browserstart.
-- `mundvergleich.py`: PCA-Gegenprobe mit getrennten Testabschnitten.
-- `freistellung.py`: lokale Maskenprobe mit Landmarken und Farbwerten. Erzeugt `mundmasken.png` und `lippenkante.png` mit fünf Varianten der Oberlippenkante.
+- `mundvergleich.py`: PCA-Gegenprobe.
+- `lippenprofil.py` exportiert Lippenkonturen nach `lippenprofil.js`. `verfluessigen.js` nutzt ausschließlich das aktuelle Videobild. Für `bewegung-video.mjs` gilt dann MUNDSTUDIO_LIQUID=1.
+- `freistellung.py`: Maskenprobe mit Landmarken und Farbwerten.
 - `puppe.js`: Lautsteuerung und alte 2D-Puppe mit Foto 304.
-- `gesichtsdaten.py` exportiert Nasenanker, neun ausgerichtete Gesichter und eingebettete Videobytes nach `gesichtsdaten.js`. So darf WebGL auch beim lokalen Start das Video lesen.
+- `gesichtsdaten.py` exportiert Nasenanker, Atlas und lokales WebGL-Video nach `gesichtsdaten.js`.
 - `gesichtsnetz.js` verformt das Gesicht über ein gemeinsames WebGL-2-Netz. Die Reihenfolge der Texturen und die Kanten in `forms` entsprechen dem Atlas aus `gesichtsdaten.py`.
 - `wiedergabe.js`: Audiodatei als Zeitbasis, 25 Bilder/s. Live-Stimmen liefern keine spulbare Tonspur und nutzen geschätzte Lautzeiten.
 - `avatar.py` exportiert aus Clip und Landmarken die Mundbilder in `sprecherin.webp` und Geometrie in `mundbilder.js`. Beide gemeinsam erneuern.
