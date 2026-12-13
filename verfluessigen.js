@@ -269,7 +269,8 @@ const liquidRig=(()=>{
  const brush=patch.getContext('2d')
  // Ein Abstand zwischen Landmarken kann auch auf geschlossenem Lippenrot liegen.
  // Einmalig den hellen, weniger roten Anteil in der Spaltmitte messen.
- const teeth=toothCounts.map(n=>n/147)
+ // Ältere Avatarpakete ohne Messwerte nur nach Geometrie bewerten.
+ const teeth=typeof toothCounts==='undefined'?mouthFrames.map(()=>1):toothCounts.map(n=>n/147)
  function compareFrames(data,t,target,gain,x,y,a,b,opening,dx,change){
   const i=videoFrame,[sx,sy]=poseData.pose[i]
   if(compare.checked){
