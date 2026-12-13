@@ -126,7 +126,7 @@
   return words.slice(1).flatMap((word,j)=>{
    pos+=words[j].length
    const start=marks[pos-1][0],end=marks[pos][0]
-   return end-start>=.24-1e-6?[{start,end,finalT:marks[pos-1][1]==='t',label:words[j]+' → '+word}]:[]
+   return end-start>=.24-1e-6?[{start,end,label:words[j]+' → '+word}]:[]
   })
  }
  const gaps=samples.map(wordGaps)
@@ -135,15 +135,14 @@
  window.guidePause=(data,t,target)=>{
   const i=samples.indexOf(data)
   if(!target||target.phase==='Vorschau')return target
-  const gap=gaps[i]?.find(g=>t>=g.start-(g.finalT?0:.08)&&t<=g.end+.16)
+  const gap=gaps[i]?.find(g=>t>=g.start-.08&&t<=g.end+.16)
   if(!gap)return target
   const frame=tracks[i][Math.round(t*25)]
   if(!frame)return target
-  // Beim Schluss-T den Zungenverschluss vor der Pausenbewegung erhalten.
-  const u=clamp(Math.min((t-gap.start+(gap.finalT?0:.08))/.08,(gap.end+.16-t)/.12))
+  const u=clamp(Math.min((t-gap.start+.08)/.08,(gap.end+.16-t)/.12))
   const weight=u*u*(3-2*u)
   target.before=target.slice(0,2)
-  if(guide.checked&&weight>0){
+  if(guide.checked){
    for(let j=0;j<2;j++)target[j]+=weight*(frame[j]-target[j])
    target.phase=t<gap.end-.12?'Pause · Vorlage':'Einsatz · Vorlage'
   }

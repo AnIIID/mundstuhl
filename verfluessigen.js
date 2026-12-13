@@ -267,28 +267,22 @@ const liquidRig=(()=>{
  const patch=document.createElement('canvas')
  patch.width=176;patch.height=112
  const brush=patch.getContext('2d')
- // Ein Abstand zwischen Landmarken kann auch auf geschlossenem Lippenrot liegen.
- // Einmalig den hellen, weniger roten Anteil in der Spaltmitte messen.
- // Ältere Avatarpakete ohne Messwerte nur nach Geometrie bewerten.
- const teeth=typeof toothCounts==='undefined'?mouthFrames.map(()=>1):toothCounts.map(n=>n/147)
  function compareFrames(data,t,target,gain,x,y,a,b,opening,dx,change){
   const i=videoFrame,[sx,sy]=poseData.pose[i]
-  if(compare.checked){
-   if(gain){
-    gl.uniform2f(loc.correction,sx,sy)
-    gl.drawArrays(gl.TRIANGLES,0,3)
-    gl.uniform2f(loc.correction,0,0)
-    stable.drawImage(surface,x-80,y-7,160,80,0,0,600,300)
-   }else stable.drawImage(zoom.canvas,0,0)
-   hybrid.drawImage(stable.canvas,0,0)
-  }
+  if(gain){
+   gl.uniform2f(loc.correction,sx,sy)
+   gl.drawArrays(gl.TRIANGLES,0,3)
+   gl.uniform2f(loc.correction,0,0)
+   stable.drawImage(surface,x-80,y-7,160,80,0,0,600,300)
+  }else stable.drawImage(zoom.canvas,0,0)
+  hybrid.drawImage(stable.canvas,0,0)
   let note='Atlas nicht nötig'
   const wanted=gain?opening+(target[0]-opening)*gain:opening
   if(wanted>opening*(1+change)+1 && wanted>2 && atlas.naturalWidth){
    const src=mouthFrames[i], width=src[5]+2*dx
    let best=Infinity,index=0
    for(const [j,m] of mouthFrames.entries()){
-    const cost=36*Math.max(0,.65-teeth[j])**2+(m[4]-wanted)**2+.18*(m[5]-width)**2+.25*(m[6]-src[6])**2
+    const cost=(m[4]-wanted)**2+.18*(m[5]-width)**2+.25*(m[6]-src[6])**2
     if(cost<best){best=cost;index=j}
    }
    const m=mouthFrames[index],cx=(m[7]+m[9])/2,cy=(m[12]+m[14])/2
@@ -302,30 +296,22 @@ const liquidRig=(()=>{
    brush.fillStyle=mask;brush.fillRect(-2,-3,4,6);brush.restore()
    const p=lipProfile[i],mx=p[0],my=p[42]+.15*(wanted-opening)
    const scale=limit(width/m[5],.85,1.15)
-   const opacity=limit((wanted-opening*(1+change)-1)/2,0,1)*limit((wanted-2)/2,0,1)
-   function applyMouth(ctx,zoomed){
-    ctx.save()
-    ctx.globalAlpha=opacity
-    if(zoomed)ctx.scale(3.75,3.75)
-    ctx.translate(zoomed?80+sx:x,zoomed?7+sy:y)
-    ctx.transform(a,b,-b,a,0,0)
-    ctx.translate(mx,my)
-    ctx.scale(scale,limit(wanted/Math.max(1,m[4]),.75,1.25))
-    ctx.drawImage(patch,-cx,-cy)
-    ctx.restore()
-   }
-   applyMouth(out,false)
-   if(compare.checked)applyMouth(hybrid,true)
+   hybrid.save()
+   hybrid.scale(3.75,3.75)
+   hybrid.translate(80+sx,7+sy)
+   hybrid.transform(a,b,-b,a,0,0)
+   hybrid.translate(mx,my)
+   hybrid.scale(scale,limit(wanted/Math.max(1,m[4]),.75,1.25))
+   hybrid.drawImage(patch,-cx,-cy)
+   hybrid.restore()
    note='Atlasbild '+index
   }
-  if(!compare.checked)return note
   const j=samples.indexOf(data),k=Math.floor(t*25+.0001)
   teacher.clearRect(0,0,600,300)
   const available=refs[j]?.naturalWidth&&k<poseData.teachers[j][0]
   if(available)teacher.drawImage(refs[j],k%16*160,Math.floor(k/16)*80,160,80,0,0,600,300)
   $('#refTitle').textContent=available?'D · LatentSync · '+k:'D · Keine Referenz'
   info.textContent='Korrektur '+(gain?Math.hypot(sx,sy):0).toFixed(2)+' px · '+note+' · Öffnung '+opening.toFixed(1)+' → '+wanted.toFixed(1)+' px'
-  return note
  }
  let textureFrame=null
  const chart=$('#liquidCurve').getContext('2d')
@@ -352,23 +338,14 @@ const liquidRig=(()=>{
   motionRig.graph(chart,k,n,i=>wanted[i-k+25],i=>result[i-k+25])
   const px=v=>v.toFixed(1).replace('.',',')
   $('#liquidGap').value=px(wanted[25])+' → '+px(result[25])+' px'
-  $('#liquidLegend strong').textContent=raw.checked||!gain?'Original':'Basisverformung'
+  $('#liquidLegend strong').textContent=raw.checked||!gain?'Original':'Verformung'
  }
- let useVideoFrame=!!window.VideoFrame
  function draw(data,t){
   const waiting=clip.readyState<2||clip.seeking
   // Während des Decoderwechsels die letzte Textur mit ihren Ankern behalten.
   if(waiting&&(!session?.audio||textureFrame===null||raw.checked||!+strength.value))return
   if(waiting)videoFrame=textureFrame
-  // Manche Decoder erlauben nur die direkte Übergabe des Videoelements.
-  let frame=null
-  if(!waiting&&useVideoFrame){
-   try{frame=new VideoFrame(clip)}
-   catch(err){
-    useVideoFrame=false
-    console.warn('Mundstudio verwendet das Video direkt',err)
-   }
-  }
+  const frame=!waiting&&window.VideoFrame?new VideoFrame(clip):null
   try{
    if(frame)videoFrame=limit(Math.round(frame.timestamp/40000),0,lipProfile.length-1)
    // Das Video wiederholt sich. Nur die Geometrie folgt seinem Zeitstempel.
@@ -404,12 +381,12 @@ const liquidRig=(()=>{
     depthView.drawImage(surface,x-80,y-7,160,80,0,0,600,300)
     gl.uniform4f(loc.lips,corner,tilt,round,0)
    }else depthView.drawImage(screen,x-80,y-7,160,80,0,0,600,300)
-   const atlasNote=compareFrames(data,t,target,gain,x,y,a,b,opening,dx,change)
+   if(compare.checked)compareFrames(data,t,target,gain,x,y,a,b,opening,dx,change)
    showPoints(x,y,a,b,gain)
    drawCurve(data,t,target,gain,opening,change)
    lautRig.display(target,data)
    const limited=target&&gain&&target[0]>Math.min(opening*1.46,opening+5)+1
-   $('#liquidFrame').value='Bild '+videoFrame+' · '+(!gain?'Original':atlasNote.startsWith('Atlasbild')?atlasNote:limited?'Öffnung begrenzt':'Verformt')
+   $('#liquidFrame').value='Bild '+videoFrame+' · '+(!gain?'Original':limited?'Öffnung begrenzt':'Verformt')
   }finally{frame?.close()}
  }
  function disabled(){

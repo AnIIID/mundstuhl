@@ -28,16 +28,5 @@ for i, pts in enumerate(p):
     rows.append([nose[0],nose[1]-60,angle,scale,gap,width,yaw,*q[[61,291,13,14]].flatten()])
 video.release()
 assert cv2.imwrite(str(root/'sprecherin.webp'),atlas,[cv2.IMWRITE_WEBP_QUALITY,96])
-# Zahnflächen vorab messen. Bei file:// sperrt Chrome den Pixelzugriff.
-decoded = cv2.imread(str(root/'sprecherin.webp'))
-frames = np.round(rows,4).tolist()
-counts = []
-for i, m in enumerate(frames):
-    x = i%16*176 + int((m[7]+m[9])/2+.5)
-    y = i//16*112 + int((m[12]+m[14])/2+.5)
-    patch = decoded[y-3:y+4,x-10:x+11].astype(np.int16)
-    green = patch[:,:,1]
-    counts.append(int(np.count_nonzero((green>100) & (patch[:,:,2]-green<58))))
-(root/'mundbilder.js').write_text('const mouthFrames='+json.dumps(frames,separators=(',',':'))+
-    '\nconst toothCounts='+json.dumps(counts)+'\n')
+(root/'mundbilder.js').write_text('const mouthFrames='+json.dumps(np.round(rows,4).tolist(),separators=(',',':'))+'\n')
 print(np.percentile(np.array(rows)[:,4:7],[0,10,50,90,100],axis=0))

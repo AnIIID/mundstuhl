@@ -318,14 +318,6 @@ for(const [id,n] of [['prev',-1],['next',1]])$('#'+id).onclick=()=>{
 function fail(err){endSpeech('Wiedergabe fehlgeschlagen');message.textContent=err.message||err.error||'Datei nicht abspielbar'}
 function animate(s){
  if(s!==session)return
- try{advancePlayback(s)}
- catch(err){
-  console.error('Mundstudio: Bildwiedergabe',err)
-  if(session===s)fail(new Error('Bildwiedergabe gestoppt: '+err.message))
- }
-}
-function advancePlayback(s){
- if(s!==session)return
  lautRig.sampleEnd()
  if(s!==session)return
  const t=s.utterance?(performance.now()-s.origin)*s.utterance.rate/1000:audio.currentTime
@@ -350,7 +342,7 @@ function advancePlayback(s){
  }
  syncUI()
  // In verdeckten Fenstern kann Chrome requestAnimationFrame stark drosseln.
- if(natural.selected||(s.audio&&renderer.value==='liquid'))s.timer=setTimeout(()=>animate(s),15)
+ if(natural.selected)s.timer=setTimeout(()=>animate(s),15)
  else s.animation=requestAnimationFrame(()=>animate(s))
 }
 function run(s){
