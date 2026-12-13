@@ -342,7 +342,7 @@ function animate(s){
  }
  syncUI()
  // In verdeckten Fenstern kann Chrome requestAnimationFrame stark drosseln.
- if(natural.selected)s.timer=setTimeout(()=>animate(s),15)
+ if(natural.selected||(s.audio&&renderer.value==='liquid'))s.timer=setTimeout(()=>animate(s),15)
  else s.animation=requestAnimationFrame(()=>animate(s))
 }
 function run(s){
