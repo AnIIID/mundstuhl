@@ -13,13 +13,39 @@ track = np.column_stack((center[:,0], center[:,1]-60,
 # Wangen, Kinn, Kieferwinkel, Brauen, Oberlider, innere Lippen
 points = p[:, [205,425,152,172,397,105,334,159,386,13,14]].copy()
 points[:,:,1] -= 60
+# Wie folgen Kinn und Wangen einer Änderung von Öffnung und Breite?
+# Nur Differenzen aus kurzen Abschnitten, um Kopfdrift zu reduzieren.
+profile = np.array(json.loads((root/'lippenprofil.js').read_text('utf8').split('=',1)[1]))
+axis = eyes.astype(float)/140
+rot = np.stack([axis, np.stack([-axis[:, 1], axis[:, 0]], 1)], 2)
+q = (p-p[:,2:3]) @ rot / (axis**2).sum(1)[:,None,None]
+gap = profile[:,[33,39,43,43,47,53]].mean(1)
+series = np.column_stack((gap, q[:,291,0]-q[:,61,0], q[:,152,1], q[:,[205,425],1].mean(1)))
+
+
+def steps(part):
+    return np.vstack([part[k:]-part[:-k] for k in (1,2,3,4)])
+
+
+def fit(part):
+    diff = steps(part)
+    x = diff[:,:2]
+    return np.linalg.solve(x.T@x + np.eye(2)*10, x.T@diff[:,2:])
+
+
+split = len(p)*4//5
+test = steps(series[split:])
+for label, coeff in [('old', np.array([[.48,0.],[0.,0.]])), ('fit', fit(series[:split]))]:
+    print(label, 'MAE chin/cheek', abs(test[:,:2]@coeff-test[:,2:]).mean(0).round(3))
+print('fit all', fit(series))
 samples = []
 for key in 'ab':
     base = 'audio/qwen-de-'+key
     data = json.loads((root/(base+'.v3.json')).read_text(encoding='utf8'))
-    samples.append(dict(text=data['metadata']['text'],bursts=[[round(t,3),v] for t,v in data['metadata']['ctc'] if v in ('p','b')],
+    samples.append(dict(marks=[[round(t,4),c] for t,c in data['metadata']['ctc']],text=data['metadata']['text'],bursts=[[round(t,3),v] for t,v in data['metadata']['ctc'] if v in ('p','b')],
                         src=base+'.wav',
                         cues=[[c['start'],c['value']] for c in data['mouthCues']]))
 (root/'videodaten.js').write_text('const tracking='+json.dumps(track.astype(float).round(4).tolist())+
     '\nconst anchorsByFrame='+json.dumps(points.astype(float).round(1).tolist())+
+    '\nconst tissueModel='+json.dumps(fit(series).round(5).tolist())+
     '\nconst samples='+json.dumps(samples,ensure_ascii=False)+'\n',encoding='utf8')

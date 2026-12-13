@@ -13,11 +13,11 @@ REPO = 'wissemkarous/lipreading'
 REV = '47cb2c164c2403aad27d7c6fcb349087647b613f'
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / 'scripts'))
-from lipsync_test import landmarks
-from bewegung import extract
 
 
 def collect():
+    from lipsync_test import landmarks
+    from bewegung import extract
     CACHE.mkdir(exist_ok=True)
     with urllib.request.urlopen(f'https://huggingface.co/api/datasets/{REPO}/revision/{REV}', timeout=30) as res:
         files = sorted(i['rfilename'] for i in json.load(res)['siblings']
