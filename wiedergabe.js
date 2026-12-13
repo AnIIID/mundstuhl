@@ -89,10 +89,66 @@ function poseAt(cues,t,i=0){
 const audio=$('#sound'),seek=$('#seek'),solo=$('#solo'),speed=$('#speed')
 let track=null,dragging=false,resume=false
 const clock=t=>Math.floor(t/60)+':'+(t%60).toFixed(2).padStart(5,'0')
+const transcript=$('#transcript')
+let shownMarks, textFrames=[], highlighted=null
+function buildTranscript(data){
+ shownMarks=data?.marks
+ textFrames=[]
+ highlighted=null
+ transcript.replaceChildren()
+ transcript.scrollTop=0
+ transcript.hidden=!shownMarks
+ if(!shownMarks)return
+ const raw=shownMarks.map(([,c])=>c).join('').replaceAll('|',' ').trim()
+ const letters=str=>str.toLowerCase().replace(/[^a-zäöüß0-9]/g,'')
+ const text=data.text&&letters(data.text)===letters(raw)?data.text:raw
+ const nodes=[]
+ for(const part of text.split(/([a-zäöüß0-9]+)/i)){
+  if(!letters(part)){transcript.append(part);continue}
+  const word=document.createElement('span')
+  transcript.append(word)
+  for(const c of part){
+   const char=document.createElement('span')
+   char.textContent=c
+   word.append(char)
+   nodes.push({word,char})
+  }
+ }
+ let index=0
+ // CTC-Zeitpunkte sind Anker. Die Grenze liegt zwischen zwei Ankern.
+ // Worttrenner halten die Anzeige in Sprechpausen frei.
+ shownMarks.forEach(([time,c],i)=>{
+  const node=c==='|'?null:nodes[index++]
+  if(node&&!data.utterance)node.char.dataset.time=time
+  const previous=shownMarks[i-1]?.[0]??time-.12
+  textFrames.push({start:Math.max(time-.1,(previous+time)/2),end:time+.14,node})
+ })
+}
+function followText(data,t){
+ if(data?.marks!==shownMarks)buildTranscript(data)
+ const frame=textFrames.findLast(f=>f.start<=t)
+ const next=frame&&t<frame.end&&t<(data?.utterance?Infinity:audio.duration)?frame.node:null
+ if(next===highlighted)return
+ highlighted?.word.classList.remove('current')
+ highlighted?.char.classList.remove('letter')
+ highlighted=next
+ if(!next)return
+ next.word.classList.add('current')
+ next.char.classList.add('letter')
+ const box=transcript.getBoundingClientRect(),r=next.char.getBoundingClientRect()
+ if(r.top<box.top||r.bottom>box.bottom)transcript.scrollTop+=r.top-box.top-(box.height-r.height)/2
+}
+transcript.onclick=e=>{
+ if(track&&e.target.dataset.time){
+  endSpeech('Einzelbild')
+  jump(+e.target.dataset.time)
+ }
+}
 function syncUI(){
  const live=session?.utterance
- const d=track?audio.duration:clip.duration
- const t=track?audio.currentTime:clip.currentTime
+ const d=live?session.cues.at(-1)[0]:track?audio.duration:clip.duration
+ const t=live?(session.origin?(performance.now()-session.origin)*live.rate/1000:0):track?audio.currentTime:clip.currentTime
+ followText(live?session:track,t)
  seek.max=Number.isFinite(d)?d:1
  if(!dragging)seek.value=t
  $('#time').value=clock(t)+' / '+clock(+seek.max)
@@ -259,7 +315,7 @@ speak.onclick=()=>{
  const voice=synth?.getVoices().find(v=>v.localService&&v.lang.startsWith('de'))
  if(!voice){message.textContent='Keine lokale deutsche Stimme verfügbar.';return}
  const text=words.value.trim(),u=new SpeechSynthesisUtterance(text)
- const s=session={...estimate(text),voice,utterance:u}
+ const s=session={...estimate(text),text,voice,utterance:u}
  u.voice=voice;u.lang=voice.lang;u.rate=+speed.value
  u.onstart=()=>run(s)
  u.onend=()=>{if(session===s){endSpeech('Fertig');choose(poses.M)}}

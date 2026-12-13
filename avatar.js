@@ -82,6 +82,8 @@ $('#marks').onchange=async e=>{
    Array.isArray(row)&&Number.isFinite(row[0])&&row[0]>=0&&row[0]<=audio.duration+.1&&
    (!i||row[0]>=ctc[i-1][0])&&typeof row[1]==='string'&&/^[a-zäöüß|]$/.test(row[1]))))throw Error()
   target.cues=cues;target.marked=true;target.path=null;target.marks=ctc
+  target.text=typeof metadata?.text==='string'?metadata.text:''
+  syncUI()
   $('#mode').textContent='Eigene Aufnahme · '+mouthCues.length+' Lautmarken'
   drawAt(audio.currentTime)
  }catch{if(track===target)message.textContent='Lautmarken prüfen (Rhubarb JSON, Zeiten innerhalb der Aufnahme).'}
