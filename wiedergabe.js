@@ -15,6 +15,7 @@ function present(identity){
  const [x,y,angle,scale]=tracking[videoFrame]
  out.drawImage(clip,0,60,540,600,0,0,540,600)
  if(!identity){
+  deform(videoFrame,scale)
   brush.globalCompositeOperation='copy'
   brush.drawImage(face,208,296,180,116,0,0,2,2)
   brush.globalCompositeOperation='destination-in'
@@ -26,8 +27,8 @@ function present(identity){
 }
 function ready(){
  if(!source||clip.readyState<2)return
- speak.disabled=!words.value.trim()
- if(!session){message.textContent='Bereit · Video ohne Originalton';render()}
+ update()
+ if(!session){message.textContent='Bereit · Video ohne Originalton';drawAt(audio.currentTime)}
 }
 clip.onloadeddata=ready
 clip.onerror=()=>message.textContent='Das Quellvideo konnte nicht geladen werden.'
@@ -47,17 +48,17 @@ function update(){
  $('#mode').textContent=sample()?'Beispielaufnahme · Mundformen nach Tonspur':'Eigener Text · Lautzeiten geschätzt'
  speak.disabled=!source||clip.readyState<2||!words.value.trim()
 }
-words.oninput=()=>{endSpeech();update()}
+words.oninput=()=>{endSpeech();loadTrack(sample());update()}
 ;['first','second'].forEach((id,i)=>$('#'+id).onclick=()=>{
  words.value=samples[i].text;words.oninput()
 })
-$('#first').click()
+
 synth?.getVoices()
 
 const shapes={A:poses.M,X:poses.M,B:[23,99,4,1,-3,75,0],C:[58,100,6,2,-1,88,0],
  D:poses.A,E:poses.O,F:poses.U,G:[12,96,0,0,-4,88,0],H:poses.I}
 function estimate(text){
- const cues=[],anchors=new Map()
+ const cues=[],anchors=new Map(),bursts=[]
  let t=0
  for(const m of text.toLowerCase().matchAll(/[a-zäöüß]+|\d+|[.,!?:;]/g)){
   anchors.set(m.index,t)
@@ -65,12 +66,13 @@ function estimate(text){
    const code=/[.,!?:;]/.test(letter)?'X':/[mbp]/.test(letter)?'A':
     /[fv]/.test(letter)?'G':/au|[uü]|sch/.test(letter)?'F':/[oö]/.test(letter)?'E':
     /i/.test(letter)?'H':letter==='a'?'D':letter==='e'?'C':'B'
+   if(letter==='p'||letter==='b')bursts.push([t,letter])
    cues.push([t,code])
    t+=code==='X'?.22:/[aeiouäöü]/.test(letter)?.098:.059
   }
  }
  cues.push([t,'X'])
- return {cues,anchors}
+ return {cues,anchors,bursts}
 }
 function poseAt(cues,t){
  let i=0
@@ -80,60 +82,178 @@ function poseAt(cues,t){
  const k=clamp(1-(next[0]-t)/Math.min(.075,(next[0]-cues[i][0])*.8))
  return a.map((v,j)=>v+(shapes[next[1]][j]-v)*k*k*(3-2*k))
 }
+const audio=$('#sound'),seek=$('#seek'),solo=$('#solo'),speed=$('#speed')
+let track=null,dragging=false,resume=false
+const clock=t=>Math.floor(t/60)+':'+(t%60).toFixed(2).padStart(5,'0')
+function syncUI(){
+ const live=session?.utterance
+ const d=track?audio.duration:clip.duration
+ const t=track?audio.currentTime:clip.currentTime
+ seek.max=Number.isFinite(d)?d:1
+ if(!dragging)seek.value=t
+ $('#time').value=clock(t)+' / '+clock(+seek.max)
+ $('#toggle').textContent=session?'Ⅱ Pause':track?'▶ Start':'▶ Video'
+ for(const id of ['seek','prev','next','toggle','speed'])$('#'+id).disabled=!!live
+ $('#halt').hidden=!session
+ speak.textContent=session?'■ Stopp':track&&!sample()?'▶ Aufnahme starten':'▶ Sprechen'
+}
 function endSpeech(note='Gestoppt'){
+ cancelAnimationFrame(probeFrame)
+ if(note!=='Pause'){puff=0;$('#phase').value=''}
  const s=session
  if(!s)return
  session=null
- $('#halt').hidden=true
- clearTimeout(s.animation)
+ cancelAnimationFrame(s.animation)
  clip.pause()
- if(s.audio)s.audio.pause()
- else synth.cancel()
+ if(s.utterance)synth.cancel()
+ if(!audio.paused)audio.pause()
  message.textContent=note
- speak.textContent='▶ Sprechen'
+ syncUI()
 }
-function playFrame(s){
+function loadTrack(next){
+ if(track?.file)URL.revokeObjectURL(track.src)
+ track=next
+ audio.hidden=$('#download').hidden=solo.parentElement.hidden=!track
+ solo.checked=false
+ if(track){
+  audio.defaultPlaybackRate=+speed.value
+  audio.src=track.src
+  $('#download').href=track.src
+  $('#download').download=track.file||track.src.split('/').pop()
+ }else{audio.removeAttribute('src');audio.load()}
+ $('#info').textContent=track?.file|| (track?'Spulen und Tempo gelten für Ton und Bild.':'Wähle eine Aufnahme für die gemeinsame Zeitleiste.')
+ if(clip.readyState>=1)clip.currentTime=0
+ syncUI()
+}
+function drawAt(t){
+ videoFrame=Math.min(tracking.length-1,Math.floor((clip.currentTime+.0001)*25))
+ if(track)articulation(track,t)
+ if(source)render()
+}
+clip.onseeked=()=>{if(!session&&!(track&&solo.checked))drawAt(audio.currentTime)}
+clip.onloadedmetadata=syncUI
+audio.onloadedmetadata=()=>{audio.playbackRate=+speed.value;syncUI()}
+audio.onratechange=()=>{
+ if(!track)return
+ clip.playbackRate=audio.playbackRate
+ if(![...speed.options].some(o=>+o.value===audio.playbackRate))
+  speed.add(new Option(audio.playbackRate+'×',audio.playbackRate))
+ speed.value=[...speed.options].find(o=>+o.value===audio.playbackRate).value
+}
+speed.onchange=()=>{clip.playbackRate=audio.playbackRate=+speed.value}
+function align(t){
+ if(!clip.duration)return
+ clip.currentTime=t%clip.duration
+}
+function jump(t){
+ const at=Math.min(+seek.max,Math.max(0,t))
+ if(track)audio.currentTime=at
+ if(!track||!solo.checked)align(at)
+ syncUI()
+}
+audio.onseeking=()=>{if(track&&!solo.checked)align(audio.currentTime);syncUI()}
+seek.onpointerdown=()=>{dragging=true;resume=!!session;endSpeech('Pause')}
+seek.oninput=()=>jump(+seek.value)
+function release(){
+ if(!dragging)return
+ dragging=false
+ if(resume)startMedia()
+ syncUI()
+}
+window.addEventListener('pointerup',release)
+window.addEventListener('pointercancel',release)
+for(const [id,n] of [['prev',-1],['next',1]])$('#'+id).onclick=()=>{
+ endSpeech('Einzelbild');jump(+seek.value+n/25)
+}
+function fail(err){endSpeech('Wiedergabe fehlgeschlagen');message.textContent=err.message||err.error||'Datei nicht abspielbar'}
+function animate(s){
+ if(s!==session)return
+ const t=s.utterance?(performance.now()-s.origin)*s.utterance.rate/1000:audio.currentTime
+ if(!track||!solo.checked){
+  if(track&&clip.duration&&Math.abs(t%clip.duration-clip.currentTime)>.085&&!clip.seeking)align(t)
+  if(s.utterance)articulation(s,t)
+  drawAt(t)
+ }
+ syncUI()
+ s.animation=requestAnimationFrame(()=>animate(s))
+}
+function run(s){
  if(session!==s)return
- const t=s.audio?s.audio.currentTime:(performance.now()-s.origin)/1000
- videoFrame=Math.min(tracking.length-1,Math.floor(clip.currentTime*25))
- values=poseAt(s.cues,t)
- render()
- s.animation=setTimeout(()=>playFrame(s),30)
+ s.origin=performance.now()
+ if(track&&!solo.checked)align(audio.currentTime)
+ if(!track||!solo.checked)clip.play().catch(e=>{if(session===s)fail(e)})
+ message.textContent=s.utterance?s.voice.name+' · geschätzte Lautzeiten':track&&solo.checked?'Nur Ton':'Wiedergabe'
+ animate(s)
 }
-$('#halt').onclick=()=>speak.click()
-speak.onclick=()=>{
- if(session){endSpeech();choose(poses.M);return}
+audio.onplay=()=>{
+ if(!track||audio.paused)return
  stop()
- const text=words.value.trim(),demo=sample()
- const s=session=demo?{cues:demo.cues,audio:new Audio(demo.src)}:estimate(text)
- $('#halt').hidden=false
- speak.textContent='■ Stopp'
- message.textContent='Starte Wiedergabe …'
- const fail=err=>{if(session===s)endSpeech('Wiedergabe fehlgeschlagen. '+(err.message||err.error||'Prüfe die Mediendateien.'))}
- const finish=()=>{if(session===s){endSpeech('Fertig');choose(poses.M)}}
- function startClip(){
-  if(session!==s)return
-  clip.play().catch(fail)
-  s.origin=performance.now()
-  message.textContent=demo?'Beispielaufnahme läuft':s.voice.name+' · geschätzte Lautzeiten'
-  playFrame(s)
- }
- clip.currentTime=0
- if(demo){
-  s.audio.onended=finish;s.audio.onerror=fail
-  s.audio.play().then(startClip).catch(fail)
- }else{
-  s.voice=synth?.getVoices().find(v=>v.localService&&v.lang.startsWith('de'))
-  if(!s.voice){$('#halt').hidden=true;session=null;speak.textContent='▶ Sprechen';message.textContent='Keine lokale deutsche Stimme verfügbar. Wähle einen Beispielsatz.';return}
-  const u=s.utterance=new SpeechSynthesisUtterance(text)
-  u.voice=s.voice;u.lang=s.voice.lang
-  u.onstart=startClip;u.onend=finish;u.onerror=fail
-  u.onboundary=e=>{
-   if(e.name==='word'&&s.anchors.has(e.charIndex))
-    s.origin=performance.now()-1000*s.anchors.get(e.charIndex)
-  }
-  synth.speak(u)
+ run(session={audio})
+}
+audio.onpause=()=>{
+ if(audio.paused&&session?.audio){endSpeech(audio.ended?'Fertig':'Pause');syncUI()}
+}
+audio.onerror=()=>{if(track)fail(new Error('Audioformat nicht lesbar.'))}
+solo.onchange=()=>{
+ if(solo.checked)clip.pause()
+ else{
+  align(audio.currentTime)
+  if(session?.audio)clip.play().catch(fail)
  }
 }
+function startMedia(){
+ stop()
+ if(track)audio.play().catch(e=>{if(e.name!=='AbortError')fail(e)})
+ else run(session={})
+}
+$('#toggle').onclick=()=>session?endSpeech('Pause'):startMedia()
+$('#halt').onclick=()=>endSpeech()
+speak.onclick=()=>{
+ if(session){endSpeech();return}
+ stop()
+ if(track){jump(0);startMedia();return}
+ const voice=synth?.getVoices().find(v=>v.localService&&v.lang.startsWith('de'))
+ if(!voice){message.textContent='Keine lokale deutsche Stimme verfügbar.';return}
+ const text=words.value.trim(),u=new SpeechSynthesisUtterance(text)
+ const s=session={...estimate(text),voice,utterance:u}
+ u.voice=voice;u.lang=voice.lang;u.rate=+speed.value
+ u.onstart=()=>run(s)
+ u.onend=()=>{if(session===s){endSpeech('Fertig');choose(poses.M)}}
+ u.onerror=e=>{if(session===s)fail(e)}
+ u.onboundary=e=>{
+  if(e.name==='word'&&s.anchors.has(e.charIndex))s.origin=performance.now()-1000*s.anchors.get(e.charIndex)/u.rate
+ }
+ clip.currentTime=0;syncUI();synth.speak(u)
+}
+// Fremdaufnahmen ohne Lautmarken: RMS-Hüllkurve in 40-ms-Fenstern.
+$('#file').onchange=async e=>{
+ const file=e.target.files[0]
+ if(!file)return
+ e.target.value=''
+ stop()
+ const next={src:URL.createObjectURL(file),file:file.name,cues:[[0,'X']]}
+ loadTrack(next)
+ $('#mode').textContent='Eigene Aufnahme · analysiere Pegel …'
+ speak.disabled=false
+ try{
+  const ctx=new OfflineAudioContext(1,1,16000)
+  const buffer=await ctx.decodeAudioData(await file.arrayBuffer())
+  if(track!==next)return
+  const x=buffer.getChannelData(0),levels=[]
+  for(let i=0;i<x.length;i+=640){
+   let sum=0
+   for(let j=i;j<Math.min(x.length,i+640);j++)sum+=x[j]*x[j]
+   levels.push(Math.sqrt(sum/640))
+  }
+  const peak=Math.max(.001,levels.slice().sort((a,b)=>a-b)[Math.floor(levels.length*.95)])
+  next.cues=levels.map((a,i)=>{
+   const v=((levels[i-1]||0)+2*a+(levels[i+1]||0))/(4*peak)
+   return [i*.04,v<.055?'X':v<.32?'B':v<.78?'C':'D']
+  })
+  $('#mode').textContent='Eigene Aufnahme · Öffnung nach Pegel, keine Lauterkennung'
+  if(!solo.checked)drawAt(audio.currentTime)
+ }catch{if(track===next)$('#mode').textContent='Keine Pegelanalyse möglich.'}
+}
+$('#first').click()
 window.addEventListener('pagehide',()=>endSpeech())
 photo.src=portrait

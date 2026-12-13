@@ -31,27 +31,56 @@ textarea{width:100%;resize:vertical;font:18px/1.55 system-ui;background:#202428;
 #detail{max-height:18vh;object-fit:contain}
 #vergleich{margin-top:32px}
 @media(min-width:721px){figure{position:sticky;top:10px;align-self:start}}
+#transport{padding:10px 0;font-size:14px}
+#transport button{padding:6px 12px}
+#transport input{margin:4px 0 8px}
+#transport output{letter-spacing:0}
+audio{width:100%;height:38px;margin:10px 0}
+input[type=checkbox]{width:auto;margin:0}
+#rig label{margin-top:12px}
+#rig input[type=range]{margin-bottom:0}
+button:disabled{opacity:.5;cursor:default}
+section,figure{min-width:0}
+@media(max-width:720px){#face{max-height:30vh}#detail{max-height:8vh}}
 </style>
-<header><h1>Mundstudio</h1><small>05 / VIDEO · LIP-SYNC</small></header>
-<main><figure><canvas id="face" width="540" height="600"></canvas><canvas id="detail" width="600" height="300"></canvas></figure>
+<header><h1>Mundstudio</h1><small>06 / VIDEO · LIP-SYNC</small></header>
+<main><figure><canvas id="face" width="540" height="600"></canvas>
+<div id="transport">
+<input id="seek" aria-label="Position im Video" type="range" min="0" max="1" step="0.001" value="0">
+<footer><button id="toggle">▶ Start</button><button id="prev" aria-label="Ein Bild zurück">−1</button><button id="next" aria-label="Ein Bild vor">+1</button>
+<output id="time">0:00</output>
+<select aria-label="Geschwindigkeit" id="speed"><option value=".25">0,25×</option><option value=".5">0,5×</option><option value=".75">0,75×</option><option value="1" selected>1×</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option><option value="2">2×</option></select></footer>
+</div><canvas id="detail" width="600" height="300"></canvas></figure>
 <section>
-<div class="tabs"><button class="active" id="writing" aria-pressed="true">Text</button><button id="options" aria-pressed="false">Einstellungen</button></div>
+<div class="tabs"><button class="active" id="writing" aria-pressed="true">Text & Ton</button><button id="options" aria-pressed="false">Einstellungen</button></div>
 <div id="scriptPanel">
 <label for="words">Sprechtext <small id="count"></small></label>
-<textarea id="words" rows="6" maxlength="500" lang="de"></textarea>
+<textarea id="words" rows="3" maxlength="500" lang="de"></textarea>
 <footer><button id="first">Guten Morgen</button><button id="second">Am Wochenende</button></footer>
 <p id="mode"></p>
 <button id="speak" disabled>▶ Sprechen</button>
+<details open><summary>Audiospur</summary>
+<audio id="sound" controls preload="auto"></audio>
+<label>Eigene Aufnahme<input type="file" id="file" accept="audio/*"></label>
+<label><span><input type="checkbox" id="solo"> Nur Ton vorhören</span><a id="download" download>Ton herunterladen</a></label>
+<p id="info"></p></details>
 <p id="status" role="status">Video wird geladen …</p>
-<p>Für eigenen Text nutzt das Studio eine lokale deutsche Stimme. Bei längeren Texten wiederholt sich der Videoclip.</p>
+<p>Für eigenen Text nutzt das Studio eine lokale deutsche Stimme. Die Live-Stimme lässt sich nicht spulen. Bei längeren Aufnahmen wiederholt sich das Video.</p>
 </div>
-<div id="settings" hidden><button id="halt" hidden>■ Sprache stoppen</button><label>Kante <select id="method"></select></label>
+<div id="settings" hidden><button id="halt" hidden>■ Sprache stoppen</button><details open id="rig"><summary>Gesichtspuppe · 2D</summary>
+<label><span><input id="enabled" type="checkbox" checked> Aktiv</span><span><input id="pins" type="checkbox"> Anker zeigen</span></label>
+<label>Ausdruck<select id="mood"><option value="0">Vorlage</option><option value="1">Freundlich</option><option value="2">Erstaunt</option><option value="-1">Ernst</option></select></label>
+<label>Kieferbewegung<input type="range" id="hinge" value="75" max="120"></label>
+<label>Wangendruck bei P und B<input type="range" id="pressure" value="75" max="120"></label>
+<label>Brauen und Lider<input type="range" id="eyes" value="65" max="120"></label>
+<button id="probe">P in Zeitlupe</button> <output id="phase"></output></details>
+<label>Kante <select id="method"></select></label>
 <p><a href="#vergleich">Alle fünf gleichzeitig ansehen ↓</a></p><small>MUNDFORMEN</small><nav></nav><details open><summary>Zahnreihen justieren</summary>
 <p>Versatz im Foto in Pixeln. Positive Werte verschieben nach rechts oder unten. Die Korrektur bleibt bei Lautwechseln erhalten.</p>
 <div id="adjust"></div><button id="neutral">Versatz zurücksetzen</button></details>
 <div id="sliders"></div>
 <footer><button id="play">▶ Lautfolge</button><button id="reset">Original</button><button id="lines">Konturen</button></footer>
-<p>Manuelle Mundformen und die stumme Lautfolge beenden die Sprachausgabe. „Original“ zeigt das unveränderte Foto und behält den Zahnversatz für die nächste Mundform. Die Konturen markieren die berechneten Innenkanten der Lippen.</p>
+<p>Manuelle Mundformen und die stumme Lautfolge beenden die Sprachausgabe. „Original“ zeigt das unveränderte Videobild und behält den Zahnversatz für die nächste Mundform. Die Konturen markieren die berechneten Innenkanten der Lippen.</p>
 <small>PEXELS 8814493 · TEXTUR AUS BILD 304</small></div></section></main>
 <section id="vergleich">
 <header><small>ORIGINAL UND LIVE-VERGLEICH</small><button id="motion">▶ Lautfolge</button></header>
@@ -265,5 +294,5 @@ function render(){
 const photo=new Image()
 photo.onload=()=>{ctx.drawImage(photo,0,0);source=ctx.getImageData(0,0,540,600);frame=ctx.getImageData(0,0,540,600);choose(poses.M);ready()}
 
-</script><script src="wiedergabe.js">
+</script><script src="puppe.js"></script><script src="wiedergabe.js">
 </script></html>

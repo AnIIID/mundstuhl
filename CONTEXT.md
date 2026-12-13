@@ -19,6 +19,8 @@ Prototyp für Lip Sync durch Visem-Tausch auf einem fertigen Video: Mundbiblioth
 - Keine 50/50-Überblendung zwischen Mundbildern, sie erzeugt Doppel-Lippen.
 - Skripte nie wie ein importiertes Paket nennen (`qwen_tts.py` verdeckte das Paket `qwen_tts`).
 - `mundstudio.html`, `sprecherin.js` und `wiedergabe.js`: Canvas mit Videotracking, Mundtextur aus Bild 304, zwei vertonten Beispielen und lokaler deutscher Sprachsynthese.
-- `videodaten.py` exportiert Mundpositionen und V3-Lautzeiten nach `videodaten.js` für den lokalen Browserstart.
+- `videodaten.py` exportiert Gesichtsanker, P/B-Marken und V3-Lautzeiten nach `videodaten.js` für den lokalen Browserstart.
 - `mundvergleich.py`: PCA-Gegenprobe mit getrennten Testabschnitten. `mundvergleich.png` zeigt Fotoauswahl, Formsteuerung, Projektion aus Zielpixeln und vierfach verstärkte Formfehler.
 - `freistellung.py`: lokale Maskenprobe mit Landmarken und Farbwerten. Erzeugt `mundmasken.png` und `lippenkante.png` mit fünf Varianten der Oberlippenkante.
+- `puppe.js`: lokale 2D-Verformung mit Videoankern. Beim Direktstart sind Videopixel für getImageData gesperrt. Die Puppe zeichnet aus einer Canvas-Kopie.
+- `wiedergabe.js`: Audiodatei als Zeitbasis, 25 Bilder/s. Eigene Dateien nutzen Pegel, Beispielaufnahmen Lautmarken. Live-Sprachsynthese hat keine spulbare Audiospur.
