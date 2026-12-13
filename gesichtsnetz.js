@@ -92,7 +92,7 @@ const skinRig=(()=>{
     y+=roundWeight*(1-outer**2)*(5*ramp(row,15,17)-1)
     x*=1+roundWeight*(.05-.12*outer)
     x*=1-.09*seal*ramp(row,13,15)*(1-ramp(row,17,20))
-    y+=influence*((tilt*side-smile*.58)*outer*outer+manual*.26*ramp(row,17,19))
+    y+=influence*((tilt*side-smile*.58)*outer*outer*ramp(row,13,15)+manual*.26*ramp(row,17,19))
    }
    const reach=ramp(y,8,90)*(1-ramp(y,105,145))*(1-ramp(ax,95,145))
    const delta=jaw(x,y)*reach*ramp(row,17,21)
