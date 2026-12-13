@@ -443,6 +443,7 @@ function switchRenderer(){
  const legacy=renderer.value==='legacy', skin=renderer.value==='skin', motion=renderer.value==='motion'
  $('#motionTools').hidden=$('#mapSettings').hidden=!motion
  const liquid=renderer.value==='liquid'
+ $('#mouthPair').classList.toggle('compare',liquid)
  $('#liquidTools').hidden=$('#liquidSettings').hidden=!liquid
  $('#manualControls').hidden=motion||liquid
  for(const id of ['#edgeControls','#toothControls','#lines','#legacyNote','#vergleich'])$(id).hidden=!legacy

@@ -115,6 +115,13 @@ section,figure{min-width:0}
 #pauseList .current,#pauseInfo{color:#8ce5c5}
 #weak{display:flex;flex-wrap:wrap;gap:6px}
 #weak button{font-size:13px;padding:7px 10px}
+#mouthPair.compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+.compare #detailBox{margin:0}
+.compare>div{background:#24292c;border-radius:12px;overflow:hidden}
+.compare canvas{height:auto!important;max-height:none!important;border-radius:0}
+#mouthPair span{display:block;font:600 13px system-ui;padding:6px 9px}
+#mouthPair:not(.compare) span,#mouthPair:not(.compare) #depthCard{display:none}
+#depthCard span{color:#8ce5c5}
 </style>
 <header><h1>Mundstudio</h1><small>11 / LAUTSTUDIO</small></header>
 <main><figure><div id="portrait"><canvas id="face" width="540" height="600"></canvas>
@@ -128,7 +135,8 @@ section,figure{min-width:0}
 <output id="time">0:00</output>
 <select aria-label="Geschwindigkeit" id="speed"><option value=".25">0,25×</option><option value=".5">0,5×</option><option value=".75">0,75×</option><option value="1" selected>1×</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option><option value="2">2×</option></select></footer>
 <div id="transcript" aria-label="Synchroner Sprechtext" hidden></div>
-</div><div id="detailBox"><canvas id="detail" width="600" height="300"></canvas><svg class="pullMap" id="detailPull" viewBox="0 0 600 300" aria-hidden="true"></svg></div></figure>
+</div><div id="mouthPair"><div><span>Basis</span><div id="detailBox"><canvas id="detail" width="600" height="300"></canvas><svg class="pullMap" id="detailPull" viewBox="0 0 600 300" aria-hidden="true"></svg></div></div>
+<div id="depthCard" title="Geschätzte Wölbung der Lippenmitte relativ zu den Mundwinkeln"><span>Wölbung · Test</span><canvas id="depthView" width="600" height="300"></canvas></div></div></figure>
 <section>
 <details id="diagnose"><summary>Aufnahmetext &amp; Lautdiagnose</summary>
 <div id="pauseCheck" hidden>
