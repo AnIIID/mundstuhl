@@ -21,9 +21,7 @@ Lokaler Lip-Sync-Versuch mit einem fertigen Video. Erste Messwerte stehen in `BE
 - `mundstudio.html`: Videotracking, Rendererwahl, zwei vertonte Beispiele und lokale Sprachsynthese.
 - `videodaten.py` braucht `lippenprofil.js` und exportiert Gesichtsanker, CTC-Zeiten und das Kinn-/Wangenmodell nach `videodaten.js`.
 - `lautstimmen.ps1` erzeugt lokale Übungen. `lautnetz.py --collect` (Qwen-venv, -I) trainiert `lautdaten.js`. `laute.js` verbindet Lautgruppen und lokale Profile.
-- `mundvergleich.py`: PCA-Gegenprobe.
-- `lippenprofil.py` exportiert Lippenkonturen nach `lippenprofil.js`. `verfluessigen.js` nutzt ausschließlich das aktuelle Videobild. Für `bewegung-video.mjs` gilt dann MUNDSTUDIO_LIQUID=1.
-- `freistellung.py`: Maskenprobe mit Landmarken und Farbwerten.
+- `mundvergleich.py`: PCA-Gegenprobe. `lippenprofil.py` exportiert Lippenkonturen nach `lippenprofil.js`. `verfluessigen.js` nutzt ausschließlich das aktuelle Videobild. Für `bewegung-video.mjs` gilt dann MUNDSTUDIO_LIQUID=1.
 - `puppe.js`: Lautsteuerung und alte 2D-Puppe mit Foto 304.
 - `gesichtsdaten.py` exportiert Nasenanker, Atlas und lokales WebGL-Video nach `gesichtsdaten.js`.
 - `gesichtsnetz.js`: WebGL 2. Texturreihenfolge und `forms` entsprechen dem Atlas aus `gesichtsdaten.py`.
@@ -32,5 +30,5 @@ Lokaler Lip-Sync-Versuch mit einem fertigen Video. Erste Messwerte stehen in `BE
 - `avatar.js` wählt im Browser Bewegungsfolgen mit acht Kandidaten. Eigene Audios akzeptieren optional Rhubarb-JSON mit mouthCues.
 - `bewegung.py` trainiert die Bewegungsprognose. `bewegung.js` wählt Bildfolgen mit `bewegungsdaten.js`.
 - `synchron.py --collect` lädt GRID S1 und trainiert das Tonnetz. `tondaten.js` enthält Gewichte und Beispielspektren. `tonnetz.js` analysiert eigene Dateien im Browser.
-- `lehrer/`: LatentSync-Lehrervideos, Messung und Verschiebungen. `scripts/lehrer_vergleich.py` misst Lehrer gegen Quelle und `lautprofil-*.mp4`.
-- LatentSync 1.5 liegt unversioniert in `_tools/latentsync` (eigene venv, Python 3.10, `configs/unet/stage2.yaml`). Aus diesem Ordner mit `-m scripts.inference` starten.
+- `lehrer/`: LatentSync-Lehrervideos und Messung aus `scripts/lehrer_vergleich.py`.
+- LatentSync 1.5 in `_tools/latentsync` (eigene venv 3.10, `stage2.yaml`), von dort mit `-m scripts.inference` starten.
