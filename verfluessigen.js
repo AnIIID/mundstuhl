@@ -46,7 +46,11 @@ const liquidRig=(()=>{
    float corner=side*(lips.x+sign(x)*lips.y)+lips.z*(1.-smoothstep(0.,1.,r));
    float delta=shape.w*span;
    // Mischpixel am Zahnrand bei Kontakt ebenfalls verdecken.
-   float pad=1.65*smoothstep(.35,1.,-shape.w)*smoothstep(0.,2.8,span)*(1.-smoothstep(.8,1.,r));
+   // Am Winkel endet das gemessene Profil oft schon im Mundschatten.
+   // Den Sicherheitsrand über die letzte Messspalte hinaus auslaufen lassen.
+   float closing=smoothstep(.35,1.,-shape.w);
+   float guard=smoothstep(0.,3.,max(span,edge[20].y));
+   float pad=closing*guard*(1.65+2.3*smoothstep(.4,.72,r))*(1.-smoothstep(.78,1.14,r));
    float pivot=lip.x+.15*delta+corner;
    float gap=max(0.,span+delta);
    float hi=pivot-.5*gap, lo=pivot+.5*gap;
