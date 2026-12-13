@@ -71,7 +71,7 @@ function render(){
   const hi=edge(topLip,u),lo=edge(bottomLip,u)
   const shape=1-round*.009*a*a, move=(-smile*a*a+tilt*u)*clamp(2-Math.abs(u))
   const gap=(lo-hi)*open*.01*shape
-  const upper=hi+move+(lo-hi-gap)*.43+(100-teeth)*.07*(1-a*a)
+  const upper=hi+move+(lo-hi-gap)*.43+(1-teeth/100)**2*8*(1-a*a)
   const lower=upper+gap
   if(a<1){paths[0].lineTo(x,upper);paths[1].lineTo(x,lower)}
   // Zahnkanten in Frame 304, alle vier Pixel ab x=258. Unabhängig von der Lippenbreite.
@@ -79,7 +79,7 @@ function render(){
   const tip=edge([352,355,357,357,354,357,357,359,359,359,359,359,358,355,357,356,358,358,356,355,352],tx)
   const base=edge([361,361,361,361,360,361,362,363,363,363,363,363,363,362,362,361,362,360,361,361,361],tx)
   const feather=clamp((1.06-Math.abs(u))*7)
-  const visibility=clamp(teeth/24)*clamp((gap-2)/6)*(1-round*.009)
+  const visibility=clamp(teeth/10)*clamp((gap-1)/3)*(1-round*.002)
   for(let y=285;y<490;y++){
    const aperture=clamp(Math.min(y+.5,lower)-Math.max(y-.5,upper))
    const above=y<(upper+lower)/2,d=Math.max(0,above?upper-y:y-lower)
@@ -94,11 +94,11 @@ function render(){
    for(let c=0;c<3;c++,j++)dst[k+c]=light*((src[j]*(1-fx)+src[j+4]*fx)*(1-fy)+(src[j+2160]*(1-fx)+src[j+2164]*fx)*fy)
    if(!aperture)continue
 
-   const topMask=clamp(tip-10*hide-y+.5)*clamp((38-Math.abs(x-298))/4)
-   const bottomMask=clamp(y-base-7*hide-jaw*.45+.5)*clamp((32-Math.abs(x-298))/5)
+   const topMask=clamp(tip-y+.5)*clamp((38-Math.abs(x-298))/4)
+   const bottomMask=clamp(y-base-9*hide-jaw*.45+.5)*clamp((32-Math.abs(x-298))/5)
    const shadow=.58+.42*clamp(Math.min(y-upper,lower-y)/3)
-   const ty=Math.min(tip-1,Math.max(edge(topLip,(x-298)/44)+2,y+10*hide))
-   const by=Math.min(edge(bottomLip,(x-298)/44)-1,Math.max(base+1,y-7*hide-jaw*.45))
+   const ty=Math.min(tip-1,Math.max(edge(topLip,(x-298)/44)+2,y))
+   const by=Math.min(edge(bottomLip,(x-298)/44)-1,Math.max(base+1,y-9*hide-jaw*.45))
    const t=(Math.floor(ty)*540+x)*4,b=(Math.floor(by)*540+x)*4
    // Schmaler Schattenbereich zwischen den Schneidezähnen als Hintergrund.
    const back=(360*540+Math.round(297+(x-298)*.16))*4
