@@ -64,7 +64,7 @@ $('#marks').onchange=async e=>{
  e.target.value=''
  if(!file||!target?.file)return
  try{
-  const {mouthCues}=JSON.parse(await file.text())
+  const {mouthCues,metadata}=JSON.parse(await file.text())
   if(!Array.isArray(mouthCues)||!mouthCues.length)throw Error()
   const cues=[]
   let last=0
@@ -77,7 +77,11 @@ $('#marks').onchange=async e=>{
   if(track!==target)return
   if(!Number.isFinite(audio.duration)||last>audio.duration+.1)throw Error()
   cues.push([last,'X'])
-  target.cues=cues;target.marked=true;target.path=null
+  const ctc=metadata?.ctc
+  if(ctc!==undefined&&(!Array.isArray(ctc)||!ctc.length||!ctc.every((row,i)=>
+   Array.isArray(row)&&Number.isFinite(row[0])&&row[0]>=0&&row[0]<=audio.duration+.1&&
+   (!i||row[0]>=ctc[i-1][0])&&typeof row[1]==='string'&&/^[a-zäöüß|]$/.test(row[1]))))throw Error()
+  target.cues=cues;target.marked=true;target.path=null;target.marks=ctc
   $('#mode').textContent='Eigene Aufnahme · '+mouthCues.length+' Lautmarken'
   drawAt(audio.currentTime)
  }catch{if(track===target)message.textContent='Lautmarken prüfen (Rhubarb JSON, Zeiten innerhalb der Aufnahme).'}

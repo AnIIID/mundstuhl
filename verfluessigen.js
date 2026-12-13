@@ -8,18 +8,31 @@ const liquidRig=(()=>{
  const limit=(v,lo,hi)=>Math.max(lo,Math.min(hi,v))
  const loc={}, profiles=lipProfile.map(p=>new Float32Array(p.slice(2)))
  const cache=new WeakMap()
- const fragment=`
+ const field=`
  precision highp float;
- uniform highp sampler2D video;
+
  uniform vec4 skull, shape;
  uniform vec2 edge[41];
  uniform float chin;
- out vec4 color;
+ uniform vec4 lips, faceMove;
+
+ float spot(vec2 d,float r){
+   float v=max(0.,1.-dot(d,d)/(r*r));
+   return v*v;
+ }
 
  vec2 source(vec2 q){
    float mid=shape.x, radius=shape.y;
    float x=q.x-mid, y=q.y;
-   if(y<=7. || y>=169. || abs(x)>=121.)return q;
+   if(abs(x)>=121. || y>=169. || y<=-145.)return q;
+   if(y<=7.){
+     float brow=spot(vec2(abs(q.x)-67.,y+110.),28.);
+     float lid=spot(vec2(abs(q.x)-52.,y+76.),19.);
+     return q-vec2(0.,faceMove.z*brow+faceMove.w*lid);
+   }
+   float cheek=spot(vec2(abs(x)-69.,y-28.),41.)*smoothstep(7.,23.,y);
+   x-=sign(x)*faceMove.x*cheek;
+   y-=faceMove.y*cheek;
    // Seitlich verankert. Die Mitte mit den Schneidezähnen bleibt fast starr.
    float width=smoothstep(7.,28.,y)*(1.-smoothstep(41.,89.,y));
    x-=sign(x)*shape.z*smoothstep(4.,39.,abs(x))*(1.-smoothstep(43.,104.,abs(x)))*width;
@@ -28,10 +41,13 @@ const liquidRig=(()=>{
    int i=min(39,int(k));
    vec2 lip=mix(edge[i],edge[i+1],k-float(i));
    float span=lip.y;
+   // Mundwinkel und Neigung bewegen beide Lippen gemeinsam.
+   float side=smoothstep(.15,1.,r)*(1.-smoothstep(1.,2.3,r));
+   float corner=side*(lips.x+sign(x)*lips.y)+lips.z*(1.-smoothstep(0.,1.,r));
    float delta=shape.w*span;
    // Mischpixel am Zahnrand bei Kontakt ebenfalls verdecken.
    float pad=1.65*smoothstep(.35,1.,-shape.w)*smoothstep(0.,2.8,span)*(1.-smoothstep(.8,1.,r));
-   float pivot=lip.x+.15*delta;
+   float pivot=lip.x+.15*delta+corner;
    float gap=max(0.,span+delta);
    float hi=pivot-.5*gap, lo=pivot+.5*gap;
    float pull=chin*(1.-smoothstep(40.,115.,abs(x)));
@@ -48,7 +64,10 @@ const liquidRig=(()=>{
      dy=y-(lip.x+(y-pivot)*inside/gap);
    }
    return vec2(x+mid,y-dy);
- }
+ }`
+ const fragment=field+`
+ uniform highp sampler2D video;
+ out vec4 color;
  void main(){
    vec2 pix=vec2(gl_FragCoord.x,600.-gl_FragCoord.y);
    vec2 a=skull.zw,b=vec2(-a.y,a.x);
@@ -63,8 +82,27 @@ const liquidRig=(()=>{
   if(!gl)throw Error('WebGL 2 fehlt')
   const program=gl.createProgram()
   for(const [type,src] of [[gl.VERTEX_SHADER,`
+   ${field}
+   out vec4 samplesXY;
    void main(){
     gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0.,1.);
+    samplesXY=vec4(0.);
+    if(gl_VertexID<3)return;
+    // Stichproben im Zielbild. Identische Rückabbildung wie im Fragmentshader.
+    int n=gl_VertexID-3, j=n/9, i=n%9;
+    float u=float(i-4)*.25;
+    vec2 p=edge[i*5];
+    float gap=p.y*(1.+shape.w);
+    vec2 q=vec2(shape.x+u*shape.y,p.x+.15*shape.w*p.y);
+    if(j<2)q.y+=(j==0?-1.:1.)*(gap*.5+3.);
+    else if(j==2)q=vec2(u*88.,29.);
+    else if(j==3)q=vec2(u*94.,64.);
+    else if(j==4)q=vec2(u*85.,95.);
+    else if(j==5)q=vec2(u*104.,-76.);
+    else q=vec2(u*89.,-110.);
+    // Stützstellen auf Wange und Kinn mit dem jeweiligen Feld mitführen.
+    if(j>=2)q+=q-source(q);
+    samplesXY=vec4(source(q),q);
    }`],[gl.FRAGMENT_SHADER,fragment]]){
    const shader=gl.createShader(type)
    gl.shaderSource(shader,'#version 300 es\n'+src)
@@ -72,15 +110,82 @@ const liquidRig=(()=>{
    if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader))
    gl.attachShader(program,shader)
   }
+  gl.transformFeedbackVaryings(program,['samplesXY'],gl.INTERLEAVED_ATTRIBS)
   gl.linkProgram(program)
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
   gl.useProgram(program)
-  for(const key of ['skull','shape','edge','chin'])loc[key]=gl.getUniformLocation(program,key)
+  for(const key of ['skull','shape','edge','chin','lips','faceMove'])loc[key]=gl.getUniformLocation(program,key)
+  loc.buffer=gl.createBuffer()
+  gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER,loc.buffer)
+  gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER,points.byteLength,gl.STREAM_READ)
   gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
   for(const param of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,param,gl.LINEAR)
  }
+ // Der optionale Messpass schreibt ausschließlich Koordinaten, keine Bildfarbe.
+ const points=new Float32Array(7*9*4)
+ const maps=[$('#facePull'),$('#detailPull')]
+ function showPoints(x,y,a,b,gain){
+  const pulls=$('#showPull').checked,mesh=$('#liquidMesh').checked
+  const visible=pulls||mesh
+  $('#pullKey').hidden=!pulls
+  for(const svg of maps)svg.style.display=visible?'block':'none'
+  if(!visible)return
+  if(gain){
+   gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER,0,loc.buffer)
+   gl.enable(gl.RASTERIZER_DISCARD)
+   gl.beginTransformFeedback(gl.POINTS)
+   gl.drawArrays(gl.POINTS,3,points.length/4)
+   gl.endTransformFeedback()
+   gl.disable(gl.RASTERIZER_DISCARD)
+   gl.getBufferSubData(gl.TRANSFORM_FEEDBACK_BUFFER,0,points)
+   gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER,0,null)
+  }
+  let maximum=0,count=0
+  for(const [index,svg] of maps.entries()){
+   const project=(u,v)=>{
+    const px=x+.5+a*u-b*v,py=y+.5+b*u+a*v
+    const coords=index?[(px-x+80)*3.75,(py-y+7)*3.75]:[px,py]
+    return coords.map(n=>n.toFixed(2)).join(' ')
+   }
+   let src='',dst='',moves='',net='',jaw=''
+   if(gain&&mesh){
+    const node=(row,col)=>{
+     const i=(row*9+col)*4+2
+     return project(points[i],points[i+1])
+    }
+    for(const row of [6,5,0,1,3,4]){
+     for(let j=0;j<9;j++)net+=(j?'L':'M')+node(row,j)
+    }
+    for(let j=0;j<9;j++){
+     const outer=j===0||j===8
+     net+='M'+[6,5,...(outer?[2]:[0,1]),3,4].map(row=>node(row,j)).join('L')
+    }
+    jaw='M'+node(2,0)+'L'+node(3,1)+'L'+node(4,4)+'L'+node(3,7)+'L'+node(2,8)
+   }
+   if(gain&&pulls)for(let i=0;i<points.length;i+=4){
+    const u=points[i],v=points[i+1],tx=points[i+2],ty=points[i+3]
+    const len=Math.hypot(u-tx,v-ty)*Math.hypot(a,b)
+    if(len<.15)continue
+    if(!index){maximum=Math.max(maximum,len);count++}
+    const from=project(u,v),to=project(tx,ty)
+    src+='M'+from+'h0';dst+='M'+to+'h0';moves+='M'+from+'L'+to
+   }
+   if(!svg.childElementCount){
+    // Zweiter SVG-Viewport beschneidet auch bei object-fit:contain den Bildrand.
+    const size=index?'width="600" height="300"':'width="540" height="600"'
+    svg.innerHTML='<svg '+size+' overflow="hidden" fill="none" stroke-linecap="round">'+
+     '<path stroke="#b1ffca" stroke-opacity=".62" stroke-width=".8"/><path stroke="#ffbf69" stroke-width="1.8"/>'+
+     '<path stroke="#102027" stroke-width="3"/><path stroke="#fff" stroke-width="1.15"/>'+
+     '<path stroke="#ffbf69" stroke-width="8"/><path stroke="#172129" stroke-width="4.5"/>'+
+     '<path stroke="#102027" stroke-width="6"/><path stroke="#b1ffca" stroke-width="4"/></svg>'
+   }
+   const paths=svg.firstChild.children
+   ;[net,jaw,moves,moves,src,src,dst,dst].forEach((d,i)=>paths[i].setAttribute('d',d))
+  }
+  $('#pullDistance').value=count+' Züge · max. '+maximum.toFixed(1).replace('.',',')+' px'
+ }
  function goal(data,t){
-  if(!data?.cues?.length)return null
+  if(!data?.cues?.length)return lautRig.target(data,t,null)
   const k=Math.max(0,Math.floor(t*25+.0001)),from=Math.max(0,Math.floor(k/300)*300-4)
   let block=cache.get(data.cues)
   if(!block||block.from!==from||block.sound!==data.sound){
@@ -88,8 +193,9 @@ const liquidRig=(()=>{
    if(data.sound?.length)rows=motionRig.soundTargets(data,from,rows)
    cache.set(data.cues,block={from,rows,sound:data.sound})
   }
-  return block.rows[k-from]
+  return lautRig.target(data,k/25,block.rows[k-from])
  }
+ const initialPose=[0,100,0,0,0,0,100,0,65,1,0]
  function solve(index,target,gain){
   const p=lipProfile[index],f=motionData.features[index]
   const opening=(p[33]+p[39]+2*p[43]+p[47]+p[53])/6
@@ -98,9 +204,16 @@ const liquidRig=(()=>{
   // die Vergrößerung. Die übrige Bewegung geht in Kiefer und Mundwinkel.
   const scale=limit((height-opening)/Math.max(1,opening),-1,Math.min(.46,5/Math.max(1,opening)))
   const change=height===0?-gain:scale*gain
-  const lateral=gain*limit((width-f[1])*.34,-6,5)
-  const jaw=gain*limit((height-opening)*.48,-9,7)
-  return [p[0],p[1],lateral,change,jaw,opening]
+  const [,,round,smile,offset,tilt,hinge,pressure,eyes,active,mood]=target.pose||initialPose
+  const lateral=gain*limit((width-f[1])*.34-.017*round,-7,5)
+  const movement=j=>tissueModel[0][j]*(height-opening)+tissueModel[1][j]*(width-f[1])
+  const jaw=gain*active*limit((movement(0)+offset*.6)*hinge/100,-9,7)
+  const lift=mood>1?0:mood*active*2.5
+  const corner=gain*limit(-.5*smile-lift,-4,4)
+  const air=active*pressure/100
+  return [p[0],p[1],lateral,change,jaw,opening,corner,gain*tilt*.46,gain*round*.012,
+   gain*air*4,gain*active*limit(movement(1)-lift-air*1.6,-4,4),
+   -gain*active*mood*eyes*.03,gain*active*eyes*(mood>1?-.024:mood*.016)]
  }
 
  function draw(data,t){
@@ -112,7 +225,7 @@ const liquidRig=(()=>{
    if(frame&&session?.audio)t=frame.timestamp/1e6+Math.round((t-clip.currentTime)/clip.duration)*clip.duration
    const target=goal(data,t), gain=raw.checked||!target?0:+strength.value/100
    const [x,y,a,b]=skullTrack[videoFrame]
-   const [mid,radius,dx,change,jaw,opening]=solve(videoFrame,target||[0,0],gain)
+   const [mid,radius,dx,change,jaw,opening,corner,tilt,round,air,cheek,brow,lid]=solve(videoFrame,target||[0,0],gain)
    if(!gain)out.drawImage(frame||clip,0,60,540,600,0,0,540,600)
    else{
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,frame||clip)
@@ -120,11 +233,15 @@ const liquidRig=(()=>{
     gl.uniform4f(loc.shape,mid,radius,dx,change)
     gl.uniform2fv(loc.edge,profiles[videoFrame])
     gl.uniform1f(loc.chin,jaw)
+    gl.uniform4f(loc.lips,corner,tilt,round,0)
+    gl.uniform4f(loc.faceMove,air,cheek,brow,lid)
     gl.drawArrays(gl.TRIANGLES,0,3)
     out.drawImage(surface,0,0)
    }
    zoom.drawImage(screen,x-80,y-7,160,80,0,0,600,300)
-   const limited=target&&gain&&target[0]>opening*(1+change)+1
+   showPoints(x,y,a,b,gain)
+   lautRig.display(target,data)
+   const limited=target&&gain&&target[0]>Math.min(opening*1.46,opening+5)+1
    $('#liquidFrame').value='Bild '+videoFrame+' · '+(!gain?'Original':limited?'Öffnung begrenzt':'Verformt')
   }finally{frame?.close()}
  }
@@ -136,7 +253,7 @@ const liquidRig=(()=>{
  function init(){
   try{setup()}catch(err){console.error(err);disabled();return}
   surface.addEventListener('webglcontextlost',disabled)
-  for(const el of [strength,raw])el.oninput=()=>{
+  for(const el of [strength,raw,$('#showPull'),$('#liquidMesh')])el.oninput=()=>{
    $('#strengthValue').value=strength.value+' %'
    strength.disabled=raw.checked
    if(!session)drawAt(audio.currentTime)

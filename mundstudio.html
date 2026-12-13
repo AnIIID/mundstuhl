@@ -62,19 +62,56 @@ section,figure{min-width:0}
 #motionTools em{color:#f4bb72;font-style:normal}
 #motionTools strong{color:#c5ed97;font-weight:400}
 #motionError{color:#ffb093}
+#detailBox{position:relative;margin-top:12px}
+#detail{margin:0}
+.pullMap{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
+#liquidTools{margin:12px 0}
+#liquidTools output,#liquidSettings output{letter-spacing:0}
+#liquidTools input[type=range]{margin:4px 0 8px}
+#liquidTools footer{margin:6px 0}
+#liquidTools label,#liquidSettings label{font-size:14px}
+#liquidSettings button,#liquidTools button{font-size:14px;padding:6px 11px}
+#liquidSettings .row,#soundKeys{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+#soundKeys button{flex:1 0 auto;min-width:40px}
+#liquidSettings details{margin-top:12px}
+#liquidSettings summary{margin-bottom:10px}
+#liquidSettings input[type=range]{margin:4px 0 10px}
+#liquidSettings p,#liquidTools p{font-size:13px;margin:7px 0}
+#profileInfo{min-height:40px}
+#pullKey{min-height:20px}
+#liquidTools footer label{gap:4px}
+#liquidTools footer:not(:first-child){gap:6px}
+#liquidTools footer:first-child{min-height:24px}
+#liquidSettings select{padding:4px}
+#soundLabel{color:#ffcd73}
+#pullKey span{color:#ffbf69}
+#pullKey b{font-weight:500;color:#b1ffca}
+#soundSource{font-size:13px}
+#liquidTools input[type=checkbox]{vertical-align:middle}
+@media(max-width:720px){#transport{padding-bottom:0}#detailBox{margin-top:4px}}
+@media(min-width:721px) and (max-height:900px){
+ body{padding-top:14px}h1{font-size:38px;margin-bottom:12px}
+ #face{max-height:calc(80vh - 156px)}
+ #detail{max-height:19vh}#detailBox{margin-top:0}
+}
+@media(max-width:720px){
+ #transport footer{gap:4px}#transport button{padding:5px 8px}#transport output{font-size:12px}
+ #face{height:26vh}#detail{height:10vh;max-height:10vh}
+ #speed{padding:4px}
+}
 </style>
-<header><h1>Mundstudio</h1><small>10 / VERFLÜSSIGEN</small></header>
+<header><h1>Mundstudio</h1><small>11 / LAUTSTUDIO</small></header>
 <main><figure><div id="portrait"><canvas id="face" width="540" height="600"></canvas>
 <svg id="skeleton" viewBox="0 0 540 600" aria-hidden="true" fill="none" stroke-linejoin="round">
 <path id="skinLines" stroke="#adf8d7" stroke-opacity=".62" stroke-width=".58"/>
 <path id="bones" stroke="#ffcd73" stroke-width="2.1"/><path id="joints" stroke="#ffe0a6" stroke-width="8" stroke-linecap="round"/>
-</svg></div>
+</svg><svg class="pullMap" id="facePull" viewBox="0 0 540 600" aria-hidden="true"></svg></div>
 <div id="transport">
 <input id="seek" aria-label="Position im Video" type="range" min="0" max="1" step="0.001" value="0">
 <footer><button id="toggle">▶ Start</button><button id="prev" aria-label="Ein Bild zurück">−1</button><button id="next" aria-label="Ein Bild vor">+1</button>
 <output id="time">0:00</output>
 <select aria-label="Geschwindigkeit" id="speed"><option value=".25">0,25×</option><option value=".5">0,5×</option><option value=".75">0,75×</option><option value="1" selected>1×</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option><option value="2">2×</option></select></footer>
-</div><canvas id="detail" width="600" height="300"></canvas></figure>
+</div><div id="detailBox"><canvas id="detail" width="600" height="300"></canvas><svg class="pullMap" id="detailPull" viewBox="0 0 600 300" aria-hidden="true"></svg></div></figure>
 <section>
 <div id="displayMode">
 <label>Ansicht <select id="renderer">
@@ -87,10 +124,12 @@ section,figure{min-width:0}
 <p id="motionError" hidden>Bewegungskarte nicht verfügbar. Prüfe WebGL 2 und die Bilddaten.</p>
 <p id="liquidError" hidden>Verflüssigen braucht WebGL 2. Die Originalansicht bleibt verfügbar.</p>
 <div id="liquidTools">
-<p>Nur das laufende Videobild liefert die Pixel. Das Tonnetz steuert die Bewegung bei Aufnahmen, Lautzeiten bei Live-Text.</p>
+<footer><output id="soundLabel"></output><output id="liquidFrame"></output></footer>
 <label for="strength">Stärke <output id="strengthValue">100 %</output></label>
 <input id="strength" type="range" min="0" max="100" value="100">
-<footer><label><input id="unwarped" type="checkbox"> Original zeigen</label><output id="liquidFrame"></output></footer>
+<footer><label><input id="unwarped" type="checkbox"> Original zeigen</label><label><input id="liquidMesh" type="checkbox"> Netz &amp; Kiefer</label><label><input id="showPull" type="checkbox"> SVG-Zugpunkte</label></footer>
+<p id="pullKey" hidden><span>○ Quelle</span> → <b>● Ziel</b> · <output id="pullDistance"></output></p>
+<p id="soundSource"></p>
 </div>
 <div id="motionTools" hidden>
 <label>Steuerung <select id="predictor"><option value="sound">Tonnetz + Bewegung</option><option value="arms">Bisheriges Mini-Netz</option><option value="linear">Linear</option><option value="hold">Ohne Vorhersage</option></select></label>
@@ -120,7 +159,20 @@ section,figure{min-width:0}
 <p id="status" role="status">Video wird geladen …</p>
 <p>Für eigenen Text nutzt das Studio eine lokale deutsche Stimme. Die Live-Stimme lässt sich nicht spulen. Bei längeren Aufnahmen wiederholt sich das Video.</p>
 </div>
-<div id="settings" hidden><button id="halt" hidden>■ Sprache stoppen</button><div id="liquidSettings" hidden><p>Die Verformung folgt den Lippenkanten des aktuellen Bildes und läuft über Wangen und Kiefer aus. Bei geschlossenen Lippen fehlt die Ansicht der Zähne. Deshalb begrenzt das Studio die Öffnung.</p><p>Halte das Video an und schalte „Original zeigen“ um, um dasselbe Bild direkt zu vergleichen.</p><button id="liquidP">P bei 1,68 s</button></div><div id="mapSettings" hidden><p>Das Tonnetz schätzt Lippenöffnung, Breite, Kinn und Wangen aus neun Zeitfenstern. Gelernt hat es an einem englischen Sprecher. Das zweite Netz prüft, welche Bewegung der Sprecherin dazu passt. Bei Live-Text fehlt das Tonsignal, dann gelten geschätzte Lautzeiten.</p><p>Für die manuellen Regler wechsle zur Ansicht „Gesichtsnetz“.</p><button id="manualMode">Zum Gesichtsnetz</button></div><div id="manualControls"><details open id="rig"><summary>Gesichtsbewegung</summary>
+<div id="settings" hidden><button id="halt" hidden>■ Sprache stoppen</button><div id="liquidSettings" hidden>
+<footer><small>LAUTPROFIL</small><button id="followSound">Tonspur folgen</button></footer>
+<div id="soundKeys"></div>
+<footer><output id="editLabel"></output><button id="resetSound">Laut zurücksetzen</button></footer>
+<p id="profileInfo"></p>
+<div class="row"><button id="showHabe">„habe“ · 0,25×</button><button id="atH">H · 7,72 s</button><button id="atB">B · 7,92 s</button></div>
+<div class="row"><button id="liquidP">P · 1,68 s</button><button id="slowP">P · 0,25×</button><button id="cycleSounds">▶ Lautfolge</button></div>
+<details open><summary>Mundform</summary><div id="lipSliders"></div></details>
+<details open><summary>Gesichtsbewegung</summary>
+<label><span><input id="activeFace" type="checkbox"> Aktiv</span> Ausdruck <select id="expression"><option value="0">Vorlage</option><option value="1">Freundlich</option><option value="2">Erstaunt</option><option value="-1">Ernst</option></select></label>
+<div id="skinSliders"></div></details>
+<p id="saveNote">Deine Lautprofile gelten für die ganze Tonspur und bleiben lokal im Browser. Eine Lauttaste hält das Bild für die Vorschau an.</p>
+<p>Nur das aktuelle Bild liefert Pixel. Bei verdeckten Zähnen bleibt die Öffnung begrenzt. Die Zugpunkte zeigen Stichproben der Verformung in beiden Ansichten.</p>
+</div><div id="mapSettings" hidden><p>Das Tonnetz schätzt Lippenöffnung, Breite, Kinn und Wangen aus neun Zeitfenstern. Gelernt hat es an einem englischen Sprecher. Das zweite Netz prüft, welche Bewegung der Sprecherin dazu passt. Bei Live-Text fehlt das Tonsignal, dann gelten geschätzte Lautzeiten.</p><p>Für die manuellen Regler wechsle zur Ansicht „Gesichtsnetz“.</p><button id="manualMode">Zum Gesichtsnetz</button></div><div id="manualControls"><details open id="rig"><summary>Gesichtsbewegung</summary>
 <label><span><input id="enabled" type="checkbox" checked> Aktiv</span><span id="rigType">Kiefer &amp; Haut</span></label>
 <label>Ausdruck<select id="mood"><option value="0">Vorlage</option><option value="1">Freundlich</option><option value="2">Erstaunt</option><option value="-1">Ernst</option></select></label>
 <label>Kieferbewegung<input type="range" id="hinge" value="75" max="120"></label>
@@ -350,5 +402,5 @@ function render(){
 const photo=new Image()
 photo.onload=()=>{ctx.drawImage(photo,0,0);source=ctx.getImageData(0,0,540,600);frame=ctx.getImageData(0,0,540,600);choose(poses.M);ready()}
 
-</script><script src="puppe.js"></script><script src="mundbilder.js"></script><script src="avatar.js"></script><script src="gesichtsnetz.js"></script><script src="bewegungsdaten.js"></script><script src="tondaten.js"></script><script src="tonnetz.js"></script><script src="bewegung.js"></script><script src="lippenprofil.js"></script><script src="verfluessigen.js"></script><script src="wiedergabe.js">
+</script><script src="puppe.js"></script><script src="mundbilder.js"></script><script src="avatar.js"></script><script src="gesichtsnetz.js"></script><script src="bewegungsdaten.js"></script><script src="tondaten.js"></script><script src="tonnetz.js"></script><script src="bewegung.js"></script><script src="lippenprofil.js"></script><script src="lautdaten.js"></script><script src="laute.js"></script><script src="verfluessigen.js"></script><script src="wiedergabe.js">
 </script></html>

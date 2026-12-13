@@ -61,21 +61,23 @@ synth?.getVoices()
 const shapes={A:poses.M,X:poses.M,B:[23,99,4,1,-3,75,0],C:[58,100,6,2,-1,88,0],
  D:poses.A,E:poses.O,F:poses.U,G:[12,96,0,0,-4,88,0],H:poses.I}
 function estimate(text){
- const cues=[],anchors=new Map(),bursts=[]
+ const cues=[],anchors=new Map(),bursts=[],marks=[]
  let t=0
  for(const m of text.toLowerCase().matchAll(/[a-zäöüß]+|\d+|[.,!?:;]/g)){
   anchors.set(m.index,t)
+  marks.push([t,'|'])
   for(const [letter] of m[0].matchAll(/sch|ch|ei|ie|eu|au|./g)){
    const code=/[.,!?:;]/.test(letter)?'X':/[mbp]/.test(letter)?'A':
     /[fv]/.test(letter)?'G':/au|[uü]|sch/.test(letter)?'F':/[oö]/.test(letter)?'E':
     /i/.test(letter)?'H':letter==='a'?'D':letter==='e'?'C':'B'
    if(letter==='p'||letter==='b')bursts.push([t,letter])
+   if(code!=='X')for(const [j,c] of [...letter].entries())marks.push([t+.035+j*.023,c])
    cues.push([t,code])
    t+=code==='X'?.22:/[aeiouäöü]/.test(letter)?.098:.059
   }
  }
  cues.push([t,'X'])
- return {cues,anchors,bursts}
+ return {cues,anchors,bursts,marks}
 }
 function poseAt(cues,t,i=0){
  while(i+1<cues.length&&cues[i+1][0]<=t)i++
@@ -100,6 +102,7 @@ function syncUI(){
  speak.textContent=session?'■ Stopp':track&&!sample()?'▶ Aufnahme starten':'▶ Sprechen'
 }
 function endSpeech(note='Gestoppt'){
+ lautRig.cancel()
  cancelAnimationFrame(probeFrame)
  if(note!=='Pause'){puff=0;$('#phase').value=''}
  const s=session
@@ -116,7 +119,7 @@ function endSpeech(note='Gestoppt'){
 function loadTrack(next){
  if(track?.file)URL.revokeObjectURL(track.src)
  track=next
- $('#liquidP').hidden=$('#atP').hidden=$('#inspect').hidden=track!==samples[0]
+ $('#atH').hidden=$('#atB').hidden=$('#showHabe').hidden=$('#slowP').hidden=$('#liquidP').hidden=$('#atP').hidden=$('#inspect').hidden=track!==samples[0]
  $("#marks").disabled=!track?.file
  audio.hidden=$('#download').hidden=solo.parentElement.hidden=!track
  solo.checked=false
@@ -173,7 +176,9 @@ audio.onratechange=()=>{
 speed.onchange=()=>{clip.playbackRate=audio.playbackRate=+speed.value}
 function align(t){
  if(!clip.duration)return
- clip.currentTime=t%clip.duration
+ // Bei exakten Framegrenzen kann der Decoder sonst auf das vorige Bild
+ // abrunden (8,04 s → Bild 200). Nur die Videoposition minimal vorziehen.
+ clip.currentTime=Math.min(clip.duration-.00001,t%clip.duration+.00001)
 }
 function jump(t){
  const at=Math.min(+seek.max,Math.max(0,t))
@@ -183,7 +188,7 @@ function jump(t){
 }
 audio.onseeking=()=>{if(track&&!solo.checked)align(audio.currentTime);syncUI()}
 seek.onpointerdown=()=>{dragging=true;resume=!!session;endSpeech('Pause')}
-seek.oninput=()=>jump(+seek.value)
+seek.oninput=()=>{lautRig.cancel();jump(+seek.value)}
 function release(){
  if(!dragging)return
  dragging=false
@@ -197,6 +202,8 @@ for(const [id,n] of [['prev',-1],['next',1]])$('#'+id).onclick=()=>{
 }
 function fail(err){endSpeech('Wiedergabe fehlgeschlagen');message.textContent=err.message||err.error||'Datei nicht abspielbar'}
 function animate(s){
+ if(s!==session)return
+ lautRig.sampleEnd()
  if(s!==session)return
  const t=s.utterance?(performance.now()-s.origin)*s.utterance.rate/1000:audio.currentTime
  if(!track||!solo.checked){
@@ -224,7 +231,7 @@ function run(s){
 }
 audio.onplay=()=>{
  if(!track||audio.paused)return
- stop()
+ if(!lautRig.preview)stop()
  run(session={audio})
 }
 audio.onpause=()=>{
@@ -281,7 +288,9 @@ $('#file').onchange=async e=>{
    const ch=buffer.getChannelData(c)
    for(let i=0;i<x.length;i++)x[i]+=ch[i]
   }
-  next.sound=soundRig.prepare(soundRig.spectrum(x))
+  const spectrum=soundRig.spectrum(x)
+  next.sound=soundRig.prepare(spectrum)
+  next.probs=lautRig.infer(spectrum)
   if(next.marked){
    next.cues=next.cues.slice()
    if(!solo.checked)drawAt(audio.currentTime)
@@ -304,6 +313,8 @@ $('#file').onchange=async e=>{
 }
 const renderer=$('#renderer')
 function switchRenderer(){
+ lautRig.cancel()
+ for(const svg of document.querySelectorAll('.pullMap'))svg.style.display='none'
  const legacy=renderer.value==='legacy', skin=renderer.value==='skin', motion=renderer.value==='motion'
  $('#motionTools').hidden=$('#mapSettings').hidden=!motion
  const liquid=renderer.value==='liquid'
@@ -332,6 +343,7 @@ $('#inspect').onclick=()=>{
 clip.src=localFilm
 $('#manualMode').onclick=()=>{renderer.value='skin';switchRenderer()}
 $('#atP').onclick=()=>$('#inspect').click()
+lautRig.init()
 skinRig.init()
 motionRig.init()
 liquidRig.init()
