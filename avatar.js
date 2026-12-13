@@ -57,11 +57,7 @@ function drawNatural(data,t){
  out.drawImage(tile,-88,-24);out.restore()
  zoom.drawImage(screen,x-80,y-9,160,80,0,0,600,300)
 }
-natural.onchange=()=>{
- $('#vergleich').hidden=natural.checked
- drawAt(audio.currentTime)
-}
-atlas.onload=()=>{natural.disabled=false;natural.checked=true;natural.onchange()}
+atlas.onload=()=>{natural.disabled=false}
 atlas.onerror=()=>$('#status').textContent='Mundbilder fehlen · 2D aktiv'
 $('#marks').onchange=async e=>{
  const file=e.target.files[0],target=track

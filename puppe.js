@@ -5,6 +5,7 @@ const baseBrush=baseFrame.getContext('2d')
 let puff=0,probeFrame=0
 function articulation(data,t){
  values=poseAt(data.cues,t)
+ if(renderer.value==='skin')values=skinRig.smoothPose(data.cues,t,values)
  puff=0
  $('#phase').value=''
  if(!$('#enabled').checked)return

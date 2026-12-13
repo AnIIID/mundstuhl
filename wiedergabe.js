@@ -34,7 +34,9 @@ clip.onloadeddata=ready
 clip.onerror=()=>message.textContent='Das Quellvideo konnte nicht geladen werden.'
 for(const tab of ['writing','options']){
  $('#'+tab).onclick=()=>{
-  if(tab==='options'&&natural.checked){natural.checked=false;natural.onchange()}
+  if(tab==='options'&&['natural','original'].includes(renderer.value)){
+   renderer.value=$('#skinError').hidden?'skin':'legacy';switchRenderer()
+  }
   $('#scriptPanel').hidden=tab==='options'
   $('#settings').hidden=tab==='writing'
   for(const id of ['writing','options']){
@@ -114,6 +116,7 @@ function endSpeech(note='Gestoppt'){
 function loadTrack(next){
  if(track?.file)URL.revokeObjectURL(track.src)
  track=next
+ $('#inspect').hidden=track!==samples[0]
  $("#marks").disabled=!track?.file
  audio.hidden=$('#download').hidden=solo.parentElement.hidden=!track
  solo.checked=false
@@ -127,10 +130,19 @@ function loadTrack(next){
  if(clip.readyState>=1)clip.currentTime=0
  syncUI()
 }
+// Anker während der Wiedergabe an die tatsächlich präsentierten Bilder binden.
+let presentedTime=-1
+function frameShown(now,metadata){
+ presentedTime=metadata.mediaTime
+ clip.requestVideoFrameCallback(frameShown)
+}
+clip.requestVideoFrameCallback?.(frameShown)
 function drawAt(t){
- videoFrame=Math.min(tracking.length-1,Math.floor((clip.currentTime+.0001)*25))
+ const seen=session&&Math.abs(presentedTime-clip.currentTime)<.08?presentedTime:clip.currentTime
+ videoFrame=Math.min(tracking.length-1,Math.floor((seen+.0001)*25))
  const data=track||session
- if(natural.checked&&data?.cues){
+ if(renderer.value==='original'||(natural.selected&&!data?.cues)){present(true);return}
+ if(natural.selected&&data?.cues){
   if(!data.path){
    const duration=track?audio.duration:data.cues.at(-1)[0]+1
    if(!Number.isFinite(duration)||duration<=0)return
@@ -185,14 +197,14 @@ function animate(s){
   if(track&&clip.duration&&Math.abs(t%clip.duration-clip.currentTime)>.085&&!clip.seeking)align(t)
   if(s.utterance)articulation(s,t)
   const tick=Math.floor(t*25)
-  if(!natural.checked||tick!==s.tick||videoFrame!==Math.floor(clip.currentTime*25)){
+  if(!natural.selected||tick!==s.tick||videoFrame!==Math.floor(clip.currentTime*25)){
    drawAt(t)
    s.tick=tick
   }
  }
  syncUI()
  // In verdeckten Fenstern kann Chrome requestAnimationFrame stark drosseln.
- if(natural.checked)s.timer=setTimeout(()=>animate(s),15)
+ if(natural.selected)s.timer=setTimeout(()=>animate(s),15)
  else s.animation=requestAnimationFrame(()=>animate(s))
 }
 function run(s){
@@ -273,6 +285,32 @@ $('#file').onchange=async e=>{
   if(!solo.checked)drawAt(audio.currentTime)
  }catch{if(track===next)$('#mode').textContent='Keine Pegelanalyse möglich.'}
 }
+const renderer=$('#renderer')
+function switchRenderer(){
+ const legacy=renderer.value==='legacy', skin=renderer.value==='skin'
+ for(const id of ['#edgeControls','#toothControls','#lines','#legacyNote','#vergleich'])$(id).hidden=!legacy
+ $('#meshTools').hidden=$('#meshNote').hidden=ranges[5].parentElement.hidden=!skin
+ $('#rigType').textContent=skin?'Kiefer & Haut':'Foto 304'
+ $('#skeleton').style.display='none'
+ if(!skin&&!legacy)$('#writing').click()
+ if(!session&&source){
+  if(running)stop()
+  drawAt(audio.currentTime)
+ }
+}
+renderer.onchange=switchRenderer
+$('#pins').onchange=()=>render()
+$('#inspect').onclick=()=>{
+ stop()
+ if(track!==samples[0])return
+ solo.checked=false
+ const inspect=()=>jump(1.68)
+ if(audio.readyState>=1)inspect()
+ else audio.addEventListener('loadedmetadata',inspect,{once:true})
+}
+clip.src=localFilm
+skinRig.init()
+switchRenderer()
 $('#first').click()
 window.addEventListener('pagehide',()=>endSpeech())
 photo.src=portrait

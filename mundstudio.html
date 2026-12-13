@@ -42,9 +42,23 @@ input[type=checkbox]{width:auto;margin:0}
 button:disabled{opacity:.5;cursor:default}
 section,figure{min-width:0}
 @media(max-width:720px){#face{max-height:30vh}#detail{max-height:8vh}}
+[hidden]{display:none!important}
+#portrait{position:relative}
+#skeleton{display:none;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#renderer{max-width:100%;flex:1}
+#displayMode{margin:0 0 16px}
+#displayMode label{font-size:14px}
+#displayMode p{margin:6px 0}
+#meshTools{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px}
+#inspect{font-size:14px;padding:6px 12px}
+#skinError{color:#ffb093}
 </style>
-<header><h1>Mundstudio</h1><small>06 / VIDEO · LIP-SYNC</small></header>
-<main><figure><canvas id="face" width="540" height="600"></canvas>
+<header><h1>Mundstudio</h1><small>07 / VIDEO · GESICHTSNETZ</small></header>
+<main><figure><div id="portrait"><canvas id="face" width="540" height="600"></canvas>
+<svg id="skeleton" viewBox="0 0 540 600" aria-hidden="true" fill="none" stroke-linejoin="round">
+<path id="skinLines" stroke="#adf8d7" stroke-opacity=".62" stroke-width=".58"/>
+<path id="bones" stroke="#ffcd73" stroke-width="2.1"/><path id="joints" stroke="#ffe0a6" stroke-width="8" stroke-linecap="round"/>
+</svg></div>
 <div id="transport">
 <input id="seek" aria-label="Position im Video" type="range" min="0" max="1" step="0.001" value="0">
 <footer><button id="toggle">▶ Start</button><button id="prev" aria-label="Ein Bild zurück">−1</button><button id="next" aria-label="Ein Bild vor">+1</button>
@@ -52,9 +66,19 @@ section,figure{min-width:0}
 <select aria-label="Geschwindigkeit" id="speed"><option value=".25">0,25×</option><option value=".5">0,5×</option><option value=".75">0,75×</option><option value="1" selected>1×</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option><option value="2">2×</option></select></footer>
 </div><canvas id="detail" width="600" height="300"></canvas></figure>
 <section>
+<div id="displayMode">
+<label>Ansicht <select id="renderer">
+<option value="skin">Gesichtsnetz</option>
+<option value="original">Originalvideo</option>
+<option value="natural" id="natural" disabled>Mundbilder · 313 Aufnahmen</option>
+<option value="legacy">2D-Puppe · Foto 304</option>
+</select></label>
+<p id="skinError" hidden>Gesichtsnetz nicht verfügbar. WebGL 2 und die Texturdaten werden benötigt.</p>
+<p id="meshTools"><label><span><input id="pins" type="checkbox"> Netz &amp; Kiefer zeigen</span></label><button id="inspect">P bei 1,68 s</button></p>
+</div>
 <div class="tabs"><button class="active" id="writing" aria-pressed="true">Text & Ton</button><button id="options" aria-pressed="false">Einstellungen</button></div>
 <div id="scriptPanel">
-<label><span><input type="checkbox" id="natural" disabled> Originale Mundbilder · 313 Aufnahmen</span></label>
+
 <label for="words">Sprechtext <small id="count"></small></label>
 <textarea id="words" rows="3" maxlength="500" lang="de"></textarea>
 <footer><button id="first">Guten Morgen</button><button id="second">Am Wochenende</button></footer>
@@ -69,28 +93,29 @@ section,figure{min-width:0}
 <p id="status" role="status">Video wird geladen …</p>
 <p>Für eigenen Text nutzt das Studio eine lokale deutsche Stimme. Die Live-Stimme lässt sich nicht spulen. Bei längeren Aufnahmen wiederholt sich das Video.</p>
 </div>
-<div id="settings" hidden><button id="halt" hidden>■ Sprache stoppen</button><details open id="rig"><summary>Gesichtspuppe · 2D</summary>
-<label><span><input id="enabled" type="checkbox" checked> Aktiv</span><span><input id="pins" type="checkbox"> Anker zeigen</span></label>
+<div id="settings" hidden><button id="halt" hidden>■ Sprache stoppen</button><details open id="rig"><summary>Gesichtsbewegung</summary>
+<label><span><input id="enabled" type="checkbox" checked> Aktiv</span><span id="rigType">Kiefer &amp; Haut</span></label>
 <label>Ausdruck<select id="mood"><option value="0">Vorlage</option><option value="1">Freundlich</option><option value="2">Erstaunt</option><option value="-1">Ernst</option></select></label>
 <label>Kieferbewegung<input type="range" id="hinge" value="75" max="120"></label>
 <label>Wangendruck bei P und B<input type="range" id="pressure" value="75" max="120"></label>
 <label>Brauen und Lider<input type="range" id="eyes" value="65" max="120"></label>
 <button id="probe">P in Zeitlupe</button> <output id="phase"></output></details>
-<label>Kante <select id="method"></select></label>
-<p><a href="#vergleich">Alle fünf gleichzeitig ansehen ↓</a></p><small>MUNDFORMEN</small><nav></nav><details open><summary>Zahnreihen justieren</summary>
+<div id="edgeControls"><label>Kante <select id="method"></select></label>
+<p><a href="#vergleich">Alle fünf gleichzeitig ansehen ↓</a></p></div><small>MUNDFORMEN</small><nav></nav><details id="toothControls" open><summary>Zahnreihen justieren</summary>
 <p>Versatz im Foto in Pixeln. Positive Werte verschieben nach rechts oder unten. Die Korrektur bleibt bei Lautwechseln erhalten.</p>
 <div id="adjust"></div><button id="neutral">Versatz zurücksetzen</button></details>
 <div id="sliders"></div>
 <footer><button id="play">▶ Lautfolge</button><button id="reset">Original</button><button id="lines">Konturen</button></footer>
-<p>Manuelle Mundformen und die stumme Lautfolge beenden die Sprachausgabe. „Original“ zeigt das unveränderte Videobild und behält den Zahnversatz für die nächste Mundform. Die Konturen markieren die berechneten Innenkanten der Lippen.</p>
-<small>PEXELS 8814493 · TEXTUR AUS BILD 304</small></div></section></main>
+<p id="meshNote">Die neun Gesichtsaufnahmen liefern auch die Zähne. Die getrennte Zahnjustierung und Kantenfilter findest Du bei „2D-Puppe“. Die Lautfolge und die Mundformen stoppen die Tonspur.</p><div id="legacyNote"><p>Manuelle Mundformen und die stumme Lautfolge beenden die Sprachausgabe. „Original“ zeigt das unveränderte Videobild und behält den Zahnversatz für die nächste Mundform. Die Konturen markieren die berechneten Innenkanten der Lippen.</p>
+<small>PEXELS 8814493 · TEXTUR AUS BILD 304</small></div></div></section></main>
 <section id="vergleich">
 <header><small>ORIGINAL UND LIVE-VERGLEICH</small><button id="motion">▶ Lautfolge</button></header>
 <p>„Original“ zeigt das Ausgangsfoto. Wähle eine Variante, um zur letzten Mundstellung zurückzukehren. Alle fünf Varianten folgen denselben Reglern. Die Konturen erscheinen nur oben.</p>
 <div id="variants"></div>
 <footer><a href="#face">↑ Zur Großansicht</a><a href="lippenkante.png" target="_blank">Oberlippen-Test · 3 px</a><a href="mundmasken.png" target="_blank">Freistellungen</a></footer>
 </section>
-<video id="clip" hidden muted playsinline loop preload="auto" src="quelle/pexels-8814493.mp4"></video>
+<video id="clip" hidden muted playsinline loop preload="auto"></video>
+<script src="gesichtsdaten.js"></script>
 <script src="videodaten.js"></script>
 <script src="sprecherin.js"></script>
 <script>
@@ -240,6 +265,8 @@ function render(){
  const [open,width,round,smile,jaw,teeth,tilt]=values
  const identity=values.every((v,i)=>v===original[i])
  if(!identity)lastPose=values.slice()
+ if(['original','natural'].includes($('#renderer').value)){drawAt(audio.currentTime);return}
+ if($('#renderer').value==='skin'){skinRig.paint(identity);return}
  const dst=frame.data,src=source.data,paths=[new Path2D(),new Path2D()]
  for(let x=162;x<436;x++){
   const u=(x-298)/(44*width/100),a=Math.min(1,Math.abs(u)),side=clamp((137-Math.abs(x-298))/65)
@@ -296,5 +323,5 @@ function render(){
 const photo=new Image()
 photo.onload=()=>{ctx.drawImage(photo,0,0);source=ctx.getImageData(0,0,540,600);frame=ctx.getImageData(0,0,540,600);choose(poses.M);ready()}
 
-</script><script src="puppe.js"></script><script src="mundbilder.js"></script><script src="avatar.js"></script><script src="wiedergabe.js">
+</script><script src="puppe.js"></script><script src="mundbilder.js"></script><script src="avatar.js"></script><script src="gesichtsnetz.js"></script><script src="wiedergabe.js">
 </script></html>
