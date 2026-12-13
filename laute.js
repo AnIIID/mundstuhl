@@ -51,7 +51,11 @@ const lautRig=(()=>{
    if(c+next==='ei')code='A'
    if(prev+c==='ie')code='I'
    if(c+next==='ch')code='S'
-   const at=time-('BP'.includes(code) ? .052 : .022)
+   if(c==='s'&&next==='c'&&marks[i+2]?.[1]==='h')code='S'
+   if(c==='c'&&prev==='s'&&next==='h')continue
+   if(['eu','äu'].includes(c+next))code='O'
+   if(['eu','äu'].includes(prev+c))code='I'
+   const at=Math.max((out.at(-1)?.at??-1)+.005,time-('BP'.includes(code) ? .052 : .022))
    out.push({at,code,time})
   }
   return out
@@ -63,15 +67,24 @@ const lautRig=(()=>{
    return {code:({A:'M',B:'T',C:'E',D:'A',E:'O',F:'U',G:'F',H:'I',X:'X'})[v],at:(at+end)/2,start:at,end}
   })
   const nodes=[{at:-1,code:'X'}]
-  for(const entry of seq){
+  for(const [i,entry] of seq.entries()){
    const last=nodes.at(-1),start=entry.start??entry.at-.115,end=last.end??last.at+.125
-   if(start>end){
+   const pause=!data.quiet?.length||last.code==='X'||
+    data.quiet.some(([a,b])=>a<entry.time&&b>last.time)
+   if(start>end&&pause){
     nodes.push({at:end,code:'X'},{at:start,code:'X'})
    }
    if(!data.marks){
     const half=Math.max(0,(entry.end-entry.start)/2-.035)
     if(half>0)nodes.push({...entry,at:entry.at-half},{...entry,at:entry.at+half})
     else nodes.push(entry)
+   }else if('BPM'.includes(entry.code)){
+    // Interpolation bis zum Kontakt und erst nach der Freigabe zurück.
+    // Benachbarte Vokale auch bei sehr kurzen Lauten erhalten.
+    const left=seq[i-1]?.at??-1,right=seq[i+1]?.at??Infinity
+    const at=Math.max(entry.at-.033,(left+entry.at)/2)
+    const release=Math.min(entry.time,entry.at+.5*(right-entry.at))
+    nodes.push({...entry,at},{...entry,at:Math.max(at,release)})
    }else nodes.push(entry)
   }
   nodes.push({at:nodes.at(-1).at+.13,code:'X'})
@@ -96,13 +109,12 @@ const lautRig=(()=>{
    mix(profiles.H,profiles[next.code],.42):profiles[node.code]
   let k=ease((t-a.at)/Math.max(.001,b.at-a.at))
   let phase='',code=center.code
-  const stop=[a,b].find(p=>'BPM'.includes(p.code)&&t>=p.at-.033&&t<=(p.time??p.at+.02))
+  const stop='BPM'.includes(a.code)&&a.code===b.code&&t<=b.at?a:null
   if(stop){
-   k=stop===a?0:1
    code=stop.code
    phase=code==='M'?'Kontakt':'Verschluss'
-  }else if('BP'.includes(a.code)&&a.time&&t>a.time){
-   k=ease((t-a.time)/Math.max(.035,Math.min(a.code==='B' ? .075 : .048,b.at-a.time)))
+  }else if('BP'.includes(a.code)&&a.time&&t>a.at){
+   k=ease((t-a.at)/Math.max(.001,Math.min(a.code==='B' ? .075 : .048,b.at-a.at)))
    phase=a.code+' löst'
   }
   const pose=mix(shape(a,b),shape(b,seq[r+1]),k)
@@ -122,6 +134,19 @@ const lautRig=(()=>{
    return pack(code,pose,'geschätzt',base,.32*conf)
   }
   const {code,pose,phase}=marked(data,t)
+  // Kurze Vokale zwischen Verschlüssen erreichen nur einen Teil der
+  // Öffnung. Zeitbasiert begrenzen, damit Spulen dasselbe Bild ergibt.
+  if(data.marks&&pose[0]>0){
+   for(let j=1;j<=5;j++){
+    const dt=j*.01
+    pose[0]=Math.min(pose[0],j*18+Math.min(marked(data,t-dt).pose[0],marked(data,t+dt).pose[0]))
+   }
+  }
+  const gap=data.quiet?.find(([a,b])=>a<=t&&t<=b)
+  if(gap){
+   const rest=ease(Math.min((t-gap[0])/.075,(gap[1]-t)/.085))
+   return pack(rest===1?'X':code,mix(pose,profiles.X,rest),'Sprechpause',null,1)
+  }
   return pack(code,pose,phase,base,data.sound?.length ? .72 : 1)
  }
  function pack(code,p,phase,base,w){

@@ -219,8 +219,8 @@ const liquidRig=(()=>{
    if(data.sound?.length)rows=motionRig.soundTargets(data,from,rows)
    cache.set(data.cues,block={from,rows,sound:data.sound})
   }
-  const target=lautRig.target(data,k/25,block.rows[k-from])
-  return window.guidePause?.(data,k/25,target)??target
+  const target=lautRig.target(data,t,block.rows[k-from])
+  return window.guidePause?.(data,t,target)??target
  }
  const initialPose=[0,100,0,0,0,0,100,0,65,1,0]
  function solve(index,target,gain){
@@ -243,19 +243,25 @@ const liquidRig=(()=>{
    -gain*active*mood*eyes*.03,gain*active*eyes*(mood>1?-.024:mood*.016)]
  }
 
+ let textureFrame=null
  function draw(data,t){
-  if(clip.readyState<2||clip.seeking)return
-  const frame=window.VideoFrame?new VideoFrame(clip):null
+  const waiting=clip.readyState<2||clip.seeking
+  // Während des Decoderwechsels die letzte Textur mit ihren Ankern behalten.
+  if(waiting&&(!session?.audio||textureFrame===null||raw.checked||!+strength.value))return
+  if(waiting)videoFrame=textureFrame
+  const frame=!waiting&&window.VideoFrame?new VideoFrame(clip):null
   try{
    if(frame)videoFrame=limit(Math.round(frame.timestamp/40000),0,lipProfile.length-1)
-   // Bei Wiedergabe pro Videobild genau einen Lautzeitpunkt verwenden.
-   if(frame&&session?.audio)t=frame.timestamp/1e6+Math.round((t-clip.currentTime)/clip.duration)*clip.duration
+   // Das Video wiederholt sich. Nur die Geometrie folgt seinem Zeitstempel.
    const target=goal(data,t), gain=raw.checked||!target?0:+strength.value/100
    const [x,y,a,b]=skullTrack[videoFrame]
    const [mid,radius,dx,change,jaw,opening,corner,tilt,round,air,cheek,brow,lid]=solve(videoFrame,target||[0,0],gain)
    if(!gain)out.drawImage(frame||clip,0,60,540,600,0,0,540,600)
    else{
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,frame||clip)
+    if(!waiting){
+     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,frame||clip)
+     textureFrame=videoFrame
+    }
     gl.uniform4f(loc.skull,x,y,a,b)
     gl.uniform4f(loc.shape,mid,radius,dx,change)
     gl.uniform2fv(loc.edge,profiles[videoFrame])

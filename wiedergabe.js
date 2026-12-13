@@ -58,6 +58,27 @@ if(!localStudio){
  voiceState.textContent='Für freie Texte mit Serena das Mundstudio über Mundstudio.cmd starten.'
 }
 const recordings=[]
+// Nur anhaltende Stille als Pause werten. Kurze Verschlüsse und leise
+// Konsonanten bleiben unter der Kontrolle der Buchstabenzeiten.
+async function quietIntervals(blob){
+ const ctx=new OfflineAudioContext(1,1,16000)
+ const x=(await ctx.decodeAudioData(await blob.arrayBuffer())).getChannelData(0)
+ const levels=[]
+ for(let i=0;i<x.length;i+=160){
+  let sum=0
+  for(const v of x.subarray(i,i+160))sum+=v*v
+  levels.push(Math.sqrt(sum/160))
+ }
+ const threshold=levels.slice().sort((a,b)=>a-b)[Math.floor(levels.length*.95)]*.035
+ const gaps=[]
+ let start=0
+ for(let i=0;i<=levels.length;i++){
+  if(levels[i]<threshold)continue
+  if(i-start>=16)gaps.push([start/100,i/100])
+  start=i+1
+ }
+ return gaps
+}
 function useTake(take){
  endSpeech()
  words.value=take.text
@@ -77,6 +98,7 @@ renderVoice.onclick=async()=>{
   const blob=new Blob([Uint8Array.from(atob(wav),c=>c.charCodeAt(0))],{type:'audio/wav'})
   const n=recordings.length+1
   const take={text,marks,cues,bursts:marks.filter(([,c])=>c==='p'||c==='b'),blob,file:'Serena-'+n+'.wav',marked:true}
+  take.quiet=await quietIntervals(blob).catch(()=>[])
   recordings.push(take)
   takes.add(new Option(n+' · '+text.slice(0,48),String(n-1)))
   takes.hidden=false
@@ -230,7 +252,7 @@ function loadTrack(next){
 let presentedTime=-1
 function frameShown(now,metadata){
  presentedTime=metadata.mediaTime
- if(session&&renderer.value==='liquid'&&!(track&&solo.checked)){
+ if(session&&!session.audio&&renderer.value==='liquid'&&!(track&&solo.checked)){
   const t=session.utterance?(now-session.origin)*session.utterance.rate/1000:audio.currentTime
   drawAt(Math.max(0,t))
  }
@@ -300,11 +322,20 @@ function animate(s){
  if(s!==session)return
  const t=s.utterance?(performance.now()-s.origin)*s.utterance.rate/1000:audio.currentTime
  if(!track||!solo.checked){
-  if(track&&clip.duration&&Math.abs(t%clip.duration-clip.currentTime)>.085&&!clip.seeking)align(t)
+  if(track&&clip.duration&&!clip.seeking){
+   // Kurz vor und nach dem Schleifenende liegen die Bilder dicht beieinander.
+   const delta=Math.abs(t%clip.duration-clip.currentTime)
+   if(Math.min(delta,clip.duration-delta)>.085&&performance.now()>(s.nextSync??0)){
+    align(t)
+    s.nextSync=performance.now()+350
+   }
+  }
   if(s.utterance)articulation(s,t)
   const tick=Math.floor(t*25)
-  const drivenByVideo=renderer.value==='liquid'&&clip.requestVideoFrameCallback
-  if(!drivenByVideo&&((!natural.selected&&renderer.value!=='motion')||tick!==s.tick||videoFrame!==Math.floor(clip.currentTime*25))){
+  const liquid=renderer.value==='liquid'
+  const drivenByVideo=liquid&&!s.audio&&clip.requestVideoFrameCallback
+  if(!drivenByVideo&&(liquid?tick!==s.tick:
+    (!natural.selected&&renderer.value!=='motion')||tick!==s.tick||videoFrame!==Math.floor(clip.currentTime*25))){
    drawAt(t)
    s.tick=tick
   }
