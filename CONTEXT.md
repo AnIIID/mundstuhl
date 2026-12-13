@@ -31,4 +31,4 @@ Lokaler Lip-Sync-Versuch mit einem fertigen Video. Erste Messwerte stehen in `BE
 - `bewegung.py` trainiert die Bewegungsprognose. `bewegung.js` wählt Bildfolgen mit `bewegungsdaten.js`.
 - `synchron.py --collect` lädt GRID S1 und trainiert das Tonnetz. `tondaten.js` enthält Gewichte und Beispielspektren. `tonnetz.js` analysiert eigene Dateien im Browser.
 - `lehrer/`: Lehrervideos und Messung (`scripts/lehrer_vergleich.py`).
-- LatentSync 1.5: `_tools/latentsync`, `stage2.yaml`, dort `-m scripts.inference`.
+- LatentSync 1.5: `_tools/latentsync`, `stage2.yaml`, `-m scripts.inference`.
