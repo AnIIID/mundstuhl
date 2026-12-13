@@ -15,13 +15,25 @@ nav{margin:16px 0 24px}nav button{flex:1}
 footer,p{color:#b6babd;font-size:14px;line-height:1.55}
 @media(max-width:720px){main{display:block}figure{position:sticky;top:0;background:#141618;padding-bottom:10px;z-index:1}#face{height:32vh;object-fit:contain}#detail{height:10vh;object-fit:contain}}
 figure{margin:0}
+
+#variants{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr));gap:10px;margin:12px 0}
+#variants button{padding:5px 5px 10px;border-radius:14px;font-size:14px}
+#variants canvas{border-radius:10px;margin-bottom:6px}
+select,a{color:#c5ed97}select{font:inherit;background:#292d31;padding:7px;border-radius:8px;max-width:100%}
 </style>
-<header><h1>Mundstudio</h1><small>02 / FREISTELLUNG</small></header>
+<header><h1>Mundstudio</h1><small>03 / KANTENVERGLEICH</small></header>
 <main><figure><canvas id="face" width="540" height="600"></canvas><canvas id="detail" width="600" height="300"></canvas></figure>
-<section><small>MUNDFORMEN</small><nav></nav><div id="sliders"></div>
+<section><label>Kante <select id="method"></select></label>
+<p><a href="#vergleich">Alle fünf gleichzeitig ansehen ↓</a></p><small>MUNDFORMEN</small><nav></nav><div id="sliders"></div>
 <footer><button id="play">▶ Lautfolge</button><button id="reset">Original</button><button id="lines">Konturen</button></footer>
 <p>Stumme Bewegungsprobe mit einem Standbild. „Original“ setzt alle Regler zurück. Die Konturen markieren die berechneten Innenkanten der Lippen.</p>
 <small>PEXELS 8814493 · FRAME 304</small></section></main>
+<section id="vergleich">
+<header><small>ORIGINAL UND LIVE-VERGLEICH</small><button id="motion">▶ Lautfolge</button></header>
+<p>„Original“ zeigt das Ausgangsfoto. Wähle eine Variante, um zur letzten Mundstellung zurückzukehren. Alle fünf Varianten folgen denselben Reglern. Die Konturen erscheinen nur oben.</p>
+<div id="variants"></div>
+<footer><a href="#face">↑ Zur Großansicht</a><a href="lippenkante.png" target="_blank">Oberlippen-Test · 3 px</a><a href="mundmasken.png" target="_blank">Freistellungen</a></footer>
+</section>
 <script src="sprecherin.js"></script>
 <script>
 const $=s=>document.querySelector(s), face=$('#face'),ctx=face.getContext('2d',{willReadFrequently:true}),zoom=$('#detail').getContext('2d')
@@ -36,7 +48,7 @@ const ranges=['Öffnung','Breite','Rundung','Mundwinkel','Unterkiefer','Zahnfrei
  input.oninput=()=>{stop();values[i]=+input.value;render()}
  return input
 })
-function stop(){cancelAnimationFrame(raf);running=false;$('#play').textContent='▶ Lautfolge'}
+function stop(){cancelAnimationFrame(raf);running=false;$('#motion').textContent=$('#play').textContent='▶ Lautfolge'}
 function choose(p){stop();values=p.slice();render()}
 for(const [name,p] of Object.entries(poses)){
  const b=document.createElement('button');b.textContent=name;b.onclick=()=>choose(p);$('nav').append(b)
@@ -50,7 +62,7 @@ function tick(t){
  values=sequence[i].map((v,j)=>v+(sequence[(i+1)%sequence.length][j]-v)*k)
  render();raf=requestAnimationFrame(tick)
 }
-$('#play').onclick=()=>{if(running)return stop();running=true;start=performance.now();$('#play').textContent='Ⅱ Pause';raf=requestAnimationFrame(tick)}
+$('#play').onclick=()=>{if(running)return stop();running=true;start=performance.now();$('#motion').textContent=$('#play').textContent='Ⅱ Pause';raf=requestAnimationFrame(tick)}
 // Innenkante in Pixeln des zugeschnittenen Bildes, links nach rechts.
 const topLip=[351,347,345,344,345,346,345,344,343,345,350]
 const bottomLip=[351,359,364,367,368,368,368,366,363,358,350]
@@ -59,12 +71,88 @@ function edge(row,u){
  const n=row.length-1,p=clamp((u+1)/2)*n,i=Math.min(n-1,Math.floor(p))
  return row[i]+(row[i+1]-row[i])*(p-i)
 }
+
+// Gemeinsame Ebenen für alle fünf Varianten. Die Filter ändern nur die Deckung.
+const W=128,H=64,N=W*H
+const plane=()=>new Float32Array(N)
+const hard=plane(),smooth=plane(),lum=plane(),upperRow=new Float32Array(W),lowerRow=new Float32Array(W)
+const insideRGB=new Float32Array(3*N),lipRGB=new Uint8ClampedArray(3*N)
+const methods=['Hart','Gauß 0,65 px','Gauß 1,6 px','Helligkeitsgeführt','Glatte Kontur']
+const menu=$('#method')
+methods.forEach((name,i)=>menu.add(new Option(name,i)))
+menu.value='4'
+let lastPose=poses.I
+menu.onchange=()=>{
+ if(values.every((v,i)=>v===original[i]))choose(lastPose)
+ else render()
+}
+$('#motion').onclick=()=>$('#play').click()
+const views=['Original',...methods].map((name,i)=>{
+ const b=document.createElement('button'),c=document.createElement('canvas')
+ c.width=384;c.height=192;b.append(c,name);$('#variants').append(b)
+ b.onclick=()=>{if(i){menu.value=i-1;menu.onchange()}else choose(original)}
+ return c.getContext('2d')
+})
+function kernel(r,sigma){
+ const k=Array.from({length:2*r+1},(_,i)=>sigma?Math.exp(-.5*((i-r)/sigma)**2):1)
+ const sum=k.reduce((a,b)=>a+b)
+ return k.map(v=>v/sum)
+}
+const box=kernel(2),fine=kernel(2,.65),wide=kernel(5,1.6),curve=kernel(6,2)
+function filter(a,k){
+ const tmp=new Float32Array(a.length),out=new Float32Array(a.length),r=k.length>>1
+ for(let j=0;j<k.length;j++){
+  const d=j-r
+  for(let i=0;i<a.length;i++){
+   const x=i%W
+   tmp[i]+=k[j]*a[i-x+Math.max(0,Math.min(W-1,x+d))]
+  }
+ }
+ if(a.length===W)return tmp
+ for(let j=0;j<k.length;j++){
+  const d=(j-r)*W
+  for(let i=0;i<N;i++)out[i]+=k[j]*tmp[i+d<0?i%W:i+d>=N?N-W+i%W:i+d]
+ }
+ return out
+}
+function guided(){
+ const avg=a=>filter(a,box),l=avg(lum),m=avg(hard)
+ const cross=avg(lum.map((v,i)=>v*hard[i])),square=avg(lum.map(v=>v*v))
+ const slope=l.map((v,i)=>(cross[i]-v*m[i])/(square[i]-v*v+225))
+ const a=avg(slope),b=avg(m.map((v,i)=>v-slope[i]*l[i]))
+ return lum.map((v,i)=>clamp(a[i]*v+b[i]))
+}
+function compare(identity,dst){
+ const up=filter(upperRow,curve),down=filter(lowerRow,curve)
+ for(let i=0;i<N;i++){
+  const x=i%W,y=318+(i>>7)
+  smooth[i]=clamp((y-up[x]+1)/2)-clamp((y-down[x]+1)/2)
+ }
+ const masks=[hard,filter(hard,fine),filter(hard,wide),guided(),smooth]
+ const selected=+menu.value
+ ctx.putImageData(source,0,0)
+ views[0].drawImage(face,234,318,W,H,0,0,384,192)
+ for(let n=0;n<5;n++){
+  const index=(selected+1+n)%5,mask=masks[index]
+  if(!identity){
+   for(let i=0;i<N;i++){
+    const k=4*((318+(i>>7))*540+234+i%W)
+    for(let c=0;c<3;c++)dst[k+c]=lipRGB[3*i+c]*(1-mask[i])+insideRGB[3*i+c]*mask[i]
+   }
+   ctx.putImageData(frame,0,0,162,285,274,205)
+  }
+  views[index+1].drawImage(face,234,318,W,H,0,0,384,192)
+ }
+ views.forEach((v,i)=>v.canvas.parentNode.classList.toggle('active',identity?i===0:i===selected+1))
+}
 function render(){
  if(!source)return
  ranges.forEach((r,i)=>{r.value=Math.round(values[i]);r.previousElementSibling.value=r.value+([3,4,6].includes(i)?' px':' %')})
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',poses[b.textContent].every((v,i)=>Math.abs(values[i]-v)<.5)))
  const [open,width,round,smile,jaw,teeth,tilt]=values
- const identity=values.every((v,i)=>v===original[i]); const dst=frame.data,src=source.data,paths=[new Path2D(),new Path2D()]
+ const identity=values.every((v,i)=>v===original[i])
+ if(!identity)lastPose=values.slice()
+ const dst=frame.data,src=source.data,paths=[new Path2D(),new Path2D()]
  for(let x=162;x<436;x++){
   const u=(x-298)/(44*width/100),a=Math.min(1,Math.abs(u)),side=clamp((137-Math.abs(x-298))/65)
   const sx=x+(100-width)*.44*Math.max(-1,Math.min(1,u))*clamp(2-Math.abs(u))
@@ -73,6 +161,7 @@ function render(){
   const gap=(lo-hi)*open*.01*shape
   const upper=hi+move+(lo-hi-gap)*.43+(1-teeth/100)**2*8*(1-a*a)
   const lower=upper+gap
+  if(x>=234&&x<362){upperRow[x-234]=upper;lowerRow[x-234]=lower}
   if(a<1){paths[0].lineTo(x,upper);paths[1].lineTo(x,lower)}
   // Zahnkanten in Frame 304, alle vier Pixel ab x=258. Unabhängig von der Lippenbreite.
   const tx=(x-298)/40,hide=1-teeth/100
@@ -81,7 +170,7 @@ function render(){
   const feather=clamp((1.06-Math.abs(u))*7)
   const visibility=clamp(teeth/10)*clamp((gap-1)/3)*(1-round*.002)
   for(let y=285;y<490;y++){
-   const aperture=clamp(Math.min(y+.5,lower)-Math.max(y-.5,upper))
+   const aperture=y>=upper&&y<lower
    const above=y<(upper+lower)/2,d=Math.max(0,above?upper-y:y-lower)
    const weight=clamp(1-d/(above?49:55))
    const X=x+(sx-x)*weight
@@ -92,7 +181,10 @@ function render(){
    const ix=Math.floor(X),iy=Math.floor(Y),fx=X-ix,fy=Y-iy
    let j=(iy*540+ix)*4,k=(y*540+x)*4
    for(let c=0;c<3;c++,j++)dst[k+c]=light*((src[j]*(1-fx)+src[j+4]*fx)*(1-fy)+(src[j+2160]*(1-fx)+src[j+2164]*fx)*fy)
-   if(!aperture)continue
+   if(x<234||x>=362||y<318||y>=382)continue
+   const pixel=(y-318)*W+x-234
+   hard[pixel]=+aperture
+   for(let c=0;c<3;c++)lipRGB[pixel*3+c]=dst[k+c]
 
    const topMask=clamp(tip-y+.5)*clamp((38-Math.abs(x-298))/4)
    const bottomMask=clamp(y-base-9*hide-jaw*.45+.5)*clamp((32-Math.abs(x-298))/5)
@@ -102,24 +194,22 @@ function render(){
    const t=(Math.floor(ty)*540+x)*4,b=(Math.floor(by)*540+x)*4
    // Schmaler Schattenbereich zwischen den Schneidezähnen als Hintergrund.
    const back=(360*540+Math.round(297+(x-298)*.16))*4
-   const depth=.48+1.04*clamp((y-upper)/gap)*(1-a*a)
+   const depth=.48+1.04*clamp((y-upper)/Math.max(.001,gap))*(1-a*a)
    for(let c=0;c<3;c++){
     const enamel=src[t+c]+(src[t+c+2160]-src[t+c])*(ty%1)
     const bottom=src[b+c]+(src[b+c+2160]-src[b+c])*(by%1)
     const dark=(.33*src[back+c]+.67*[54,20,19][c])*depth
     const inside=dark+visibility*(topMask*(enamel-dark)+(1-topMask)*bottomMask*(bottom-dark))
-    dst[k+c]=dst[k+c]*(1-aperture)+inside*shadow*aperture
+    insideRGB[pixel*3+c]=inside*shadow
+    lum[pixel]=(c?lum[pixel]:0)+[.299,.587,.114][c]*(aperture?inside*shadow:dst[k+c])
    }
   }
  }
- ctx.putImageData(identity?source:frame,0,0)
+ compare(identity,dst)
  if(lines){ctx.strokeStyle='#b8ff85';ctx.lineWidth=.65;paths.forEach(p=>ctx.stroke(p))}
  zoom.drawImage(face,218,318,160,80,0,0,600,300)
 }
 const photo=new Image()
-photo.onload=()=>{ctx.drawImage(photo,0,0);source=ctx.getImageData(0,0,540,600);frame=ctx.getImageData(0,0,540,600);render()}
+photo.onload=()=>{ctx.drawImage(photo,0,0);source=ctx.getImageData(0,0,540,600);frame=ctx.getImageData(0,0,540,600);choose(poses.I)}
 photo.src=portrait
 </script></html>
-
-
-
