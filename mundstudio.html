@@ -16,7 +16,7 @@ footer,p{color:#b6babd;font-size:14px;line-height:1.55}
 @media(max-width:720px){main{display:block}figure{position:sticky;top:0;background:#141618;padding-bottom:10px;z-index:1}#face{height:32vh;object-fit:contain}#detail{height:10vh;object-fit:contain}}
 figure{margin:0}
 </style>
-<header><h1>Mundstudio</h1><small>01 / BEWEGUNGSPROBE</small></header>
+<header><h1>Mundstudio</h1><small>02 / FREISTELLUNG</small></header>
 <main><figure><canvas id="face" width="540" height="600"></canvas><canvas id="detail" width="600" height="300"></canvas></figure>
 <section><small>MUNDFORMEN</small><nav></nav><div id="sliders"></div>
 <footer><button id="play">▶ Lautfolge</button><button id="reset">Original</button><button id="lines">Konturen</button></footer>
@@ -52,11 +52,11 @@ function tick(t){
 }
 $('#play').onclick=()=>{if(running)return stop();running=true;start=performance.now();$('#play').textContent='Ⅱ Pause';raf=requestAnimationFrame(tick)}
 // Innenkante in Pixeln des zugeschnittenen Bildes, links nach rechts.
-const topLip=[353,348,346,345,346,346,346,345,344,345,351]
-const bottomLip=[353,360,364,366,367,368,367,366,364,359,351]
+const topLip=[351,347,345,344,345,346,345,344,343,345,350]
+const bottomLip=[351,359,364,367,368,368,368,366,363,358,350]
 const clamp=x=>Math.min(1,Math.max(0,x))
 function edge(row,u){
- const p=clamp((u+1)/2)*10,i=Math.min(9,Math.floor(p))
+ const n=row.length-1,p=clamp((u+1)/2)*n,i=Math.min(n-1,Math.floor(p))
  return row[i]+(row[i+1]-row[i])*(p-i)
 }
 function render(){
@@ -74,21 +74,42 @@ function render(){
   const upper=hi+move+(lo-hi-gap)*.43+(100-teeth)*.07*(1-a*a)
   const lower=upper+gap
   if(a<1){paths[0].lineTo(x,upper);paths[1].lineTo(x,lower)}
+  // Zahnkanten in Frame 304, alle vier Pixel ab x=258. Unabhängig von der Lippenbreite.
+  const tx=(x-298)/40,hide=1-teeth/100
+  const tip=edge([352,355,357,357,354,357,357,359,359,359,359,359,358,355,357,356,358,358,356,355,352],tx)
+  const base=edge([361,361,361,361,360,361,362,363,363,363,363,363,363,362,362,361,362,360,361,361,361],tx)
+  const feather=clamp((1.06-Math.abs(u))*7)
+  const visibility=clamp(teeth/24)*clamp((gap-2)/6)*(1-round*.009)
   for(let y=285;y<490;y++){
-   let X,Y,light=1
-   if(y>=upper && y<lower){
-    // Keep teeth anchored and reveal them through the moving aperture.
-    light=(1-.78*round/100)*(1-.55*(1-teeth/100))*(1-.45*clamp((100-open)/40)+.45*clamp((100-open)/40)*clamp(Math.min(y-upper,lower-y)/2)); X=x+(sx-x)*a**4
-    Y=Math.max(edge(topLip,(X-298)/44),Math.min(edge(bottomLip,(X-298)/44),y+(100-teeth)*.055))
-   }else{
-    const above=y<upper,d=above?upper-y:y-lower
-    const weight=clamp(1-d/(above?49:55))
-    const seal=clamp(1-gap/10)*clamp((100-open)/50); light=1-.39*seal*Math.exp(-d*d/1.6)*clamp((1.05-Math.abs(u))*6); X=x+(sx-x)*weight
-    Y=y+(above?-1:1)*3.2*seal*weight*clamp((1.05-Math.abs(u))*6)-(above?upper-hi:lower-lo)*weight-jaw*side*(above?0:(1-weight)*clamp((489-y)/45))
-   }
+   const aperture=clamp(Math.min(y+.5,lower)-Math.max(y-.5,upper))
+   const above=y<(upper+lower)/2,d=Math.max(0,above?upper-y:y-lower)
+   const weight=clamp(1-d/(above?49:55))
+   const X=x+(sx-x)*weight
+   // Nur Lippenfarbe bis an die bewegte Kante ziehen.
+   const inset=2.4*feather*clamp(1-d/10)
+   const Y=y+(above?-inset:inset)-(above?upper-hi:lower-lo)*weight-jaw*side*(above?0:(1-weight)*clamp((489-y)/45))
+   const light=1-.32*Math.exp(-d*d/2.5)*feather
    const ix=Math.floor(X),iy=Math.floor(Y),fx=X-ix,fy=Y-iy
    let j=(iy*540+ix)*4,k=(y*540+x)*4
-   for(let c=0;c<3;c++,j++,k++)dst[k]=light*((src[j]*(1-fx)+src[j+4]*fx)*(1-fy)+(src[j+2160]*(1-fx)+src[j+2164]*fx)*fy)
+   for(let c=0;c<3;c++,j++)dst[k+c]=light*((src[j]*(1-fx)+src[j+4]*fx)*(1-fy)+(src[j+2160]*(1-fx)+src[j+2164]*fx)*fy)
+   if(!aperture)continue
+
+   const topMask=clamp(tip-10*hide-y+.5)*clamp((38-Math.abs(x-298))/4)
+   const bottomMask=clamp(y-base-7*hide-jaw*.45+.5)*clamp((32-Math.abs(x-298))/5)
+   const shadow=.58+.42*clamp(Math.min(y-upper,lower-y)/3)
+   const ty=Math.min(tip-1,Math.max(edge(topLip,(x-298)/44)+2,y+10*hide))
+   const by=Math.min(edge(bottomLip,(x-298)/44)-1,Math.max(base+1,y-7*hide-jaw*.45))
+   const t=(Math.floor(ty)*540+x)*4,b=(Math.floor(by)*540+x)*4
+   // Schmaler Schattenbereich zwischen den Schneidezähnen als Hintergrund.
+   const back=(360*540+Math.round(297+(x-298)*.16))*4
+   const depth=.48+1.04*clamp((y-upper)/gap)*(1-a*a)
+   for(let c=0;c<3;c++){
+    const enamel=src[t+c]+(src[t+c+2160]-src[t+c])*(ty%1)
+    const bottom=src[b+c]+(src[b+c+2160]-src[b+c])*(by%1)
+    const dark=(.33*src[back+c]+.67*[54,20,19][c])*depth
+    const inside=dark+visibility*(topMask*(enamel-dark)+(1-topMask)*bottomMask*(bottom-dark))
+    dst[k+c]=dst[k+c]*(1-aperture)+inside*shadow*aperture
+   }
   }
  }
  ctx.putImageData(identity?source:frame,0,0)
