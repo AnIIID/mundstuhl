@@ -1,12 +1,14 @@
 // Lautprofile in Prozent bzw. normierten Bildpixeln. Automatik und Standprobe
 // teilen dieselben Werte. Die CTC-Marken der Beispiele sind Buchstabenzeiten.
 const lautRig=(()=>{
+ // Das trainierte Modell und gespeicherte Profile verwenden T für die Restgruppe.
+ // Nur Buchstabenmarken unterscheiden das gesprochene t von dieser Gruppe.
  const keys=lautModel.classes
- const labels={X:'Ruhe',B:'B',P:'P',M:'M',H:'H',A:'A',E:'E / Ä',I:'I',O:'O / Ö',U:'U / Ü',F:'F / W',S:'S / Z',T:'übrige'}
+ const labels={X:'Ruhe',B:'B',P:'P',M:'M',H:'H',A:'A',E:'E / Ä',I:'I',O:'O / Ö',U:'U / Ü',F:'F / W',S:'S / Z',t:'T',T:'übrige'}
  const defaults={
   X:[0,98,0,0,0], B:[0,97,5,0,-1], P:[0,96,7,0,-2], M:[0,97,0,1,-1],
   H:[68,99,4,0,1], A:[96,101,2,1,2], E:[55,103,4,2,0], I:[36,108,0,3,-1],
-  O:[69,80,65,0,1], U:[26,75,90,-1,-1], F:[13,97,0,0,-1], S:[21,103,4,1,-1], T:[29,100,5,0,0]
+  O:[69,80,65,0,1], U:[26,75,90,-1,-1], F:[13,97,0,0,-1], S:[21,103,4,1,-1], T:[29,100,5,0,0], t:[16,101,0,0,-1]
  }
  const specs=[
   ['Öffnung',0,100],['Breite',72,112],['Rundung',0,100],['Mundwinkel',-6,8,'px'],
@@ -45,7 +47,7 @@ const lautRig=(()=>{
   for(let i=0;i<marks.length;i++){
    const [time,c]=marks[i],prev=marks[i-1]?.[1]||'|',next=marks[i+1]?.[1]
    if(c==='|'||c==='h'&&prev!=='|')continue
-   let code='T'
+   let code=c==='t'?'t':'T'
    for(const [j,g] of ['b','p','m','h','a','eä','iy','oö','uü','fvw','szß'].entries())
     if(g.includes(c))code=keys[j+1]
    if(c+next==='ei')code='A'
@@ -55,7 +57,7 @@ const lautRig=(()=>{
    if(c==='c'&&prev==='s'&&next==='h')continue
    if(['eu','äu'].includes(c+next))code='O'
    if(['eu','äu'].includes(prev+c))code='I'
-   const at=Math.max((out.at(-1)?.at??-1)+.005,time-('BP'.includes(code) ? .052 : .022))
+   const at=Math.max((out.at(-1)?.at??-1)+.005,time-(code==='t' ? 0 : 'BP'.includes(code) ? .052 : .022))
    out.push({at,code,time})
   }
   return out
@@ -170,8 +172,8 @@ const lautRig=(()=>{
   $('#activeFace').checked=!!profiles[c][9]
   $('#expression').value=profiles[c][10]
   $('#editLabel').value='Profil · '+labels[c]
-  $('#profileInfo').textContent=({H:'Öffnung und Rundung folgen auch dem nächsten Vokal.',B:'Kurzer Kontakt, dann weiche Öffnung.',P:'Kontakt, Wangendruck und schnelle Öffnung.',M:'Lippenkontakt ohne Druckstoß.'})[c]||'Die Regler verändern jedes Vorkommen dieser Lautgruppe.'
-  for(const key of keys)buttons[key].classList.toggle('active',key===c)
+  $('#profileInfo').textContent=({t:'Die Zungenspitze bildet den Verschluss hinter den oberen Schneidezähnen. Die Lippen bleiben leicht geöffnet.',H:'Öffnung und Rundung folgen auch dem nächsten Vokal.',B:'Kurzer Kontakt, dann weiche Öffnung.',P:'Kontakt, Wangendruck und schnelle Öffnung.',M:'Lippenkontakt ohne Druckstoß.'})[c]||'Die Regler verändern jedes Vorkommen dieser Lautgruppe.'
+  for(const key of Object.keys(labels))buttons[key].classList.toggle('active',key===c)
  }
  function display(goal,data){
   current=goal?.code||'X'
@@ -204,7 +206,7 @@ const lautRig=(()=>{
  function init(){
   let saved
   try{saved=JSON.parse(localStorage.getItem(storage))}catch{}
-  for(const c of keys){
+  for(const c of Object.keys(labels)){
    const p=saved?.[c]
    fresh(c)
    if(Array.isArray(p)&&p.length===11&&p.every((v,i)=>Number.isInteger(v)&&
@@ -229,7 +231,7 @@ const lautRig=(()=>{
    if(cycle){cancel();drawAt(audio.currentTime);return}
    stop()
    let i=0
-   function step(){manual='HABEMAIOUP'[i++%10];drawAt(audio.currentTime)}
+   function step(){manual='HABEMAIOUtP'[i++%11];drawAt(audio.currentTime)}
    step();cycle=setInterval(step,540)
    $('#cycleSounds').textContent='■ Lautfolge'
   }
