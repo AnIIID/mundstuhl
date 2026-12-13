@@ -30,5 +30,5 @@ Lokaler Lip-Sync-Versuch mit einem fertigen Video. Erste Messwerte stehen in `BE
 - `avatar.js` wählt im Browser Bewegungsfolgen mit acht Kandidaten. Eigene Audios akzeptieren optional Rhubarb-JSON mit mouthCues.
 - `bewegung.py` trainiert die Bewegungsprognose. `bewegung.js` wählt Bildfolgen mit `bewegungsdaten.js`.
 - `synchron.py --collect` lädt GRID S1 und trainiert das Tonnetz. `tondaten.js` enthält Gewichte und Beispielspektren. `tonnetz.js` analysiert eigene Dateien im Browser.
-- `lehrer/`: LatentSync-Lehrervideos und Messung aus `scripts/lehrer_vergleich.py`.
-- LatentSync 1.5: `_tools/latentsync`, eigene venv, `stage2.yaml`, dort `-m scripts.inference`.
+- `lehrer/`: Lehrervideos und Messung (`scripts/lehrer_vergleich.py`).
+- LatentSync 1.5: `_tools/latentsync`, `stage2.yaml`, dort `-m scripts.inference`.
