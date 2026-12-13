@@ -98,3 +98,34 @@ foreach($n in 'qwen-de-a','qwen-de-b'){
 }
 & _tools/venv/Scripts/python.exe -I scripts/check_de.py
 ~~~
+
+## Lehrerlauf mit LatentSync 1.5
+
+Dieselbe Quelle und dieselben Qwen-Tonspuren, neu vertont mit LatentSync 1.5 (256 px, 20 Schritte, DeepCache) lokal auf der RTX 3060: rund 0,6 s je Bild, 9,5 GB VRAM. Ausgaben in `lehrer\`. Vergleich gegen `lautprofil-a.mp4` und `lautprofil-b.mp4` mit `scripts\lehrer_vergleich.py`; alle Zahlen in `lehrer\lehrer-messung.json`. Maße in % des Augenabstands.
+
+| Maß | Satz A | Satz B |
+|---|---:|---:|
+| r Öffnung eigen gegen Lehrer | 0,31 | 0,59 |
+| bester Zeitversatz eigen gegen Lehrer (Bilder) | 0 | 0 |
+| r Öffnung eigen gegen **Quelle** | 0,48 | 0,81 |
+| r Öffnung Lehrer gegen Quelle | 0,17 | 0,39 |
+| r Breite Lehrer gegen Quelle | 0,91 | 0,85 |
+| Hub Öffnung Lehrer / eigen | 12,3 / 8,6 | 12,7 / 10,0 |
+| Bilder mit Öffnung unter 2 %, Lehrer / eigen | 16 % / 34 % | 23 % / 33 % |
+| Öffnung bei Konsonanten relativ zu Vokalen, Lehrer / eigen | 1,05 / 0,89 | 0,95 / 0,83 |
+
+- Kein globaler Zeitversatz. Das eigene Ergebnis folgt in der Öffnung stärker dem Originalclip als dem Lehrer: Die alte Sprechbewegung scheint durch.
+- Der Lehrer hält den Mund durch s, t, d, n, g, k, ch offen und schließt nur bei m, b, p (0,4–0,8) und f, w (0,6–0,9). Das eigene Ergebnis fällt zwischen den Vokalen zu und schließt bei f, w nicht (2,5–2,9).
+- Der Lehrer übernimmt die Mundbreite weitgehend aus der Quelle. Breite ist also kein sauberes Lehrersignal.
+- Buchstaben sind keine Laute: „u“ in „eu“ und „au“ ist beim Lehrer offen (7,8), das eigene Ergebnis rundet (4,6).
+
+Verflüssigungsprobe: Quelle per Thin-Plate-Spline auf die Landmarken des Lehrers verzogen, mittlerer Pixelfehler gegen den Lehrer (0–255), `lehrer\lehrer-verfluessigungsprobe-a.png` (oben Quelle, Mitte verzogen, unten Lehrer).
+
+| Bereich | ohne Verziehen | verzogen | Boden (unveränderte Nasenwurzel) |
+|---|---:|---:|---:|
+| Haut und Lippen | 5,7 | 5,4 | 3,8 |
+| Mundinneres (3 % der Fläche) | 30–31 | 25–26 | – |
+
+Die Lippenkontur trifft das Verziehen sichtbar, Zähne und Mundhöhle werden gestreckt statt neu gezeigt. Der Pixelfehler ist ein grobes Maß, weil der Lehrer die untere Gesichtshälfte neu erzeugt.
+
+Die Verschiebungen des Lehrers (69 Steuerpunkte, beide Sätze) sind niedrigdimensional: 3 Hauptachsen erklären 87 %, 6 erklären 95 % (`lehrer\lehrer-verschiebung.npz`). Stichprobe: 404 Bilder, eine Sprecherin.

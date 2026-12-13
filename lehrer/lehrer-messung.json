@@ -1,0 +1,256 @@
+{
+ "qwen-de-a": {
+  "bilder": 206,
+  "kurven": {
+   "oeffnung": {
+    "r": 0.31,
+    "versatz_bilder": 0,
+    "r_ohne_versatz": 0.31,
+    "hub_lehrer": 12.3,
+    "hub_eigen": 8.6,
+    "hub_quelle": 12.8
+   },
+   "breite": {
+    "r": 0.67,
+    "versatz_bilder": 0,
+    "r_ohne_versatz": 0.67,
+    "hub_lehrer": 16.6,
+    "hub_eigen": 9.4,
+    "hub_quelle": 17.8
+   },
+   "kiefer": {
+    "r": 0.67,
+    "versatz_bilder": 0,
+    "r_ohne_versatz": 0.67,
+    "hub_lehrer": 8.4,
+    "hub_eigen": 8.0,
+    "hub_quelle": 8.5
+   }
+  },
+  "buchstaben": {
+   "a": {
+    "n": 4,
+    "oeffnung_lehrer": 8.8,
+    "breite_lehrer": 54.3,
+    "oeffnung_eigen": 4.2,
+    "breite_eigen": 54.3
+   },
+   "e": {
+    "n": 21,
+    "oeffnung_lehrer": 8.1,
+    "breite_lehrer": 54.5,
+    "oeffnung_eigen": 6.2,
+    "breite_eigen": 56.0
+   },
+   "i": {
+    "n": 7,
+    "oeffnung_lehrer": 8.0,
+    "breite_lehrer": 53.6,
+    "oeffnung_eigen": 5.2,
+    "breite_eigen": 54.7
+   },
+   "o": {
+    "n": 3,
+    "oeffnung_lehrer": 4.1,
+    "breite_lehrer": 50.2,
+    "oeffnung_eigen": 5.5,
+    "breite_eigen": 51.4
+   },
+   "u": {
+    "n": 6,
+    "oeffnung_lehrer": 7.8,
+    "breite_lehrer": 55.2,
+    "oeffnung_eigen": 4.6,
+    "breite_eigen": 49.9
+   },
+   "m b p": {
+    "n": 10,
+    "oeffnung_lehrer": 0.8,
+    "breite_lehrer": 54.0,
+    "oeffnung_eigen": 1.9,
+    "breite_eigen": 55.7
+   },
+   "f w v": {
+    "n": 3,
+    "oeffnung_lehrer": 0.6,
+    "breite_lehrer": 51.4,
+    "oeffnung_eigen": 2.9,
+    "breite_eigen": 53.0
+   },
+   "s z t d n": {
+    "n": 28,
+    "oeffnung_lehrer": 8.2,
+    "breite_lehrer": 54.4,
+    "oeffnung_eigen": 4.6,
+    "breite_eigen": 55.3
+   },
+   "r": {
+    "n": 5,
+    "oeffnung_lehrer": 4.8,
+    "breite_lehrer": 48.9,
+    "oeffnung_eigen": 4.2,
+    "breite_eigen": 51.9
+   },
+   "g k h": {
+    "n": 9,
+    "oeffnung_lehrer": 9.6,
+    "breite_lehrer": 53.9,
+    "oeffnung_eigen": 6.3,
+    "breite_eigen": 55.5
+   },
+   "ch sch": {
+    "n": 3,
+    "oeffnung_lehrer": 9.4,
+    "breite_lehrer": 49.2,
+    "oeffnung_eigen": 5.0,
+    "breite_eigen": 52.0
+   }
+  },
+  "verschiebung_pct_augenabstand": {
+   "kopf_anker": 0.31,
+   "lippen": 2.29,
+   "kiefer": 1.52
+  },
+  "verfluessigungsprobe_mae": {
+   "haut_ohne": 5.74,
+   "haut_warp": 5.41,
+   "innen_ohne": 29.85,
+   "innen_warp": 25.87,
+   "boden": 3.77,
+   "innen_anteil": 0.03
+  }
+ },
+ "qwen-de-b": {
+  "bilder": 198,
+  "kurven": {
+   "oeffnung": {
+    "r": 0.59,
+    "versatz_bilder": 0,
+    "r_ohne_versatz": 0.59,
+    "hub_lehrer": 12.7,
+    "hub_eigen": 10.0,
+    "hub_quelle": 12.8
+   },
+   "breite": {
+    "r": 0.75,
+    "versatz_bilder": 0,
+    "r_ohne_versatz": 0.75,
+    "hub_lehrer": 16.5,
+    "hub_eigen": 10.3,
+    "hub_quelle": 17.4
+   },
+   "kiefer": {
+    "r": 0.81,
+    "versatz_bilder": 0,
+    "r_ohne_versatz": 0.81,
+    "hub_lehrer": 7.4,
+    "hub_eigen": 8.0,
+    "hub_quelle": 8.3
+   }
+  },
+  "buchstaben": {
+   "a": {
+    "n": 8,
+    "oeffnung_lehrer": 7.8,
+    "breite_lehrer": 54.2,
+    "oeffnung_eigen": 4.2,
+    "breite_eigen": 53.4
+   },
+   "e": {
+    "n": 17,
+    "oeffnung_lehrer": 9.6,
+    "breite_lehrer": 57.3,
+    "oeffnung_eigen": 7.1,
+    "breite_eigen": 57.0
+   },
+   "i": {
+    "n": 7,
+    "oeffnung_lehrer": 8.6,
+    "breite_lehrer": 56.8,
+    "oeffnung_eigen": 6.6,
+    "breite_eigen": 56.1
+   },
+   "o": {
+    "n": 2,
+    "oeffnung_lehrer": 3.8,
+    "breite_lehrer": 54.1,
+    "oeffnung_eigen": 8.4,
+    "breite_eigen": 53.2
+   },
+   "u": {
+    "n": 3,
+    "oeffnung_lehrer": 4.5,
+    "breite_lehrer": 51.8,
+    "oeffnung_eigen": 4.4,
+    "breite_eigen": 51.1
+   },
+   "m b p": {
+    "n": 7,
+    "oeffnung_lehrer": 0.4,
+    "breite_lehrer": 51.3,
+    "oeffnung_eigen": 0.8,
+    "breite_eigen": 53.8
+   },
+   "f w v": {
+    "n": 4,
+    "oeffnung_lehrer": 0.9,
+    "breite_lehrer": 54.2,
+    "oeffnung_eigen": 2.5,
+    "breite_eigen": 54.8
+   },
+   "s z t d n": {
+    "n": 22,
+    "oeffnung_lehrer": 7.1,
+    "breite_lehrer": 56.3,
+    "oeffnung_eigen": 5.2,
+    "breite_eigen": 56.0
+   },
+   "r": {
+    "n": 7,
+    "oeffnung_lehrer": 8.3,
+    "breite_lehrer": 53.2,
+    "oeffnung_eigen": 5.1,
+    "breite_eigen": 54.8
+   },
+   "g k h": {
+    "n": 6,
+    "oeffnung_lehrer": 9.9,
+    "breite_lehrer": 54.7,
+    "oeffnung_eigen": 5.6,
+    "breite_eigen": 55.6
+   },
+   "ch sch": {
+    "n": 2,
+    "oeffnung_lehrer": 9.7,
+    "breite_lehrer": 54.9,
+    "oeffnung_eigen": 4.7,
+    "breite_eigen": 55.7
+   }
+  },
+  "verschiebung_pct_augenabstand": {
+   "kopf_anker": 0.27,
+   "lippen": 2.19,
+   "kiefer": 1.36
+  },
+  "verfluessigungsprobe_mae": {
+   "haut_ohne": 5.73,
+   "haut_warp": 5.43,
+   "innen_ohne": 31.01,
+   "innen_warp": 25.08,
+   "boden": 3.76,
+   "innen_anteil": 0.03
+  }
+ },
+ "pca_varianzanteil_kumuliert": [
+  0.649,
+  0.778,
+  0.869,
+  0.912,
+  0.932,
+  0.95,
+  0.957,
+  0.963,
+  0.968,
+  0.973
+ ]
+}
