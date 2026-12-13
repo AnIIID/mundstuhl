@@ -24,3 +24,5 @@ Prototyp für Lip Sync durch Visem-Tausch auf einem fertigen Video: Mundbiblioth
 - `freistellung.py`: lokale Maskenprobe mit Landmarken und Farbwerten. Erzeugt `mundmasken.png` und `lippenkante.png` mit fünf Varianten der Oberlippenkante.
 - `puppe.js`: lokale 2D-Verformung mit Videoankern. Beim Direktstart sind Videopixel für getImageData gesperrt. Die Puppe zeichnet aus einer Canvas-Kopie.
 - `wiedergabe.js`: Audiodatei als Zeitbasis, 25 Bilder/s. Eigene Dateien nutzen Pegel, Beispielaufnahmen Lautmarken. Live-Sprachsynthese hat keine spulbare Audiospur.
+- `avatar.py` exportiert aus Clip und Landmarken die Mundbilder in `sprecherin.webp` und Geometrie in `mundbilder.js`. Beide gemeinsam erneuern.
+- `avatar.js` wählt im Browser Bewegungsfolgen mit acht Kandidaten. Einstellungen wechseln zur alten 2D-Puppe. Eigene Audios akzeptieren optional Rhubarb-JSON mit mouthCues.

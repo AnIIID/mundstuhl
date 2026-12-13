@@ -34,6 +34,7 @@ clip.onloadeddata=ready
 clip.onerror=()=>message.textContent='Das Quellvideo konnte nicht geladen werden.'
 for(const tab of ['writing','options']){
  $('#'+tab).onclick=()=>{
+  if(tab==='options'&&natural.checked){natural.checked=false;natural.onchange()}
   $('#scriptPanel').hidden=tab==='options'
   $('#settings').hidden=tab==='writing'
   for(const id of ['writing','options']){
@@ -46,7 +47,7 @@ const sample=()=>samples.find(s=>s.text===words.value.trim())
 function update(){
  $('#count').textContent=words.value.length+' / 500'
  $('#mode').textContent=sample()?'Beispielaufnahme · Mundformen nach Tonspur':'Eigener Text · Lautzeiten geschätzt'
- speak.disabled=!source||clip.readyState<2||!words.value.trim()
+ speak.disabled=!source||clip.readyState<2||(!track&&!words.value.trim())
 }
 words.oninput=()=>{endSpeech();loadTrack(sample());update()}
 ;['first','second'].forEach((id,i)=>$('#'+id).onclick=()=>{
@@ -74,8 +75,7 @@ function estimate(text){
  cues.push([t,'X'])
  return {cues,anchors,bursts}
 }
-function poseAt(cues,t){
- let i=0
+function poseAt(cues,t,i=0){
  while(i+1<cues.length&&cues[i+1][0]<=t)i++
  const next=cues[i+1],a=shapes[cues[i][1]]
  if(!next)return a.slice()
@@ -103,6 +103,7 @@ function endSpeech(note='Gestoppt'){
  const s=session
  if(!s)return
  session=null
+ clearTimeout(s.timer)
  cancelAnimationFrame(s.animation)
  clip.pause()
  if(s.utterance)synth.cancel()
@@ -113,6 +114,7 @@ function endSpeech(note='Gestoppt'){
 function loadTrack(next){
  if(track?.file)URL.revokeObjectURL(track.src)
  track=next
+ $("#marks").disabled=!track?.file
  audio.hidden=$('#download').hidden=solo.parentElement.hidden=!track
  solo.checked=false
  if(track){
@@ -127,12 +129,22 @@ function loadTrack(next){
 }
 function drawAt(t){
  videoFrame=Math.min(tracking.length-1,Math.floor((clip.currentTime+.0001)*25))
+ const data=track||session
+ if(natural.checked&&data?.cues){
+  if(!data.path){
+   const duration=track?audio.duration:data.cues.at(-1)[0]+1
+   if(!Number.isFinite(duration)||duration<=0)return
+   data.path=planMouth(data,duration)
+  }
+  drawNatural(data,t)
+  return
+ }
  if(track)articulation(track,t)
  if(source)render()
 }
-clip.onseeked=()=>{if(!session&&!(track&&solo.checked))drawAt(audio.currentTime)}
+clip.onseeked=()=>{update();if(!session&&!(track&&solo.checked))drawAt(audio.currentTime)}
 clip.onloadedmetadata=syncUI
-audio.onloadedmetadata=()=>{audio.playbackRate=+speed.value;syncUI()}
+audio.onloadedmetadata=()=>{audio.playbackRate=+speed.value;syncUI();drawAt(audio.currentTime)}
 audio.onratechange=()=>{
  if(!track)return
  clip.playbackRate=audio.playbackRate
@@ -172,10 +184,16 @@ function animate(s){
  if(!track||!solo.checked){
   if(track&&clip.duration&&Math.abs(t%clip.duration-clip.currentTime)>.085&&!clip.seeking)align(t)
   if(s.utterance)articulation(s,t)
-  drawAt(t)
+  const tick=Math.floor(t*25)
+  if(!natural.checked||tick!==s.tick||videoFrame!==Math.floor(clip.currentTime*25)){
+   drawAt(t)
+   s.tick=tick
+  }
  }
  syncUI()
- s.animation=requestAnimationFrame(()=>animate(s))
+ // In verdeckten Fenstern kann Chrome requestAnimationFrame stark drosseln.
+ if(natural.checked)s.timer=setTimeout(()=>animate(s),15)
+ else s.animation=requestAnimationFrame(()=>animate(s))
 }
 function run(s){
  if(session!==s)return
@@ -238,7 +256,7 @@ $('#file').onchange=async e=>{
  try{
   const ctx=new OfflineAudioContext(1,1,16000)
   const buffer=await ctx.decodeAudioData(await file.arrayBuffer())
-  if(track!==next)return
+  if(track!==next||next.marked)return
   const x=buffer.getChannelData(0),levels=[]
   for(let i=0;i<x.length;i+=640){
    let sum=0
@@ -246,6 +264,7 @@ $('#file').onchange=async e=>{
    levels.push(Math.sqrt(sum/640))
   }
   const peak=Math.max(.001,levels.slice().sort((a,b)=>a-b)[Math.floor(levels.length*.95)])
+  next.path=null
   next.cues=levels.map((a,i)=>{
    const v=((levels[i-1]||0)+2*a+(levels[i+1]||0))/(4*peak)
    return [i*.04,v<.055?'X':v<.32?'B':v<.78?'C':'D']
@@ -257,3 +276,4 @@ $('#file').onchange=async e=>{
 $('#first').click()
 window.addEventListener('pagehide',()=>endSpeech())
 photo.src=portrait
+atlas.src='sprecherin.webp'

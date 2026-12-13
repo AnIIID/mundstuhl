@@ -54,6 +54,7 @@ section,figure{min-width:0}
 <section>
 <div class="tabs"><button class="active" id="writing" aria-pressed="true">Text & Ton</button><button id="options" aria-pressed="false">Einstellungen</button></div>
 <div id="scriptPanel">
+<label><span><input type="checkbox" id="natural" disabled> Originale Mundbilder · 313 Aufnahmen</span></label>
 <label for="words">Sprechtext <small id="count"></small></label>
 <textarea id="words" rows="3" maxlength="500" lang="de"></textarea>
 <footer><button id="first">Guten Morgen</button><button id="second">Am Wochenende</button></footer>
@@ -62,6 +63,7 @@ section,figure{min-width:0}
 <details open><summary>Audiospur</summary>
 <audio id="sound" controls preload="auto"></audio>
 <label>Eigene Aufnahme<input type="file" id="file" accept="audio/*"></label>
+<label>Optional · Rhubarb JSON<input type="file" id="marks" disabled accept=".json"></label>
 <label><span><input type="checkbox" id="solo"> Nur Ton vorhören</span><a id="download" download>Ton herunterladen</a></label>
 <p id="info"></p></details>
 <p id="status" role="status">Video wird geladen …</p>
@@ -294,5 +296,5 @@ function render(){
 const photo=new Image()
 photo.onload=()=>{ctx.drawImage(photo,0,0);source=ctx.getImageData(0,0,540,600);frame=ctx.getImageData(0,0,540,600);choose(poses.M);ready()}
 
-</script><script src="puppe.js"></script><script src="wiedergabe.js">
+</script><script src="puppe.js"></script><script src="mundbilder.js"></script><script src="avatar.js"></script><script src="wiedergabe.js">
 </script></html>
