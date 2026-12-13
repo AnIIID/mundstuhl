@@ -52,8 +52,18 @@ section,figure{min-width:0}
 #meshTools{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px}
 #inspect{font-size:14px;padding:6px 12px}
 #skinError{color:#ffb093}
+#motionTools{margin:12px 0 16px}
+#motionTools footer{margin:10px 0 5px}
+#motionTools label{gap:6px}
+#motionTools output{letter-spacing:0}
+#curve{background:#202428;border-radius:8px;margin:6px 0}
+#motionTools p{font-size:13px}
+#motionTools button{padding:5px 10px;font-size:13px}
+#motionTools em{color:#f4bb72;font-style:normal}
+#motionTools strong{color:#c5ed97;font-weight:400}
+#motionError{color:#ffb093}
 </style>
-<header><h1>Mundstudio</h1><small>07 / VIDEO · GESICHTSNETZ</small></header>
+<header><h1>Mundstudio</h1><small>08 / BEWEGUNGSKARTE</small></header>
 <main><figure><div id="portrait"><canvas id="face" width="540" height="600"></canvas>
 <svg id="skeleton" viewBox="0 0 540 600" aria-hidden="true" fill="none" stroke-linejoin="round">
 <path id="skinLines" stroke="#adf8d7" stroke-opacity=".62" stroke-width=".58"/>
@@ -68,11 +78,19 @@ section,figure{min-width:0}
 <section>
 <div id="displayMode">
 <label>Ansicht <select id="renderer">
-<option value="skin">Gesichtsnetz</option>
+<option value="motion">Bewegungskarte · 313 Bilder</option><option value="skin">Gesichtsnetz</option>
 <option value="original">Originalvideo</option>
 <option value="natural" id="natural" disabled>Mundbilder · 313 Aufnahmen</option>
 <option value="legacy">2D-Puppe · Foto 304</option>
 </select></label>
+<p id="motionError" hidden>Bewegungskarte nicht verfügbar. Prüfe WebGL 2 und die Bilddaten.</p>
+<div id="motionTools">
+<label>Vorhersage <select id="predictor"><option value="arms">Mini-Netz · 16 Neuronen</option><option value="linear">Linear</option><option value="hold">Ohne Vorhersage</option></select></label>
+<footer><label><input id="vectors" type="checkbox"> Bewegungskarte</label><output id="sourceFrame"></output></footer>
+<canvas id="curve" width="600" height="90" aria-label="Lippenöffnung eine Sekunde vor und nach der aktuellen Zeit"></canvas>
+<footer><span><em>Lautziel</em> · <strong>Bildauswahl</strong></span><button id="atP">P bei 1,68 s</button></footer>
+<p>Die Mitte zeigt den aktuellen Zeitpunkt. Die Linien vergleichen die Lippenöffnung. Die Karte verbindet die Punkte im Video mit denen der gewählten Aufnahme.</p>
+</div>
 <p id="skinError" hidden>Gesichtsnetz nicht verfügbar. WebGL 2 und die Texturdaten werden benötigt.</p>
 <p id="meshTools"><label><span><input id="pins" type="checkbox"> Netz &amp; Kiefer zeigen</span></label><button id="inspect">P bei 1,68 s</button></p>
 </div>
@@ -93,7 +111,7 @@ section,figure{min-width:0}
 <p id="status" role="status">Video wird geladen …</p>
 <p>Für eigenen Text nutzt das Studio eine lokale deutsche Stimme. Die Live-Stimme lässt sich nicht spulen. Bei längeren Aufnahmen wiederholt sich das Video.</p>
 </div>
-<div id="settings" hidden><button id="halt" hidden>■ Sprache stoppen</button><details open id="rig"><summary>Gesichtsbewegung</summary>
+<div id="settings" hidden><button id="halt" hidden>■ Sprache stoppen</button><div id="mapSettings" hidden><p>Das Mini-Netz liest vier aufeinanderfolgende Stellungen und schätzt die nächste Bewegung. Die Lautspur und die bisherigen Bewegungen bestimmen zusammen, welches Foto folgt. Die Arme wurden einmalig an dieser Sprecherin trainiert.</p><p>Für die manuellen Regler wechsle zur Ansicht „Gesichtsnetz“.</p><button id="manualMode">Zum Gesichtsnetz</button></div><div id="manualControls"><details open id="rig"><summary>Gesichtsbewegung</summary>
 <label><span><input id="enabled" type="checkbox" checked> Aktiv</span><span id="rigType">Kiefer &amp; Haut</span></label>
 <label>Ausdruck<select id="mood"><option value="0">Vorlage</option><option value="1">Freundlich</option><option value="2">Erstaunt</option><option value="-1">Ernst</option></select></label>
 <label>Kieferbewegung<input type="range" id="hinge" value="75" max="120"></label>
@@ -107,7 +125,7 @@ section,figure{min-width:0}
 <div id="sliders"></div>
 <footer><button id="play">▶ Lautfolge</button><button id="reset">Original</button><button id="lines">Konturen</button></footer>
 <p id="meshNote">Die neun Gesichtsaufnahmen liefern auch die Zähne. Die getrennte Zahnjustierung und Kantenfilter findest Du bei „2D-Puppe“. Die Lautfolge und die Mundformen stoppen die Tonspur.</p><div id="legacyNote"><p>Manuelle Mundformen und die stumme Lautfolge beenden die Sprachausgabe. „Original“ zeigt das unveränderte Videobild und behält den Zahnversatz für die nächste Mundform. Die Konturen markieren die berechneten Innenkanten der Lippen.</p>
-<small>PEXELS 8814493 · TEXTUR AUS BILD 304</small></div></div></section></main>
+<small>PEXELS 8814493 · TEXTUR AUS BILD 304</small></div></div></div></section></main>
 <section id="vergleich">
 <header><small>ORIGINAL UND LIVE-VERGLEICH</small><button id="motion">▶ Lautfolge</button></header>
 <p>„Original“ zeigt das Ausgangsfoto. Wähle eine Variante, um zur letzten Mundstellung zurückzukehren. Alle fünf Varianten folgen denselben Reglern. Die Konturen erscheinen nur oben.</p>
@@ -265,7 +283,7 @@ function render(){
  const [open,width,round,smile,jaw,teeth,tilt]=values
  const identity=values.every((v,i)=>v===original[i])
  if(!identity)lastPose=values.slice()
- if(['original','natural'].includes($('#renderer').value)){drawAt(audio.currentTime);return}
+ if(['original','natural','motion'].includes($('#renderer').value)){drawAt(audio.currentTime);return}
  if($('#renderer').value==='skin'){skinRig.paint(identity);return}
  const dst=frame.data,src=source.data,paths=[new Path2D(),new Path2D()]
  for(let x=162;x<436;x++){
@@ -323,5 +341,5 @@ function render(){
 const photo=new Image()
 photo.onload=()=>{ctx.drawImage(photo,0,0);source=ctx.getImageData(0,0,540,600);frame=ctx.getImageData(0,0,540,600);choose(poses.M);ready()}
 
-</script><script src="puppe.js"></script><script src="mundbilder.js"></script><script src="avatar.js"></script><script src="gesichtsnetz.js"></script><script src="wiedergabe.js">
+</script><script src="puppe.js"></script><script src="mundbilder.js"></script><script src="avatar.js"></script><script src="gesichtsnetz.js"></script><script src="bewegungsdaten.js"></script><script src="bewegung.js"></script><script src="wiedergabe.js">
 </script></html>

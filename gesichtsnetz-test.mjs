@@ -8,6 +8,7 @@ export default async ({goto,eval:e,sleep})=>{
 }
 
 async function checkStudio(){
+ renderer.value='skin';switchRenderer()
  if(renderer.value!=='skin'||!source||clip.readyState<2)throw Error('Gesichtsnetz noch nicht bereit')
  const {vertices:v,stride:s,solve,triangles:tr}=skinRig
  const extremes=Array.from({length:20},(_,j)=>[j*5+5,j%2?112:72,100,j%3?8:-6,j%4?6:-8,0,j%5?5:-5])

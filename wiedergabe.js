@@ -116,7 +116,7 @@ function endSpeech(note='Gestoppt'){
 function loadTrack(next){
  if(track?.file)URL.revokeObjectURL(track.src)
  track=next
- $('#inspect').hidden=track!==samples[0]
+ $('#atP').hidden=$('#inspect').hidden=track!==samples[0]
  $("#marks").disabled=!track?.file
  audio.hidden=$('#download').hidden=solo.parentElement.hidden=!track
  solo.checked=false
@@ -141,6 +141,7 @@ function drawAt(t){
  const seen=session&&Math.abs(presentedTime-clip.currentTime)<.08?presentedTime:clip.currentTime
  videoFrame=Math.min(tracking.length-1,Math.floor((seen+.0001)*25))
  const data=track||session
+ if(renderer.value==='motion'){motionRig.draw(data,t);return}
  if(renderer.value==='original'||(natural.selected&&!data?.cues)){present(true);return}
  if(natural.selected&&data?.cues){
   if(!data.path){
@@ -197,7 +198,7 @@ function animate(s){
   if(track&&clip.duration&&Math.abs(t%clip.duration-clip.currentTime)>.085&&!clip.seeking)align(t)
   if(s.utterance)articulation(s,t)
   const tick=Math.floor(t*25)
-  if(!natural.selected||tick!==s.tick||videoFrame!==Math.floor(clip.currentTime*25)){
+  if((!natural.selected&&renderer.value!=='motion')||tick!==s.tick||videoFrame!==Math.floor(clip.currentTime*25)){
    drawAt(t)
    s.tick=tick
   }
@@ -287,12 +288,14 @@ $('#file').onchange=async e=>{
 }
 const renderer=$('#renderer')
 function switchRenderer(){
- const legacy=renderer.value==='legacy', skin=renderer.value==='skin'
+ const legacy=renderer.value==='legacy', skin=renderer.value==='skin', motion=renderer.value==='motion'
+ $('#motionTools').hidden=$('#mapSettings').hidden=!motion
+ $('#manualControls').hidden=motion
  for(const id of ['#edgeControls','#toothControls','#lines','#legacyNote','#vergleich'])$(id).hidden=!legacy
  $('#meshTools').hidden=$('#meshNote').hidden=ranges[5].parentElement.hidden=!skin
  $('#rigType').textContent=skin?'Kiefer & Haut':'Foto 304'
  $('#skeleton').style.display='none'
- if(!skin&&!legacy)$('#writing').click()
+ if(!skin&&!legacy&&!motion)$('#writing').click()
  if(!session&&source){
   if(running)stop()
   drawAt(audio.currentTime)
@@ -309,7 +312,10 @@ $('#inspect').onclick=()=>{
  else audio.addEventListener('loadedmetadata',inspect,{once:true})
 }
 clip.src=localFilm
+$('#manualMode').onclick=()=>{renderer.value='skin';switchRenderer()}
+$('#atP').onclick=()=>$('#inspect').click()
 skinRig.init()
+motionRig.init()
 switchRenderer()
 $('#first').click()
 window.addEventListener('pagehide',()=>endSpeech())

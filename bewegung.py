@@ -1,6 +1,6 @@
 """Einmalig je Clip mit der lokalen venv und -I ausführen. Zeitbasis 25 Hz."""
 from pathlib import Path
-import json
+import base64, json
 import cv2
 import numpy as np
 
@@ -117,9 +117,23 @@ def export(p, rot, q, features, model):
         sheet[y:y+160, x:x+224] = cv2.warpAffine(
             image, mat, (224, 160), flags=cv2.WARP_INVERSE_MAP | cv2.INTER_CUBIC)
     cap.release()
-    assert cv2.imwrite(str(ROOT / 'bewegung.webp'), sheet, [cv2.IMWRITE_WEBP_QUALITY, 96])
+    # Eingebettet für WebGL und unverfälschte Pixelmessungen beim lokalen Start.
+    ok, webp = cv2.imencode('.webp', sheet, [cv2.IMWRITE_WEBP_QUALITY, 96])
+    assert ok
+    texture = 'data:image/webp;base64,' + base64.b64encode(webp).decode('ascii')
     ids = [61, 291, 13, 14, 152, 205, 425, 172, 397, 17, 0, 50, 280, 2]
-    data = dict(model=model, features=features.tolist(), points=q[:, ids].round(2).tolist(),
+    # Der geometrische Abstand allein erkennt keine wechselnden Zahnkanten.
+    # Helligkeitsunterschiede im registrierten Gesicht als paarweise Übergangskosten.
+    grey = cv2.cvtColor(sheet, cv2.COLOR_BGR2GRAY)
+    tiles = grey.reshape(20, 160, 16, 224).transpose(0, 2, 1, 3).reshape(-1, 160, 224)[:len(p)]
+    details = np.array([cv2.resize(t[38:110, 40:184], (48, 24),
+                                   interpolation=cv2.INTER_AREA).ravel() for t in tiles], float)
+    gram = details @ details.T / details.shape[1]
+    rms = np.sqrt(np.maximum(0, gram.diagonal()[:, None] + gram.diagonal() - 2*gram))
+    print('RMS p50/p90/p99 successive, all', np.percentile(rms.diagonal(1), [50, 90, 99]),
+          np.percentile(rms, [50, 90, 99]))
+    costs = base64.b64encode(np.clip(np.round(6*rms), 0, 255).astype('uint8')).decode('ascii')
+    data = dict(costs=costs, texture=texture, model=model, features=features.tolist(), points=q[:, ids].round(2).tolist(),
                 yaw=q[:, [33, 263], 0].mean(1).round(2).tolist())
     (ROOT / 'bewegungsdaten.js').write_text(
         'const motionData=' + json.dumps(data, separators=(',', ':')) + '\n', encoding='utf8')

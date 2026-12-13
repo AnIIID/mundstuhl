@@ -1,6 +1,6 @@
 # Lipsync-Client-Test
 
-Prototyp für Lip Sync durch Visem-Tausch auf einem fertigen Video: Mundbibliothek aus demselben Gesicht, Entzerren in Normlage, Poisson-Blending. Ergebnisse und Messwerte stehen in `BEFUND.md`.
+Lokaler Lip-Sync-Versuch mit einem fertigen Video. Erste Messwerte stehen in `BEFUND.md`.
 
 ## Inhalt
 
@@ -28,3 +28,4 @@ Prototyp für Lip Sync durch Visem-Tausch auf einem fertigen Video: Mundbiblioth
 - `wiedergabe.js`: Audiodatei als Zeitbasis, 25 Bilder/s. Eigene Dateien nutzen Pegel, Beispielaufnahmen Lautmarken. Live-Sprachsynthese hat keine spulbare Audiospur.
 - `avatar.py` exportiert aus Clip und Landmarken die Mundbilder in `sprecherin.webp` und Geometrie in `mundbilder.js`. Beide gemeinsam erneuern.
 - `avatar.js` wählt im Browser Bewegungsfolgen mit acht Kandidaten. Eigene Audios akzeptieren optional Rhubarb-JSON mit mouthCues.
+- `bewegung.py` trainiert die Bewegungsprognose und exportiert Atlas, Merkmale und Gewichte in `bewegungsdaten.js`. `bewegung.js` wählt Bildfolgen und verformt Wangen und Kinn.

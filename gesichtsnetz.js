@@ -236,7 +236,7 @@ const skinRig=(()=>{
  function init(){
   const fallback=()=>{
    $('#renderer').querySelector('[value=skin]').disabled=true
-   $('#renderer').value='legacy'
+   if($('#renderer').value==='skin')$('#renderer').value='legacy'
    $('#skinError').hidden=false
    switchRenderer()
   }
