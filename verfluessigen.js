@@ -269,22 +269,7 @@ const liquidRig=(()=>{
  const brush=patch.getContext('2d')
  // Ein Abstand zwischen Landmarken kann auch auf geschlossenem Lippenrot liegen.
  // Einmalig den hellen, weniger roten Anteil in der Spaltmitte messen.
- let teeth
- function toothScores(){
-  const c=document.createElement('canvas')
-  c.width=atlas.naturalWidth;c.height=atlas.naturalHeight
-  const ctx=c.getContext('2d',{willReadFrequently:true})
-  ctx.drawImage(atlas,0,0)
-  return mouthFrames.map((m,i)=>{
-   const x=i%16*176+Math.round((m[7]+m[9])/2)
-   const y=Math.floor(i/16)*112+Math.round((m[12]+m[14])/2)
-   const pixels=ctx.getImageData(x-10,y-3,21,7).data
-   let n=0
-   for(let j=0;j<pixels.length;j+=4)
-    if(pixels[j+1]>100&&pixels[j]-pixels[j+1]<58)n++
-   return n/147
-  })
- }
+ const teeth=toothCounts.map(n=>n/147)
  function compareFrames(data,t,target,gain,x,y,a,b,opening,dx,change){
   const i=videoFrame,[sx,sy]=poseData.pose[i]
   if(compare.checked){
@@ -300,7 +285,6 @@ const liquidRig=(()=>{
   const wanted=gain?opening+(target[0]-opening)*gain:opening
   if(wanted>opening*(1+change)+1 && wanted>2 && atlas.naturalWidth){
    const src=mouthFrames[i], width=src[5]+2*dx
-   teeth??=toothScores()
    let best=Infinity,index=0
    for(const [j,m] of mouthFrames.entries()){
     const cost=36*Math.max(0,.65-teeth[j])**2+(m[4]-wanted)**2+.18*(m[5]-width)**2+.25*(m[6]-src[6])**2
