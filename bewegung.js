@@ -46,18 +46,45 @@ const motionRig=(()=>{
   })
  }
 
+ function soundTargets(data,from,goal){
+  const marked=!data.file||data.marked
+  const sequence=goal.map(([gap,w],i)=>{
+   const k=from+i
+   const [open,width,chin,cheek]=data.sound[Math.min(k,data.sound.length-1)]
+   const pause=marked?gap===0:data.cues[k]?.[1]==='X'
+   // Lautmarken schützen kurze Verschlüsse. Der Pegel allein gibt keine
+   // Lautklasse vor. Deshalb bei freien Aufnahmen nur Stille übernehmen.
+   const height=marked ? .44*gap+.56*open : open
+   return [pause?0:Math.max(1,height),marked ? .65*w+.35*width : width,chin,cheek]
+  })
+  // Vor und nach einem Kontakt müssen die Lippen den Weg zurücklegen.
+  // Begrenze den Zielweg vor der Bildsuche, damit der Suchstrahl auch
+  // die passenden Zwischenstellungen behält.
+  for(let i=0;i<sequence.length;i++){
+   if(sequence[i][0])continue
+   for(const d of [-3,-2,-1,1,2,3]){
+    const neighbor=sequence[i+d]
+    if(neighbor)neighbor[0]=Math.min(neighbor[0],[0,3.3,8,13][Math.abs(d)])
+   }
+  }
+  return sequence
+ }
+
  function plan(data,from,to,mode){
-  const goal=targets(data,from,to)
+  let goal=targets(data,from,to)
+  const sound=mode==='sound'&&data.sound?.length
+  if(sound)goal=soundTargets(data,from,goal)
   let beam=[]
   for(let k=0;k<goal.length;k++){
-   const [gap,w]=goal[k], head=yaw[(from+k)%f.length],best=[]
+   const [gap,w,chin,cheek]=goal[k], head=yaw[(from+k)%f.length],best=[]
    for(const b of beam)b.pred=predict(b,mode)
    const close=goal[k+1]?.[0]===0?1:goal[k+2]?.[0]===0?2:0
    for(let i=0;i<f.length;i++){
     if(gap===0&&!seals.has(i))continue
     const a=f[i]
-    const brake=close?sq(Math.max(0,a[0]-5*close)/2):0
-    const fit=sq((a[0]-gap)/3.3)+sq((a[1]-w)/8)+sq((yaw[i]-head)/6)+brake
+    const brake=close?(sound?sq(Math.max(0,a[0]-(close===1?3.5:8))/.85):sq(Math.max(0,a[0]-5*close)/2)):0
+    const expression=sound&&gap?sq((a[4]-chin)/9)+sq((a[5]-cheek)/4):0
+    const fit=sq((a[0]-gap)/3.3)+sq((a[1]-w)/8)+sq((yaw[i]-head)/6)+brake+expression
     if(best.length===12&&fit>=best[11].cost)continue
     let cost=beam.length?Infinity:fit,prev
     for(const b of beam){
@@ -75,7 +102,7 @@ const motionRig=(()=>{
      const accel=b.prev?speed-(f[b.i][0]-f[b.prev.i][0]):0
      const jump=Math.max(0,Math.abs(speed)-5)
      const photo=Math.max(0,costs[b.i*f.length+i]/6-8)
-     const score=c+.52*change+sq(jump/1.6)+sq(accel/7)+sq(photo/9)
+     const score=c+.52*change+sq(jump/(sound?1:1.6))+sq(accel/(sound?5:7))+sq(photo/(sound?5:9))
      if(score<cost){cost=score;prev=b}
     }
     if(best.length===12&&cost>=best[11].cost)continue
@@ -104,7 +131,7 @@ const motionRig=(()=>{
  const surface=document.createElement('canvas'), sheet=new Image()
  surface.width=540;surface.height=600
  const gl=surface.getContext('webgl2',{alpha:false,antialias:false})
- let ready=false,film,base,donor,move
+ let ready=false,film,base,donor,move,drift
  function setup(){
   const program=gl.createProgram()
   function shader(type,code){
@@ -122,7 +149,7 @@ const motionRig=(()=>{
    precision highp float;
    uniform sampler2D frames,faces;
    uniform vec4 base,move;
-   uniform vec2 donor;
+   uniform vec2 donor,drift;
    out vec4 color;
    void main(){
     vec2 pix=vec2(gl_FragCoord.x,600.-gl_FragCoord.y);
@@ -141,6 +168,7 @@ const motionRig=(()=>{
     float skin=smoothstep(start,start+12.+22.*smoothstep(24.,63.,x),y)*
       (1.-smoothstep(54.,92.,x+max(0.,y-46.)*.52))*(1.-smoothstep(66.,95.,y));
     if(skin>0.){
+     q-=drift*smoothstep(3.,20.,y)*(1.-smoothstep(42.,78.,y))*(1.-smoothstep(39.,79.,x));
      q.y-=move.z*smoothstep(52.,100.,y);
      q.x-=move.w*smoothstep(2.,28.,y)*(1.-smoothstep(43.,93.,y));
      vec3 face=texture(faces,(donor+vec2(112.5,36.5)+q)/vec2(3584.,3200.)).rgb;
@@ -154,6 +182,7 @@ const motionRig=(()=>{
   base=gl.getUniformLocation(program,'base')
   donor=gl.getUniformLocation(program,'donor')
   move=gl.getUniformLocation(program,'move')
+  drift=gl.getUniformLocation(program,'drift')
   for(const [unit,name] of ['frames','faces'].entries()){
    gl.activeTexture(gl.TEXTURE0+unit)
    const texture=gl.createTexture()
@@ -180,6 +209,10 @@ const motionRig=(()=>{
  }
 
  function draw(data,t){
+  $('#driver').textContent=picker.value==='sound'?
+   (data?.sound?.length?(data.file&&!data.marked?'Tonnetz · Spektrum und Sprechpausen':'Tonnetz · Spektrum und Lautmarken'):
+    'Ohne Audiodatei läuft das bisherige Bewegungsnetz.') :
+   (data?.file&&!data.marked?'Öffnung nach Lautstärke':'Bewegung nach Lautzeiten')
   if(clip.readyState<2||clip.seeking)return
   if(!ready||!data?.cues?.length){
    chart.clearRect(0,0,600,90)
@@ -201,6 +234,16 @@ const motionRig=(()=>{
   gl.uniform4f(base,x,y,u,v)
   gl.uniform2f(donor,(i%16)*224,Math.floor(i/16)*160)
   gl.uniform4f(move,chin-b[4],mean(5)-b[5],chin-a[4],dx)
+  // Registriere seitliches Wandern und Höhenversatz der Mundwinkel.
+  // Nur eine Fototextur pro Zeitpunkt, keine Überblendung der Zahnkanten.
+  if(picker.value==='sound'&&data.sound?.length){
+   const center=(id,d)=>(points[id][0][d]+points[id][1][d])/2
+   const offset=d=>[1,2,4,2,1].reduce((s,w,l)=>{
+    const id=path[Math.max(0,Math.min(k+l-2,path.length-1))]
+    return s+w*(center(id,d)-center(i,d))
+   },0)/10
+   gl.uniform2f(drift,offset(0),offset(1))
+  }else gl.uniform2f(drift,0,0)
   gl.drawArrays(gl.TRIANGLES,0,3)
   out.drawImage(surface,0,0)
   zoom.drawImage(screen,x-80,y-7,160,80,0,0,600,300)

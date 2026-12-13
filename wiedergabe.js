@@ -48,7 +48,7 @@ for(const tab of ['writing','options']){
 const sample=()=>samples.find(s=>s.text===words.value.trim())
 function update(){
  $('#count').textContent=words.value.length+' / 500'
- $('#mode').textContent=sample()?'Beispielaufnahme · Mundformen nach Tonspur':'Eigener Text · Lautzeiten geschätzt'
+ $('#mode').textContent=track?.file?(track.marked?'Eigene Aufnahme · Lautmarken':'Eigene Aufnahme'):sample()?'Beispielaufnahme · Mundformen nach Tonspur':'Eigener Text · Lautzeiten geschätzt'
  speak.disabled=!source||clip.readyState<2||(!track&&!words.value.trim())
 }
 words.oninput=()=>{endSpeech();loadTrack(sample());update()}
@@ -256,7 +256,7 @@ speak.onclick=()=>{
  }
  clip.currentTime=0;syncUI();synth.speak(u)
 }
-// Fremdaufnahmen ohne Lautmarken: RMS-Hüllkurve in 40-ms-Fenstern.
+// Eigene Dateien liefern Spektren sowie den Pegel für Pausen und ältere Modi.
 $('#file').onchange=async e=>{
  const file=e.target.files[0]
  if(!file)return
@@ -264,13 +264,23 @@ $('#file').onchange=async e=>{
  stop()
  const next={src:URL.createObjectURL(file),file:file.name,cues:[[0,'X']]}
  loadTrack(next)
- $('#mode').textContent='Eigene Aufnahme · analysiere Pegel …'
+ $('#mode').textContent='Eigene Aufnahme · analysiere Ton …'
  speak.disabled=false
  try{
   const ctx=new OfflineAudioContext(1,1,16000)
   const buffer=await ctx.decodeAudioData(await file.arrayBuffer())
-  if(track!==next||next.marked)return
-  const x=buffer.getChannelData(0),levels=[]
+  if(track!==next)return
+  const x=buffer.getChannelData(0).slice(),levels=[]
+  for(let c=1;c<buffer.numberOfChannels;c++){
+   const ch=buffer.getChannelData(c)
+   for(let i=0;i<x.length;i++)x[i]+=ch[i]
+  }
+  next.sound=soundRig.prepare(soundRig.spectrum(x))
+  if(next.marked){
+   next.cues=next.cues.slice()
+   if(!solo.checked)drawAt(audio.currentTime)
+   return
+  }
   for(let i=0;i<x.length;i+=640){
    let sum=0
    for(let j=i;j<Math.min(x.length,i+640);j++)sum+=x[j]*x[j]
@@ -282,9 +292,9 @@ $('#file').onchange=async e=>{
    const v=((levels[i-1]||0)+2*a+(levels[i+1]||0))/(4*peak)
    return [i*.04,v<.055?'X':v<.32?'B':v<.78?'C':'D']
   })
-  $('#mode').textContent='Eigene Aufnahme · Öffnung nach Pegel, keine Lauterkennung'
+  $('#mode').textContent='Eigene Aufnahme · ohne Lautmarken'
   if(!solo.checked)drawAt(audio.currentTime)
- }catch{if(track===next)$('#mode').textContent='Keine Pegelanalyse möglich.'}
+ }catch{if(track===next)$('#mode').textContent='Keine Tonanalyse möglich.'}
 }
 const renderer=$('#renderer')
 function switchRenderer(){

@@ -63,7 +63,7 @@ section,figure{min-width:0}
 #motionTools strong{color:#c5ed97;font-weight:400}
 #motionError{color:#ffb093}
 </style>
-<header><h1>Mundstudio</h1><small>08 / BEWEGUNGSKARTE</small></header>
+<header><h1>Mundstudio</h1><small>09 / TON &amp; BEWEGUNG</small></header>
 <main><figure><div id="portrait"><canvas id="face" width="540" height="600"></canvas>
 <svg id="skeleton" viewBox="0 0 540 600" aria-hidden="true" fill="none" stroke-linejoin="round">
 <path id="skinLines" stroke="#adf8d7" stroke-opacity=".62" stroke-width=".58"/>
@@ -85,11 +85,12 @@ section,figure{min-width:0}
 </select></label>
 <p id="motionError" hidden>Bewegungskarte nicht verfügbar. Prüfe WebGL 2 und die Bilddaten.</p>
 <div id="motionTools">
-<label>Vorhersage <select id="predictor"><option value="arms">Mini-Netz · 16 Neuronen</option><option value="linear">Linear</option><option value="hold">Ohne Vorhersage</option></select></label>
+<label>Steuerung <select id="predictor"><option value="sound">Tonnetz + Bewegung</option><option value="arms">Bisheriges Mini-Netz</option><option value="linear">Linear</option><option value="hold">Ohne Vorhersage</option></select></label>
+<p id="driver"></p>
 <footer><label><input id="vectors" type="checkbox"> Bewegungskarte</label><output id="sourceFrame"></output></footer>
 <canvas id="curve" width="600" height="90" aria-label="Lippenöffnung eine Sekunde vor und nach der aktuellen Zeit"></canvas>
 <footer><span><em>Lautziel</em> · <strong>Bildauswahl</strong></span><button id="atP">P bei 1,68 s</button></footer>
-<p>Die Mitte zeigt den aktuellen Zeitpunkt. Die Linien vergleichen die Lippenöffnung. Die Karte verbindet die Punkte im Video mit denen der gewählten Aufnahme.</p>
+<p>Die weiße Linie zeigt den aktuellen Zeitpunkt. Wechsle die Steuerung auch im Standbild für einen direkten Vergleich.</p>
 </div>
 <p id="skinError" hidden>Gesichtsnetz nicht verfügbar. WebGL 2 und die Texturdaten werden benötigt.</p>
 <p id="meshTools"><label><span><input id="pins" type="checkbox"> Netz &amp; Kiefer zeigen</span></label><button id="inspect">P bei 1,68 s</button></p>
@@ -111,7 +112,7 @@ section,figure{min-width:0}
 <p id="status" role="status">Video wird geladen …</p>
 <p>Für eigenen Text nutzt das Studio eine lokale deutsche Stimme. Die Live-Stimme lässt sich nicht spulen. Bei längeren Aufnahmen wiederholt sich das Video.</p>
 </div>
-<div id="settings" hidden><button id="halt" hidden>■ Sprache stoppen</button><div id="mapSettings" hidden><p>Das Mini-Netz liest vier aufeinanderfolgende Stellungen und schätzt die nächste Bewegung. Die Lautspur und die bisherigen Bewegungen bestimmen zusammen, welches Foto folgt. Die Arme wurden einmalig an dieser Sprecherin trainiert.</p><p>Für die manuellen Regler wechsle zur Ansicht „Gesichtsnetz“.</p><button id="manualMode">Zum Gesichtsnetz</button></div><div id="manualControls"><details open id="rig"><summary>Gesichtsbewegung</summary>
+<div id="settings" hidden><button id="halt" hidden>■ Sprache stoppen</button><div id="mapSettings" hidden><p>Das Tonnetz schätzt Lippenöffnung, Breite, Kinn und Wangen aus neun Zeitfenstern. Gelernt hat es an einem englischen Sprecher. Das zweite Netz prüft, welche Bewegung der Sprecherin dazu passt. Bei Live-Text fehlt das Tonsignal, dann gelten geschätzte Lautzeiten.</p><p>Für die manuellen Regler wechsle zur Ansicht „Gesichtsnetz“.</p><button id="manualMode">Zum Gesichtsnetz</button></div><div id="manualControls"><details open id="rig"><summary>Gesichtsbewegung</summary>
 <label><span><input id="enabled" type="checkbox" checked> Aktiv</span><span id="rigType">Kiefer &amp; Haut</span></label>
 <label>Ausdruck<select id="mood"><option value="0">Vorlage</option><option value="1">Freundlich</option><option value="2">Erstaunt</option><option value="-1">Ernst</option></select></label>
 <label>Kieferbewegung<input type="range" id="hinge" value="75" max="120"></label>
@@ -341,5 +342,5 @@ function render(){
 const photo=new Image()
 photo.onload=()=>{ctx.drawImage(photo,0,0);source=ctx.getImageData(0,0,540,600);frame=ctx.getImageData(0,0,540,600);choose(poses.M);ready()}
 
-</script><script src="puppe.js"></script><script src="mundbilder.js"></script><script src="avatar.js"></script><script src="gesichtsnetz.js"></script><script src="bewegungsdaten.js"></script><script src="bewegung.js"></script><script src="wiedergabe.js">
+</script><script src="puppe.js"></script><script src="mundbilder.js"></script><script src="avatar.js"></script><script src="gesichtsnetz.js"></script><script src="bewegungsdaten.js"></script><script src="tondaten.js"></script><script src="tonnetz.js"></script><script src="bewegung.js"></script><script src="wiedergabe.js">
 </script></html>

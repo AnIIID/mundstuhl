@@ -7,16 +7,19 @@ import {fileURLToPath} from 'node:url'
 export default async ({goto,eval:e,sleep})=>{
  await goto(new URL('./mundstudio.html',import.meta.url).href)
  await sleep(600)
+ const sound=process.env.MUNDSTUDIO_TON==='1'
+ if(!sound)await e("$('#predictor').value='arms';$('#predictor').onchange()")
  const frames=[]
  for(const key of ['a','b']){
   if(key==='b')await e("$('#second').click()")
   await sleep(300)
   const n=await e('Math.ceil(audio.duration*25)')
+  if(sound&&!await e("$('#predictor').value==='sound'&&track.sound?.length"))throw Error('Tonnetz fehlt')
   if(!n)throw Error('Keine Tonspur')
   const enc=spawn('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','image2pipe',
    '-framerate','25','-vcodec','png','-i','pipe:0','-i','audio/qwen-de-'+key+'.wav',
    '-c:v','libx264','-crf','15','-pix_fmt','yuv420p','-c:a','aac','-b:a','160k',
-   '-movflags','+faststart','bewegung-'+key+'.mp4'],
+   '-movflags','+faststart',(sound?'tonnetz-':'bewegung-')+key+'.mp4'],
    {cwd:fileURLToPath(new URL('.',import.meta.url)),windowsHide:true,stdio:['pipe','ignore','inherit']})
   const done=once(enc,'close')
   try{

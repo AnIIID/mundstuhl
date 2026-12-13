@@ -59,9 +59,6 @@ def decode(file):
     return np.frombuffer(raw, '<f4')
 
 
-if __name__ == '__main__' and '--collect' in sys.argv:
-    collect()
-
 # Zwei überlappende Hann-Fenster pro Bild. Bandgrenzen in FFT-Bins.
 EDGES = [2, 5, 8, 11, 15, 20, 26, 34, 43, 55, 70, 90, 116, 150, 195, 257]
 OFFSETS = np.arange(-3, 6)
@@ -139,4 +136,6 @@ def train():
 
 
 if __name__ == '__main__':
+    if '--collect' in sys.argv:
+        collect()
     train()

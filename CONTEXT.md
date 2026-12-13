@@ -20,12 +20,13 @@ Lokaler Lip-Sync-Versuch mit einem fertigen Video. Erste Messwerte stehen in `BE
 - Skripte nie wie ein importiertes Paket nennen (`qwen_tts.py` verdeckte das Paket `qwen_tts`).
 - `mundstudio.html`, `sprecherin.js` und `wiedergabe.js`: Videotracking, Rendererwahl, zwei vertonte Beispiele und lokale Sprachsynthese.
 - `videodaten.py` exportiert Gesichtsanker, P/B-Marken und V3-Lautzeiten nach `videodaten.js` für den lokalen Browserstart.
-- `mundvergleich.py`: PCA-Gegenprobe mit getrennten Testabschnitten. `mundvergleich.png` zeigt Fotoauswahl, Formsteuerung, Projektion aus Zielpixeln und vierfach verstärkte Formfehler.
+- `mundvergleich.py`: PCA-Gegenprobe mit getrennten Testabschnitten.
 - `freistellung.py`: lokale Maskenprobe mit Landmarken und Farbwerten. Erzeugt `mundmasken.png` und `lippenkante.png` mit fünf Varianten der Oberlippenkante.
 - `puppe.js`: Lautsteuerung und alte 2D-Puppe mit Foto 304.
 - `gesichtsdaten.py` exportiert Nasenanker, neun ausgerichtete Gesichter und eingebettete Videobytes nach `gesichtsdaten.js`. So darf WebGL auch beim lokalen Start das Video lesen.
 - `gesichtsnetz.js` verformt das Gesicht über ein gemeinsames WebGL-2-Netz. Die Reihenfolge der Texturen und die Kanten in `forms` entsprechen dem Atlas aus `gesichtsdaten.py`.
-- `wiedergabe.js`: Audiodatei als Zeitbasis, 25 Bilder/s. Eigene Dateien nutzen Pegel, Beispielaufnahmen Lautmarken. Live-Sprachsynthese hat keine spulbare Audiospur.
+- `wiedergabe.js`: Audiodatei als Zeitbasis, 25 Bilder/s. Live-Stimmen liefern keine spulbare Tonspur und nutzen geschätzte Lautzeiten.
 - `avatar.py` exportiert aus Clip und Landmarken die Mundbilder in `sprecherin.webp` und Geometrie in `mundbilder.js`. Beide gemeinsam erneuern.
 - `avatar.js` wählt im Browser Bewegungsfolgen mit acht Kandidaten. Eigene Audios akzeptieren optional Rhubarb-JSON mit mouthCues.
 - `bewegung.py` trainiert die Bewegungsprognose und exportiert Atlas, Merkmale und Gewichte in `bewegungsdaten.js`. `bewegung.js` wählt Bildfolgen und verformt Wangen und Kinn.
+- `synchron.py --collect` lädt GRID S1 und trainiert das Tonnetz. `tondaten.js` enthält Gewichte und Beispielspektren. `tonnetz.js` analysiert eigene Dateien im Browser.
