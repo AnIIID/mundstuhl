@@ -15,20 +15,21 @@ Lokaler Lip-Sync-Versuch mit einem fertigen Video. Erste Messwerte stehen in `BE
 ## Konventionen
 
 - Python nur aus `_tools/venv` mit `-I` starten; mediapipe hat keine Wheels für das System-Python 3.14.
-- Rhubarb mit `--extendedShapes GHX` und Dialogtext `-d` nur für Englisch; für Deutsch `visem_de.py` (gleiches JSON-Format).
+- Rhubarb mit `--extendedShapes GHX` und Dialogtext `-d` nur für Englisch; für Deutsch `visem_de.py`.
 - Keine 50/50-Überblendung zwischen Mundbildern, sie erzeugt Doppel-Lippen.
 - Skripte nie wie ein importiertes Paket nennen (`qwen_tts.py` verdeckte das Paket `qwen_tts`).
 - `mundstudio.html`: Videotracking, Rendererwahl, zwei vertonte Beispiele und lokale Sprachsynthese.
 - `videodaten.py` braucht `lippenprofil.js` und exportiert Gesichtsanker, CTC-Zeiten und das Kinn-/Wangenmodell nach `videodaten.js`.
 - `lautstimmen.ps1` erzeugt lokale Übungen. `lautnetz.py --collect` (Qwen-venv, -I) trainiert `lautdaten.js`. `laute.js` verbindet Lautgruppen und lokale Profile.
 - `mundvergleich.py`: PCA-Gegenprobe. `lippenprofil.py` exportiert Lippenkonturen nach `lippenprofil.js`. `verfluessigen.js` nutzt ausschließlich das aktuelle Videobild. Für `bewegung-video.mjs` gilt dann MUNDSTUDIO_LIQUID=1.
-- `puppe.js`: Lautsteuerung und alte 2D-Puppe mit Foto 304.
+- `puppe.js`: Lautsteuerung und Puppe.
 - `gesichtsdaten.py` exportiert Nasenanker, Atlas und lokales WebGL-Video nach `gesichtsdaten.js`.
-- `gesichtsnetz.js`: WebGL 2. Texturreihenfolge und `forms` entsprechen dem Atlas aus `gesichtsdaten.py`.
-- `wiedergabe.js`: Audiodatei als Zeitbasis, 25 Bilder/s. Live-Stimmen liefern keine spulbare Tonspur und nutzen geschätzte Lautzeiten.
+- `gesichtsnetz.js`: WebGL 2. Atlas wie in `gesichtsdaten.py`.
+- `wiedergabe.js`: Audiodatei als Zeitbasis, 25 Bilder/s. Live-Zeiten geschätzt.
 - `avatar.py` exportiert aus Clip und Landmarken die Mundbilder in `sprecherin.webp` und Geometrie in `mundbilder.js`. Beide gemeinsam erneuern.
-- `avatar.js` wählt im Browser Bewegungsfolgen mit acht Kandidaten. Eigene Audios akzeptieren optional Rhubarb-JSON mit mouthCues.
+- `avatar.js` wählt im Browser Bewegungsfolgen mit acht Kandidaten. Rhubarb-JSON optional.
 - `bewegung.py` trainiert die Bewegungsprognose. `bewegung.js` wählt Bildfolgen mit `bewegungsdaten.js`.
 - `synchron.py --collect` lädt GRID S1 und trainiert das Tonnetz. `tondaten.js` enthält Gewichte und Beispielspektren. `tonnetz.js` analysiert eigene Dateien im Browser.
 - `lehrer/`: Lehrervideos und Messung (`scripts/lehrer_vergleich.py`).
 - LatentSync 1.5: `_tools/latentsync`, `stage2.yaml`, `-m scripts.inference`.
+- `lautabgleich.py` exportiert BAS-Paare und LatentSync-Atlasvergleich nach `lautabgleich.js` für `lautdiagnose.js`.

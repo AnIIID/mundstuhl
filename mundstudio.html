@@ -105,6 +105,12 @@ section,figure{min-width:0}
  #face{height:26vh}#detail{height:10vh;max-height:10vh}
  #speed{padding:4px}
 }
+#diagnose{background:#24292c}
+#diagnose summary{font-weight:600}
+#diagnose details{background:#181b1e}
+#diagnose ol{padding-left:22px;font-size:14px;line-height:1.6}
+#weak{display:flex;flex-wrap:wrap;gap:6px}
+#weak button{font-size:13px;padding:7px 10px}
 </style>
 <header><h1>Mundstudio</h1><small>11 / LAUTSTUDIO</small></header>
 <main><figure><div id="portrait"><canvas id="face" width="540" height="600"></canvas>
@@ -120,6 +126,25 @@ section,figure{min-width:0}
 <div id="transcript" aria-label="Synchroner Sprechtext" hidden></div>
 </div><div id="detailBox"><canvas id="detail" width="600" height="300"></canvas><svg class="pullMap" id="detailPull" viewBox="0 0 600 300" aria-hidden="true"></svg></div></figure>
 <section>
+<details id="diagnose"><summary>Aufnahmetext &amp; Lautdiagnose</summary>
+<p id="baseline"></p>
+<footer><select id="priority" aria-label="Schwerpunkt"><option value="lips">Lippenwechsel</option><option value="freq">Häufigkeit</option></select>
+<select id="budget" aria-label="Aufnahmezeit"><option value="5">5 Sekunden</option><option value="10" selected>10 Sekunden</option><option value="20">20 Sekunden</option><option value="40">40 Sekunden</option></select></footer>
+<p><label><span><input type="checkbox" id="pinPair"> „Text passend“ immer einplanen · t → p</span></label></p>
+<textarea readonly id="readout" rows="4" aria-label="Aufnahmevorschlag"></textarea>
+<output id="gain"></output>
+<p><button id="useReading">Als Sprechtext übernehmen</button></p>
+<details><summary>Welche Lautpaare kommen hinzu?</summary><ol id="reasons"></ol>
+<p>Aus 24 Sätzen gewinnt jeweils der größte Zusatznutzen pro Sekunde. Geschätzt mit 12 Lauten/s und 0,45 s Pause. Lippenwechsel gewichtet P, B, M, F und W sowie schwache Treffer stärker.</p>
+<p>Der Anteil zählt Vorkommen der erfassten Paare unter 2.020.522 Übergängen im <a href="https://www.bas.uni-muenchen.de/forschung/Bas/BasPHONSTATeng.html" target="_blank" rel="noopener">BAS-Korpus</a>. Zuwachs setzt gelungene Aufnahmen voraus. Aussprache und Wortübergänge sind geschätzt.</p></details>
+<details><summary>Häufige Lücken im Bildvergleich</summary>
+<p>Die zwölf häufigsten Lautpaare ohne ähnlichen Treffer. „Offen“ bedeutet, dass ein Vergleichsbeispiel fehlt. „Prüfen“ bedeutet über 3 px Abweichung.</p>
+<ol id="missing"></ol></details>
+<small>BEISPIEL IM PLAYER</small>
+<p><output id="livePair"></output></p><p id="matchInfo"></p>
+<p>Größte Abweichungen · zum Prüfen anklicken</p><div id="weak"></div>
+<p>Vergleich der LatentSync-Vorlage mit 313 Mundbildern, unabhängig vom aktiven Renderer. Ähnlich bedeutet höchstens 3 px quadratischer Mittelwert der Fehler (RMSE) für Öffnung und Breite über bis zu fünf Bilder bei 140 px Augenabstand. Prüfwert, kein Qualitätsurteil.</p>
+</details>
 <div id="displayMode">
 <label>Ansicht <select id="renderer">
 <option value="liquid">Verflüssigen · aktuelles Bild</option>
@@ -410,4 +435,4 @@ const photo=new Image()
 photo.onload=()=>{ctx.drawImage(photo,0,0);source=ctx.getImageData(0,0,540,600);frame=ctx.getImageData(0,0,540,600);choose(poses.M);ready()}
 
 </script><script src="puppe.js"></script><script src="mundbilder.js"></script><script src="avatar.js"></script><script src="gesichtsnetz.js"></script><script src="bewegungsdaten.js"></script><script src="tondaten.js"></script><script src="tonnetz.js"></script><script src="bewegung.js"></script><script src="lippenprofil.js"></script><script src="lautdaten.js"></script><script src="laute.js"></script><script src="verfluessigen.js"></script><script src="wiedergabe.js">
-</script></html>
+</script><script src="lautabgleich.js"></script><script src="lautdiagnose.js"></script></html>
