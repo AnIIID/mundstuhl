@@ -1,0 +1,49 @@
+// browser-script --acc --new --timeout 120000. Die echte Browserfläche wird
+// für die direkte Sichtprüfung bildweise mit der jeweiligen Tonspur verknüpft.
+import {spawn} from 'node:child_process'
+import {once} from 'node:events'
+import {fileURLToPath} from 'node:url'
+
+export default async ({goto,eval:e,sleep})=>{
+ await goto(new URL('./mundstudio.html',import.meta.url).href)
+ await sleep(600)
+ const frames=[]
+ for(const key of ['a','b']){
+  if(key==='b')await e("$('#second').click()")
+  await sleep(300)
+  const n=await e('Math.ceil(audio.duration*25)')
+  if(!n)throw Error('Keine Tonspur')
+  const enc=spawn('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','image2pipe',
+   '-framerate','25','-vcodec','png','-i','pipe:0','-i','audio/qwen-de-'+key+'.wav',
+   '-c:v','libx264','-crf','15','-pix_fmt','yuv420p','-c:a','aac','-b:a','160k',
+   '-movflags','+faststart','bewegung-'+key+'.mp4'],
+   {cwd:fileURLToPath(new URL('.',import.meta.url)),windowsHide:true,stdio:['pipe','ignore','inherit']})
+  const done=once(enc,'close')
+  try{
+   for(let i=0;i<n;i+=6){
+    const batch=await e('('+capture.toString()+')('+i+','+Math.min(i+6,n)+')')
+    for(const frame of batch){
+     if(!enc.stdin.write(Buffer.from(frame.split(',')[1],'base64')))await once(enc.stdin,'drain')
+    }
+   }
+  }finally{enc.stdin.end()}
+  if((await done)[0]!==0)throw Error('Videoexport fehlgeschlagen')
+  frames.push(n)
+ }
+ return frames
+}
+
+async function capture(start,end){
+ if(renderer.value!=='motion'||!$('#sourceFrame').value.startsWith('Quelle'))throw Error('Bewegungskarte fehlt')
+ const frames=[]
+ for(let k=start;k<end;k++){
+  const t=(k+.25)/25
+  const done=new Promise(resolve=>clip.addEventListener('seeked',resolve,{once:true}))
+  clip.currentTime=t
+  await done
+  drawAt(k/25)
+  if(videoFrame!==k||clip.seeking)throw Error('Falscher Zeitstempel bei '+k)
+  frames.push(screen.toDataURL())
+ }
+ return frames
+}
