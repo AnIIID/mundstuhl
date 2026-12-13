@@ -62,11 +62,11 @@ section,figure{min-width:0}
 #motionTools footer{margin:10px 0 5px}
 #motionTools label{gap:6px}
 #motionTools output{letter-spacing:0}
-#curve{background:#202428;border-radius:8px;margin:6px 0}
+#curve,#liquidCurve{background:#202428;border-radius:8px;margin:6px 0}
 #motionTools p{font-size:13px}
 #motionTools button{padding:5px 10px;font-size:13px}
-#motionTools em{color:#f4bb72;font-style:normal}
-#motionTools strong{color:#c5ed97;font-weight:400}
+#motionTools em,#liquidTools em{color:#f4bb72;font-style:normal}
+#motionTools strong,#liquidTools strong{color:#c5ed97;font-weight:400}
 #motionError{color:#ffb093}
 #detailBox{position:relative;margin-top:12px}
 #detail{margin:0}
@@ -186,6 +186,9 @@ figure:has(.poseCard:not([hidden])) #face{max-height:42vh;object-fit:contain}
 <button id="focusPose">Bild 147 · Guten Morgen</button>
 <p id="poseInfo" hidden></p>
 <footer><output id="soundLabel"></output><output id="liquidFrame"></output></footer>
+<canvas id="liquidCurve" width="600" height="90" aria-label="Lippenöffnung eine Sekunde vor und nach der aktuellen Zeit"></canvas>
+<footer id="liquidLegend"><span><em>Lautziel</em> · <strong>Verformung</strong></span><output id="liquidGap"></output></footer>
+<p id="liquidHint">Die weiße Linie zeigt den aktuellen Zeitpunkt. Grün zeigt die berechnete Öffnung im Hauptbild.</p>
 <label for="strength">Stärke <output id="strengthValue">100 %</output></label>
 <input id="strength" type="range" min="0" max="100" value="100">
 <footer><label><input id="unwarped" type="checkbox"> Original zeigen</label><label><input id="liquidMesh" type="checkbox"> Netz &amp; Kiefer</label><label><input id="showPull" type="checkbox"> SVG-Zugpunkte</label></footer>

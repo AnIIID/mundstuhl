@@ -196,12 +196,11 @@ const motionRig=(()=>{
   ready=true
  }
 
- function graph({path,goal},k){
-  const g=chart
+ function graph(g,k,n,wanted,result){
   g.clearRect(0,0,600,90)
-  for(const [line,color] of [[i=>goal[i][0],'#f4bb72'],[i=>f[path[i]][0],'#c5ed97']]){
+  for(const [line,color] of [[wanted,'#f4bb72'],[result,'#c5ed97']]){
    g.strokeStyle=color;g.lineWidth=2.6;g.beginPath()
-   for(let i=Math.max(0,k-25);i<=Math.min(path.length-1,k+25);i++)
+   for(let i=Math.max(0,k-25);i<=Math.min(n-1,k+25);i++)
     g.lineTo(300+(i-k)*12,81-line(i)*2.65)
    g.stroke()
   }
@@ -258,7 +257,7 @@ const motionRig=(()=>{
    }
    out.restore()
   }
-  graph(result,k)
+  graph(chart,k,result.path.length,i=>result.goal[i][0],i=>f[result.path[i]][0])
   $('#sourceFrame').value='Quelle '+i+' · '+a[0].toFixed(1).replace('.',',')+' px'
  }
 
@@ -281,5 +280,5 @@ const motionRig=(()=>{
   surface.addEventListener('webglcontextlost',fail)
   picker.onchange=$('#vectors').onchange=()=>{if(!session)drawAt(audio.currentTime)}
  }
- return {init,draw,plan,predict,lookup,targets,soundTargets}
+ return {init,draw,graph,plan,predict,lookup,targets,soundTargets}
 })()

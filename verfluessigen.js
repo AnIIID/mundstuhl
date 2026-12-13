@@ -223,11 +223,14 @@ const liquidRig=(()=>{
  function goal(data,t){
   if(!data?.cues?.length)return lautRig.target(data,t,null)
   const k=Math.max(0,Math.floor(t*25+.0001)),from=Math.max(0,Math.floor(k/300)*300-4)
-  let block=cache.get(data.cues)
+  // Das Kurvenfenster kann zwei benachbarte Zeitblöcke umfassen.
+  let blocks=cache.get(data.cues)
+  if(!blocks)cache.set(data.cues,blocks=[])
+  let block=blocks.find(b=>b.from===from)
   if(!block||block.from!==from||block.sound!==data.sound){
    let rows=motionRig.targets(data,from,from+310)
    if(data.sound?.length)rows=motionRig.soundTargets(data,from,rows)
-   cache.set(data.cues,block={from,rows,sound:data.sound})
+   blocks[(Math.floor(k/300)%2)]=block={from,rows,sound:data.sound}
   }
   const target=lautRig.target(data,t,block.rows[k-from])
   return window.guidePause?.(data,t,target)??target
@@ -311,6 +314,32 @@ const liquidRig=(()=>{
   info.textContent='Korrektur '+(gain?Math.hypot(sx,sy):0).toFixed(2)+' px · '+note+' · Öffnung '+opening.toFixed(1)+' → '+wanted.toFixed(1)+' px'
  }
  let textureFrame=null
+ const chart=$('#liquidCurve').getContext('2d')
+ function drawCurve(data,t,target,gain,opening,change){
+  chart.canvas.hidden=$('#liquidLegend').hidden=$('#liquidHint').hidden=!target
+  if(!target)return
+  const k=Math.floor(t*25+.0001)
+  const duration=track?audio.duration:data?.cues?.at(-1)?.[0]
+  const n=Number.isFinite(duration)?Math.max(k+1,Math.ceil(duration*25)):k+26
+  const wanted=[],result=[]
+  for(let i=Math.max(0,k-25);i<=Math.min(n-1,k+25);i++){
+   const j=i-k+25
+   if(i===k){
+    wanted[j]=target[0]
+    result[j]=opening*(1+change)
+   }else{
+    const next=goal(data,i/25)
+    const index=(videoFrame+i-k+lipProfile.length)%lipProfile.length
+    const [,,,delta,,gap]=solve(index,next,gain)
+    wanted[j]=next[0]
+    result[j]=gap*(1+delta)
+   }
+  }
+  motionRig.graph(chart,k,n,i=>wanted[i-k+25],i=>result[i-k+25])
+  const px=v=>v.toFixed(1).replace('.',',')
+  $('#liquidGap').value=px(wanted[25])+' → '+px(result[25])+' px'
+  $('#liquidLegend strong').textContent=raw.checked||!gain?'Original':'Verformung'
+ }
  function draw(data,t){
   const waiting=clip.readyState<2||clip.seeking
   // Während des Decoderwechsels die letzte Textur mit ihren Ankern behalten.
@@ -354,6 +383,7 @@ const liquidRig=(()=>{
    }else depthView.drawImage(screen,x-80,y-7,160,80,0,0,600,300)
    if(compare.checked)compareFrames(data,t,target,gain,x,y,a,b,opening,dx,change)
    showPoints(x,y,a,b,gain)
+   drawCurve(data,t,target,gain,opening,change)
    lautRig.display(target,data)
    const limited=target&&gain&&target[0]>Math.min(opening*1.46,opening+5)+1
    $('#liquidFrame').value='Bild '+videoFrame+' · '+(!gain?'Original':limited?'Öffnung begrenzt':'Verformt')
