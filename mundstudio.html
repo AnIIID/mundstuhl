@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mundstudio · Bewegungsprobe</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:3vw;max-width:1080px;background:#141618;color:#faf6ec;font:16px system-ui}
+header,nav,label,footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+h1{font:normal clamp(32px,5vw,58px) Georgia;margin:0 0 20px;letter-spacing:-.04em}
+small,output{font:13px monospace;color:#c5ed97;letter-spacing:.06em}
+main{display:grid;grid-template-columns:1.15fr 1fr;gap:4vw}
+canvas{display:block;width:100%;border-radius:16px}#detail{margin-top:12px}
+button{color:inherit;background:#292d31;border:1px solid #44484a;border-radius:20px;padding:10px 15px;cursor:pointer;font:inherit}
+button:hover,button.active{background:#c5ed97;color:#121416}
+input{width:100%;accent-color:#c5ed97;margin:6px 0 14px;cursor:pointer}
+nav{margin:16px 0 24px}nav button{flex:1}
+footer,p{color:#b6babd;font-size:14px;line-height:1.55}
+@media(max-width:720px){main{display:block}figure{position:sticky;top:0;background:#141618;padding-bottom:10px;z-index:1}#face{height:32vh;object-fit:contain}#detail{height:10vh;object-fit:contain}}
+figure{margin:0}
+</style>
+<header><h1>Mundstudio</h1><small>01 / BEWEGUNGSPROBE</small></header>
+<main><figure><canvas id="face" width="540" height="600"></canvas><canvas id="detail" width="600" height="300"></canvas></figure>
+<section><small>MUNDFORMEN</small><nav></nav><div id="sliders"></div>
+<footer><button id="play">▶ Lautfolge</button><button id="reset">Original</button><button id="lines">Konturen</button></footer>
+<p>Stumme Bewegungsprobe mit einem Standbild. „Original“ setzt alle Regler zurück. Die Konturen markieren die berechneten Innenkanten der Lippen.</p>
+<small>PEXELS 8814493 · FRAME 304</small></section></main>
+<script src="sprecherin.js"></script>
+<script>
+const $=s=>document.querySelector(s), face=$('#face'),ctx=face.getContext('2d',{willReadFrequently:true}),zoom=$('#detail').getContext('2d')
+const poses={M:[0,96,0,1,-6,25,0],A:[100,96,5,2,1,90,0],I:[41,108,0,6,-3,85,1],O:[74,78,65,-3,1,25,0],U:[24,74,90,-2,-2,10,0]}
+const original=[100,100,0,0,0,100,0]
+let raf;let values=original.slice(),running=false,lines=false,source,frame,start
+const ranges=['Öffnung','Breite','Rundung','Mundwinkel','Unterkiefer','Zahnfreigabe','Asymmetrie'].map((name,i)=>{
+ const label=document.createElement('label')
+ label.innerHTML=name+'<output></output><input type="range" min="'+[0,72,0,-6,-8,0,-5][i]+'" max="'+[100,112,100,8,6,100,5][i]+'">'
+ $('#sliders').append(label)
+ const input=label.lastChild
+ input.oninput=()=>{stop();values[i]=+input.value;render()}
+ return input
+})
+function stop(){cancelAnimationFrame(raf);running=false;$('#play').textContent='▶ Lautfolge'}
+function choose(p){stop();values=p.slice();render()}
+for(const [name,p] of Object.entries(poses)){
+ const b=document.createElement('button');b.textContent=name;b.onclick=()=>choose(p);$('nav').append(b)
+}
+$('#reset').onclick=()=>choose(original)
+$('#lines').onclick=e=>{lines=!lines;e.target.classList.toggle('active',lines);render()}
+const sequence=[poses.M,poses.A,poses.I,poses.M,poses.O,poses.U]
+function tick(t){
+ if(!running)return
+ const phase=(t-start)/650,i=Math.floor(phase)%sequence.length,k=(1-Math.cos(Math.PI*(phase%1)))/2
+ values=sequence[i].map((v,j)=>v+(sequence[(i+1)%sequence.length][j]-v)*k)
+ render();raf=requestAnimationFrame(tick)
+}
+$('#play').onclick=()=>{if(running)return stop();running=true;start=performance.now();$('#play').textContent='Ⅱ Pause';raf=requestAnimationFrame(tick)}
+// Innenkante in Pixeln des zugeschnittenen Bildes, links nach rechts.
+const topLip=[353,348,346,345,346,346,346,345,344,345,351]
+const bottomLip=[353,360,364,366,367,368,367,366,364,359,351]
+const clamp=x=>Math.min(1,Math.max(0,x))
+function edge(row,u){
+ const p=clamp((u+1)/2)*10,i=Math.min(9,Math.floor(p))
+ return row[i]+(row[i+1]-row[i])*(p-i)
+}
+function render(){
+ if(!source)return
+ ranges.forEach((r,i)=>{r.value=Math.round(values[i]);r.previousElementSibling.value=r.value+([3,4,6].includes(i)?' px':' %')})
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',poses[b.textContent].every((v,i)=>Math.abs(values[i]-v)<.5)))
+ const [open,width,round,smile,jaw,teeth,tilt]=values
+ const identity=values.every((v,i)=>v===original[i]); const dst=frame.data,src=source.data,paths=[new Path2D(),new Path2D()]
+ for(let x=162;x<436;x++){
+  const u=(x-298)/(44*width/100),a=Math.min(1,Math.abs(u)),side=clamp((137-Math.abs(x-298))/65)
+  const sx=x+(100-width)*.44*Math.max(-1,Math.min(1,u))*clamp(2-Math.abs(u))
+  const hi=edge(topLip,u),lo=edge(bottomLip,u)
+  const shape=1-round*.009*a*a, move=(-smile*a*a+tilt*u)*clamp(2-Math.abs(u))
+  const gap=(lo-hi)*open*.01*shape
+  const upper=hi+move+(lo-hi-gap)*.43+(100-teeth)*.07*(1-a*a)
+  const lower=upper+gap
+  if(a<1){paths[0].lineTo(x,upper);paths[1].lineTo(x,lower)}
+  for(let y=285;y<490;y++){
+   let X,Y,light=1
+   if(y>=upper && y<lower){
+    // Keep teeth anchored and reveal them through the moving aperture.
+    light=(1-.78*round/100)*(1-.55*(1-teeth/100))*(1-.45*clamp((100-open)/40)+.45*clamp((100-open)/40)*clamp(Math.min(y-upper,lower-y)/2)); X=x+(sx-x)*a**4
+    Y=Math.max(edge(topLip,(X-298)/44),Math.min(edge(bottomLip,(X-298)/44),y+(100-teeth)*.055))
+   }else{
+    const above=y<upper,d=above?upper-y:y-lower
+    const weight=clamp(1-d/(above?49:55))
+    const seal=clamp(1-gap/10)*clamp((100-open)/50); light=1-.39*seal*Math.exp(-d*d/1.6)*clamp((1.05-Math.abs(u))*6); X=x+(sx-x)*weight
+    Y=y+(above?-1:1)*3.2*seal*weight*clamp((1.05-Math.abs(u))*6)-(above?upper-hi:lower-lo)*weight-jaw*side*(above?0:(1-weight)*clamp((489-y)/45))
+   }
+   const ix=Math.floor(X),iy=Math.floor(Y),fx=X-ix,fy=Y-iy
+   let j=(iy*540+ix)*4,k=(y*540+x)*4
+   for(let c=0;c<3;c++,j++,k++)dst[k]=light*((src[j]*(1-fx)+src[j+4]*fx)*(1-fy)+(src[j+2160]*(1-fx)+src[j+2164]*fx)*fy)
+  }
+ }
+ ctx.putImageData(identity?source:frame,0,0)
+ if(lines){ctx.strokeStyle='#b8ff85';ctx.lineWidth=.65;paths.forEach(p=>ctx.stroke(p))}
+ zoom.drawImage(face,218,318,160,80,0,0,600,300)
+}
+const photo=new Image()
+photo.onload=()=>{ctx.drawImage(photo,0,0);source=ctx.getImageData(0,0,540,600);frame=ctx.getImageData(0,0,540,600);render()}
+photo.src=portrait
+</script></html>
+
+
