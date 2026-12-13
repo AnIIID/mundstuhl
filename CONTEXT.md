@@ -19,3 +19,4 @@ Prototyp für Lip Sync durch Visem-Tausch auf einem fertigen Video: Mundbiblioth
 - Keine 50/50-Überblendung zwischen Mundbildern, sie erzeugt Doppel-Lippen.
 - Skripte nie wie ein importiertes Paket nennen (`qwen_tts.py` verdeckte das Paket `qwen_tts`).
 - `mundstudio.html` und `sprecherin.js`: lokale, stumme Canvas-Probe mit Reglern. Bild 304 aus Pexels 8814493, Ausschnitt ab y=60, Lippenkoordinaten in Bildpixeln.
+- `mundvergleich.py`: PCA-Gegenprobe mit getrennten Testabschnitten. `mundvergleich.png` zeigt Fotoauswahl, Formsteuerung, Projektion aus Zielpixeln und vierfach verstärkte Formfehler.
