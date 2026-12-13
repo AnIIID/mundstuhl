@@ -354,12 +354,21 @@ const liquidRig=(()=>{
   $('#liquidGap').value=px(wanted[25])+' → '+px(result[25])+' px'
   $('#liquidLegend strong').textContent=raw.checked||!gain?'Original':'Basisverformung'
  }
+ let useVideoFrame=!!window.VideoFrame
  function draw(data,t){
   const waiting=clip.readyState<2||clip.seeking
   // Während des Decoderwechsels die letzte Textur mit ihren Ankern behalten.
   if(waiting&&(!session?.audio||textureFrame===null||raw.checked||!+strength.value))return
   if(waiting)videoFrame=textureFrame
-  const frame=!waiting&&window.VideoFrame?new VideoFrame(clip):null
+  // Manche Decoder erlauben nur die direkte Übergabe des Videoelements.
+  let frame=null
+  if(!waiting&&useVideoFrame){
+   try{frame=new VideoFrame(clip)}
+   catch(err){
+    useVideoFrame=false
+    console.warn('Mundstudio verwendet das Video direkt',err)
+   }
+  }
   try{
    if(frame)videoFrame=limit(Math.round(frame.timestamp/40000),0,lipProfile.length-1)
    // Das Video wiederholt sich. Nur die Geometrie folgt seinem Zeitstempel.
