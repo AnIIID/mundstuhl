@@ -21,7 +21,7 @@ export default async ({goto,eval:e,sleep})=>{
   const enc=spawn('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','image2pipe',
    '-framerate','25','-vcodec','png','-i','pipe:0','-i','audio/qwen-de-'+key+'.wav',
    '-c:v','libx264','-crf','15','-pix_fmt','yuv420p','-c:a','aac','-b:a','160k',
-   '-movflags','+faststart',(liquid?'verfluessigen-':sound?'tonnetz-':'bewegung-')+key+'.mp4'],
+   '-movflags','+faststart',(liquid?'lautprofil-':sound?'tonnetz-':'bewegung-')+key+'.mp4'],
    {cwd:fileURLToPath(new URL('.',import.meta.url)),windowsHide:true,stdio:['pipe','ignore','inherit']})
   const done=once(enc,'close')
   try{
@@ -45,12 +45,16 @@ async function capture(start,end,liquid){
  if(renderer.value!=='motion'||!$('#sourceFrame').value.startsWith('Quelle'))throw Error('Bewegungskarte fehlt')
  const frames=[]
  for(let k=start;k<end;k++){
-  const t=(k+.25)/25
-  const done=new Promise(resolve=>clip.addEventListener('seeked',resolve,{once:true}))
-  clip.currentTime=t
-  await done
-  drawAt(k/25)
-  if(videoFrame!==k||clip.seeking)throw Error('Falscher Zeitstempel bei '+k)
+  // seeked kann eintreffen, bevor VideoFrame das neue Bild liefert.
+  for(const fraction of [.25,.5,.75]){
+   const done=new Promise(resolve=>clip.addEventListener('seeked',resolve,{once:true}))
+   clip.currentTime=(k+fraction)/25
+   await done
+   drawAt(k/25)
+   if(videoFrame===k&&!clip.seeking)break
+   await new Promise(resolve=>setTimeout(resolve,30))
+  }
+  if(videoFrame!==k||clip.seeking)throw Error('Falscher Zeitstempel bei '+k+' / '+videoFrame)
   frames.push(screen.toDataURL())
  }
  return frames
