@@ -46,7 +46,7 @@ $('#lines').onclick=e=>{lines=!lines;e.target.classList.toggle('active',lines);r
 const sequence=[poses.M,poses.A,poses.I,poses.M,poses.O,poses.U]
 function tick(t){
  if(!running)return
- const phase=(t-start)/650,i=Math.floor(phase)%sequence.length,k=(1-Math.cos(Math.PI*(phase%1)))/2
+ const phase=Math.max(0,t-start)/650,i=Math.floor(phase)%sequence.length,k=(1-Math.cos(Math.PI*(phase%1)))/2
  values=sequence[i].map((v,j)=>v+(sequence[(i+1)%sequence.length][j]-v)*k)
  render();raf=requestAnimationFrame(tick)
 }
@@ -99,5 +99,6 @@ const photo=new Image()
 photo.onload=()=>{ctx.drawImage(photo,0,0);source=ctx.getImageData(0,0,540,600);frame=ctx.getImageData(0,0,540,600);render()}
 photo.src=portrait
 </script></html>
+
 
 
