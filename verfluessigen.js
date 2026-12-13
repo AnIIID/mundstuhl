@@ -21,7 +21,8 @@ const liquidRig=(()=>{
    return v*v;
  }
 
- vec2 source(vec2 q){
+ vec2 source(vec2 q,out float distanceToLip){
+   distanceToLip=1e4;
    float mid=shape.x, radius=shape.y;
    float x=q.x-mid, y=q.y;
    if(abs(x)>=121. || y>=169. || y<=-145.)return q;
@@ -54,6 +55,7 @@ const liquidRig=(()=>{
    float pivot=lip.x+.15*delta+corner;
    float gap=max(0.,span+delta);
    float hi=pivot-.5*gap, lo=pivot+.5*gap;
+   if(r<1.2)distanceToLip=abs(abs(y-pivot)-.5*gap);
    float pull=chin*(1.-smoothstep(40.,115.,abs(x)));
    float dy;
    if(y<hi){
@@ -68,6 +70,10 @@ const liquidRig=(()=>{
      dy=y-(lip.x+(y-pivot)*inside/gap);
    }
    return vec2(x+mid,y-dy);
+ }
+ vec2 source(vec2 q){
+   float unusedDistance;
+   return source(q,unusedDistance);
  }`
  const fragment=field+`
  uniform highp sampler2D video;
@@ -77,9 +83,25 @@ const liquidRig=(()=>{
    vec2 a=skull.zw,b=vec2(-a.y,a.x);
    vec2 d=pix-.5-skull.xy;
    vec2 q=vec2(dot(d,a),dot(d,b))/dot(a,a);
-   vec2 shift=source(q)-q;
-   vec2 uv=(pix+vec2(0.,60.)+shift.x*a+shift.y*b)/vec2(textureSize(video,0));
-   color=all(equal(shift,vec2(0.))) ? texelFetch(video,ivec2(pix)+ivec2(0,60),0) : texture(video,uv);
+   float dist;
+   vec2 shift=source(q,dist)-q;
+   vec2 size=vec2(textureSize(video,0));
+   vec2 base=pix+vec2(0.,60.);
+   // Nur an der Kontaktlinie und den beiden Innenkanten die Pixelabdeckung
+   // integrieren. Jede Teilprobe entscheidet separat, welche Lippe sichtbar ist.
+   if(dist*length(a)<1.5 && shape.w!=0.){
+     vec4 sum=vec4(0.);
+     for(int j=0;j<4;j++)for(int i=0;i<4;i++){
+       vec2 offset=(vec2(i,j)-1.5)*.25;
+       vec2 sub=q+vec2(dot(offset,a),dot(offset,b))/dot(a,a);
+       vec2 warp=source(sub)-sub;
+       sum+=textureLod(video,(base+offset+warp.x*a+warp.y*b)/size,0.);
+     }
+     color=sum/16.;
+   }else{
+     vec2 uv=(base+shift.x*a+shift.y*b)/size;
+     color=all(equal(shift,vec2(0.))) ? texelFetch(video,ivec2(base),0) : textureLod(video,uv,0.);
+   }
  }`
 
  function setup(){
