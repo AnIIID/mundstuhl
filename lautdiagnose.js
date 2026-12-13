@@ -118,12 +118,57 @@
   words.focus()
  }
  generate()
+ // Getrennt von der Lautpaarstatistik, die lange Abstände auslässt.
+ const gaps=samples.map(data=>{
+  const words=data.text.match(/[a-zäöüß]+/gi)
+  const marks=data.marks.filter(m=>m[1]!=='|')
+  let pos=0
+  return words.slice(1).flatMap((word,j)=>{
+   pos+=words[j].length
+   const start=marks[pos-1][0],end=marks[pos][0]
+   return end-start>=.24-1e-6?[{start,end,label:words[j]+' → '+word}]:[]
+  })
+ })
+ const guide=$('#pauseGuide')
+ guide.onchange=()=>{if(!session)drawAt(audio.currentTime);syncUI()}
+ window.guidePause=(data,t,target)=>{
+  const i=samples.indexOf(data)
+  if(!target||target.phase==='Vorschau')return target
+  const gap=gaps[i]?.find(g=>t>=g.start-.08&&t<=g.end+.16)
+  if(!gap)return target
+  const frame=tracks[i][Math.round(t*25)]
+  if(!frame)return target
+  const u=clamp(Math.min((t-gap.start+.08)/.08,(gap.end+.16-t)/.12))
+  const weight=u*u*(3-2*u)
+  target.before=target.slice(0,2)
+  if(guide.checked){
+   for(let j=0;j<2;j++)target[j]+=weight*(frame[j]-target[j])
+   target.phase=t<gap.end-.12?'Pause · Vorlage':'Einsatz · Vorlage'
+  }
+  return target
+ }
+ function showGaps(i){
+  $('#pauseCheck').hidden=!gaps[i]?.length
+  $('#pauseList').replaceChildren(...(gaps[i]||[]).map(g=>{
+   const row=document.createElement('div'),label=document.createElement('span')
+   label.textContent=g.label+' · '+Math.round((g.end-g.start)*1000)+' ms'
+   row.append(label)
+   for(const [name,t] of [['Ausklang',g.start],['Mitte',(g.start+g.end)/2],['Einsatz',g.end]]){
+    const button=document.createElement('button')
+    button.textContent=name
+    button.onclick=()=>{endSpeech('Einzelbild');jump(t)}
+    row.append(button)
+   }
+   return row
+  }))
+ }
  let last=-2
  window.updateDiagnosis=(data,time)=>{
   if(!panel.open)return
   const i=samples.indexOf(data)
   if(i!==last){
    last=i
+   showGaps(i)
    const sorted=(examples[i]||[]).filter(x=>x.frame).sort((a,b)=>b.frame[3]-a.frame[3])
    $('#weak').replaceChildren(...sorted.slice(0,5).map(x=>{
     const button=document.createElement('button')
@@ -132,9 +177,15 @@
     return button
    }))
   }
+  const at=Math.floor(time*25+.0001)/25
+  const active=gaps[i]?.findIndex(g=>at>=g.start-.08&&at<=g.end+.16)??-1
+  Array.from($('#pauseList').children).forEach((row,j)=>row.classList.toggle('current',j===active))
+  const goal=active>=0&&renderer.value==='liquid'?liquidRig.goal(data,at):null
+  const dims=a=>a.slice(0,2).map(x=>x.toFixed(1)).join(' / ')
+  $('#pauseInfo').textContent=goal?.before?'Öffnung / Breite · bisher '+dims(goal.before)+' · aktiv '+dims(goal):''
   const anchor=Number(highlighted?.char.dataset.time)
   const x=examples[i]?.findLast(x=>x.t<=Math.max(anchor,time)+.0001)
-  const frame=tracks[i]?.[Math.round(time*25)]
+  const frame=tracks[i]?.[Math.round(at*25)]
   $('#livePair').textContent=i<0?'Für Messwerte eines der beiden Beispiele wählen.':
    !x||anchor-x.t>.2||!frame?'–':x.label+' · '+pretty(x.key)+' · BAS '+number(pairs[x.key]||0)+'×'
   $('#matchInfo').textContent=frame?'LatentSync · Öffnung '+frame[0].toFixed(1)+' / Breite '+frame[1].toFixed(1)+' px · Atlasbild '+(frame[2]+1)+' · Abweichung '+frame[3].toFixed(1)+' px':''

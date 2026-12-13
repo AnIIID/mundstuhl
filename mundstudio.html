@@ -109,6 +109,10 @@ section,figure{min-width:0}
 #diagnose summary{font-weight:600}
 #diagnose details{background:#181b1e}
 #diagnose ol{padding-left:22px;font-size:14px;line-height:1.6}
+#pauseList div{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:6px 0}
+#pauseList span{flex:1;min-width:120px;font-size:14px}
+#pauseList button{padding:6px;font-size:13px}
+#pauseList .current,#pauseInfo{color:#8ce5c5}
 #weak{display:flex;flex-wrap:wrap;gap:6px}
 #weak button{font-size:13px;padding:7px 10px}
 </style>
@@ -127,6 +131,14 @@ section,figure{min-width:0}
 </div><div id="detailBox"><canvas id="detail" width="600" height="300"></canvas><svg class="pullMap" id="detailPull" viewBox="0 0 600 300" aria-hidden="true"></svg></div></figure>
 <section>
 <details id="diagnose"><summary>Aufnahmetext &amp; Lautdiagnose</summary>
+<div id="pauseCheck" hidden>
+<strong>Pausen &amp; Wiedereinstieg</strong>
+<p>Wortgrenzen mit mindestens 240 ms zwischen Buchstabenmarken. Das ist keine gemessene Stilledauer.</p>
+<div id="pauseList"></div>
+<p><label><span><input type="checkbox" id="pauseGuide" checked> LatentSync für Öffnung und Breite nutzen</span></label></p>
+<p>Nur in „Verflüssigen“ bei den Beispielen. Werte in normierten Pixeln zeigen Steuerziele vor der Verformung.</p>
+<output id="pauseInfo"></output><hr>
+</div>
 <p id="baseline"></p>
 <footer><select id="priority" aria-label="Schwerpunkt"><option value="lips">Lippenwechsel</option><option value="freq">Häufigkeit</option></select>
 <select id="budget" aria-label="Aufnahmezeit"><option value="5">5 Sekunden</option><option value="10" selected>10 Sekunden</option><option value="20">20 Sekunden</option><option value="40">40 Sekunden</option></select></footer>

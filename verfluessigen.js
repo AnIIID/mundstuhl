@@ -193,7 +193,8 @@ const liquidRig=(()=>{
    if(data.sound?.length)rows=motionRig.soundTargets(data,from,rows)
    cache.set(data.cues,block={from,rows,sound:data.sound})
   }
-  return lautRig.target(data,k/25,block.rows[k-from])
+  const target=lautRig.target(data,k/25,block.rows[k-from])
+  return window.guidePause?.(data,k/25,target)??target
  }
  const initialPose=[0,100,0,0,0,0,100,0,65,1,0]
  function solve(index,target,gain){
