@@ -4,11 +4,11 @@ import {execFileSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
 
 export default async ({goto,sleep,eval:e,press})=>{
- await goto(new URL('./mundstuhl.html',import.meta.url).href)
+ await goto(new URL('../mundstuhl.html',import.meta.url).href)
  await sleep(600)
  await e("renderer.value='motion';switchRenderer()")
  const summary=await e('('+check.toString()+')()')
- const expected=(await readFile(new URL('./_tools/pred-a.txt',import.meta.url),'utf8')).trim().split(/\s+/).map(Number)
+ const expected=(await readFile(new URL('../_tools/pred-a.txt',import.meta.url),'utf8')).trim().split(/\s+/).map(Number)
  const actual=await e("soundRig.infer(soundModel.examples[0]).flat()")
  const inference=Math.max(...actual.map((v,i)=>Math.abs(v-expected[i])))
  if(actual.length!==expected.length||!(inference<.0001))throw Error('Netzabweichung '+inference)
@@ -18,7 +18,7 @@ export default async ({goto,sleep,eval:e,press})=>{
  const playback=await e("({videoFrame,audio:audio.currentTime,clip:clip.currentTime,state:message.textContent,updates:window.framesSeen.size,last:window.lastObserved})")
  await e('endSpeech()')
  if(playback.audio<.7||playback.videoFrame<13||playback.updates<8)throw Error(JSON.stringify(playback))
- const url=new URL('./audio/qwen-de-a.wav',import.meta.url)
+ const url=new URL('../audio/qwen-de-a.wav',import.meta.url)
  const wav=await readFile(url)
  const pcm=execFileSync('ffmpeg',['-v','error','-i',fileURLToPath(url),'-ar','16000','-f','f32le','-'],{windowsHide:true})
  const fft=await e('('+verifyFFT.toString()+')("'+pcm.toString('base64')+'")')

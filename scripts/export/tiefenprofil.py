@@ -6,7 +6,7 @@ import mediapipe as mp
 import numpy as np
 from mediapipe.tasks.python import vision, BaseOptions
 
-root = Path(__file__).parent
+root = Path(__file__).resolve().parents[2]
 
 def measure(path):
     cap = cv.VideoCapture(str(root / path))
@@ -48,7 +48,7 @@ if __name__ == '__main__':
     z = np.convolve(np.pad(source[:,2],2,mode='edge'),[1,2,3,2,1],mode='valid')/9
     export = dict(weights=fit(rows).round(6).tolist(),source=z.round(3).tolist(),
                   bounds=np.percentile(rows[:,2],[2,98]).round(3).tolist())
-    script = root/'verfluessigen.js'
+    script = root/'web/verfluessigen.js'
     lines = script.read_text(encoding='utf8').splitlines()
     index, = [i for i,line in enumerate(lines) if line.startswith(' const lipDepth=')]
     lines[index] = ' const lipDepth='+json.dumps(export)+';'

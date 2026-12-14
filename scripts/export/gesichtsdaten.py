@@ -6,7 +6,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-root = Path(__file__).parent
+root = Path(__file__).resolve().parents[2]
 video = root / 'quelle/pexels-8814493.mp4'
 p = np.load(root / '_tools/landmarks-8814493.npz')['pts']
 axis = (p[:, 263] - p[:, 33]) / 140
@@ -32,7 +32,7 @@ def b64(data):
     return base64.b64encode(data).decode('ascii')
 
 # file://-Video lässt Chrome nicht als Textur zu. Eingebettete Bytes haben denselben Ursprung.
-(root/'gesichtsdaten.js').write_text(
+(root/'daten/gesichtsdaten.js').write_text(
     'const skullTrack='+json.dumps(anchors.round(5).tolist())+
     '\nconst faceAtlas="data:image/png;base64,'+b64(cv2.imencode('.png', atlas)[1])+
     '"\nconst localFilm="data:video/mp4;base64,'+b64(video.read_bytes())+'"\n', encoding='utf8')

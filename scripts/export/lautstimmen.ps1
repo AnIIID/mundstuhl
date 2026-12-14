@@ -1,6 +1,6 @@
 # Lokale deutsche Übungssätze, je Stimme ein Durchgang mit variierendem Tempo.
 $ErrorActionPreference = 'Stop'
-$folder = Join-Path $PSScriptRoot '_tools/lauttraining'
+$folder = Join-Path $PSScriptRoot '../../_tools/lauttraining'
 New-Item -ItemType Directory -Force $folder | Out-Null
 $subjects = 'Hanna','Peter','Miriam','Ben','Heiko','Pia','Barbara','Mona'
 $verbs = 'holt','bringt','malt','prüft','hat','packt','baut','misst'

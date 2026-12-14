@@ -1,10 +1,10 @@
-"""Offline-Export für die Lautdiagnose. Aus dem Studioordner mit _tools/venv/Scripts/python -I lautabgleich.py starten."""
+"""Offline-Export für die Lautdiagnose. Aus dem Studioordner mit _tools/venv/Scripts/python -I scripts/export/lautabgleich.py starten."""
 from pathlib import Path
 import json
 import numpy as np
 from urllib.request import urlopen
 
-root = Path(__file__).parent
+root = Path(__file__).resolve().parents[2]
 base = "https://www.bas.uni-muenchen.de/forschung/Bas/BasPHONSTAT/TOTAL."
 
 
@@ -53,10 +53,10 @@ def match(key, atlas):
     return result
 
 
-atlas = np.array(json.loads((root / "mundbilder.js").read_text().split("=", 1)[1]))[:, 4:6]
+atlas = np.array(json.loads((root / "daten/mundbilder.js").read_text().split("=", 1)[1]))[:, 4:6]
 data = dict(pairs=frequencies(), tracks=[match(k, atlas) for k in "ab"])
 print(sum(data["pairs"].values()), len(atlas), [len(t) for t in data["tracks"]])
 print(np.percentile(np.array(sum(data["tracks"], []))[:, 3], [50, 75, 90, 100]))
-output = root / "lautabgleich.js"
+output = root / "daten/lautabgleich.js"
 extra = output.read_text("utf8").partition("\n")[2] if output.exists() else ""
 output.write_text("const lautVergleich=" + json.dumps(data, separators=(",", ":")) + "\n" + extra, "utf8")

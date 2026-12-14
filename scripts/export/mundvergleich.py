@@ -4,7 +4,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 from lipsync_test import landmarks, INNER, MOUTH_RING
 
@@ -70,7 +70,7 @@ for i in [0, 12, 25, 37, 50, 62, worst]:
 head = np.zeros((32,960,3), np.uint8)
 for i, title in enumerate(["Original", "Naechstes Foto", "Form 64", "Pixel 64", "Fehler Form x4"]):
     cv2.putText(head,title,(192*i+4,22),0,.55,(255,255,255))
-assert cv2.imwrite(str(ROOT / "mundvergleich.png"), np.vstack([head,*rows]))
+assert cv2.imwrite(str(ROOT / "ergebnis/vergleich/mundvergleich.png"), np.vstack([head,*rows]))
 
 # Verlustlose Gegenprobe mit identischem PNG-Codec und Kanalformat.
 def png_bytes(array):

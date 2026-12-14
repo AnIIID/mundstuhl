@@ -4,7 +4,7 @@ import cv2 as cv
 import numpy as np
 import json
 
-root = Path(__file__).parent
+root = Path(__file__).resolve().parents[2]
 upper = [78,191,80,81,82,13,312,311,310,415,308]
 lower = [78,95,88,178,87,14,317,402,318,324,308]
 xs = np.linspace(-1, 1, 41)
@@ -46,4 +46,4 @@ if __name__ == '__main__':
     assert not cap.read()[0] and np.isfinite(rows).all()
     cap.release()
     payload = json.dumps(np.round(rows,2).tolist(),separators=(',',':'))
-    (root/'lippenprofil.js').write_text('const lipProfile='+payload+'\n',encoding='utf8')
+    (root/'daten/lippenprofil.js').write_text('const lipProfile='+payload+'\n',encoding='utf8')

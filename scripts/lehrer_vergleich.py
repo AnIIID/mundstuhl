@@ -1,7 +1,7 @@
 """Vergleicht das Lehrervideo (LatentSync) mit Quelle und eigenem Verflüssigen.
 
 Aufruf (aus dem Testordner): _tools/venv/Scripts/python.exe -I scripts/lehrer_vergleich.py
-Liest  lehrer/lehrer-de-{a,b}.mp4, quelle/pexels-8814493.mp4, lautprofil-{a,b}.mp4, audio/*.v3.json
+Liest  lehrer/lehrer-de-{a,b}.mp4, quelle/pexels-8814493.mp4, ergebnis/vergleich/lautprofil-{a,b}.mp4, audio/*.v3.json
 Schreibt lehrer/lehrer-messung.json, lehrer/lehrer-kurven-{a,b}.png, lehrer/lehrer-verschiebung.npz
 
 1. Mundmaße je Bild (Öffnung, Breite, Kiefer) für Lehrer, Quelle, eigenes Ergebnis.
@@ -118,7 +118,7 @@ def main():
         name = f"qwen-de-{s}"
         teacher_video = OUT / f"lehrer-de-{s}.mp4"
         tp = cached(teacher_video, f"lehrer-de-{s}")
-        op = cached(ROOT / f"lautprofil-{s}.mp4", f"lautprofil-{s}")
+        op = cached(ROOT / f"ergebnis/vergleich/lautprofil-{s}.mp4", f"ergebnis/vergleich/lautprofil-{s}")
         n = min(len(tp), len(op))
         tp, op, sp = tp[:n], op[:n], src_pts[:n]
         fps = 25.0

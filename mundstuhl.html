@@ -273,12 +273,12 @@ figure:has(.poseCard:not([hidden])) #face{max-height:42vh;object-fit:contain}
 <header><small>ORIGINAL UND LIVE-VERGLEICH</small><button id="motion">▶ Lautfolge</button></header>
 <p>„Original“ zeigt das Ausgangsfoto. Wähle eine Variante, um zur letzten Mundstellung zurückzukehren. Alle fünf Varianten folgen denselben Reglern. Die Konturen erscheinen nur oben.</p>
 <div id="variants"></div>
-<footer><a href="#face">↑ Zur Großansicht</a><a href="lippenkante.png" target="_blank">Oberlippen-Test · 3 px</a><a href="mundmasken.png" target="_blank">Freistellungen</a></footer>
+<footer><a href="#face">↑ Zur Großansicht</a><a href="ergebnis/vergleich/lippenkante.png" target="_blank">Oberlippen-Test · 3 px</a><a href="ergebnis/vergleich/mundmasken.png" target="_blank">Freistellungen</a></footer>
 </section>
 <video id="clip" hidden muted playsinline loop preload="auto"></video>
-<script src="gesichtsdaten.js"></script>
-<script src="videodaten.js"></script>
-<script src="sprecherin.js"></script>
+<script src="daten/gesichtsdaten.js"></script>
+<script src="daten/videodaten.js"></script>
+<script src="daten/sprecherin.js"></script>
 <script>
 const $=s=>document.querySelector(s), face=document.createElement('canvas'),ctx=face.getContext('2d',{willReadFrequently:true}),zoom=$('#detail').getContext('2d')
 face.width=540;face.height=600
@@ -484,5 +484,5 @@ function render(){
 const photo=new Image()
 photo.onload=()=>{ctx.drawImage(photo,0,0);source=ctx.getImageData(0,0,540,600);frame=ctx.getImageData(0,0,540,600);choose(poses.M);ready()}
 
-</script><script src="puppe.js"></script><script src="mundbilder.js"></script><script src="avatar.js"></script><script src="gesichtsnetz.js"></script><script src="bewegungsdaten.js"></script><script src="tondaten.js"></script><script src="tonnetz.js"></script><script src="bewegung.js"></script><script src="lippenprofil.js"></script><script src="lautdaten.js"></script><script src="laute.js"></script><script src="verfluessigen.js"></script><script src="wiedergabe.js">
-</script><script src="lautabgleich.js"></script><script src="lautdiagnose.js"></script></html>
+</script><script src="web/puppe.js"></script><script src="daten/mundbilder.js"></script><script src="web/avatar.js"></script><script src="web/gesichtsnetz.js"></script><script src="daten/bewegungsdaten.js"></script><script src="daten/tondaten.js"></script><script src="web/tonnetz.js"></script><script src="web/bewegung.js"></script><script src="daten/lippenprofil.js"></script><script src="daten/lautdaten.js"></script><script src="web/laute.js"></script><script src="web/verfluessigen.js"></script><script src="web/wiedergabe.js">
+</script><script src="daten/lautabgleich.js"></script><script src="web/lautdiagnose.js"></script></html>

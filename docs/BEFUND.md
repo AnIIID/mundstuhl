@@ -70,7 +70,7 @@ Bestes r beim passenden Video bei +1 Bild Versatz: Der Mund läuft dem Ton etwa 
 ## Ausführen
 
 ```powershell
-$d="D:\Projekte\_Recherche\Artefakte\Lipsync-Client-Test"
+$d="D:\Projekte\mundstuhl"
 uv venv --python 3.12 "$d\_tools\venv"; uv pip install --python "$d\_tools\venv\Scripts\python.exe" mediapipe opencv-python numpy
 # face_landmarker.task und Rhubarb nach _tools laden (siehe CONTEXT.md)
 & "$d\_tools\venv\Scripts\python.exe" -I "$d\scripts\lipsync_test.py" quelle.mp4 visem.json ton.wav ausgabe.mp4 --landmarks cache.npz
@@ -101,7 +101,7 @@ foreach($n in 'qwen-de-a','qwen-de-b'){
 
 ## Lehrerlauf mit LatentSync 1.5
 
-Dieselbe Quelle und dieselben Qwen-Tonspuren, neu vertont mit LatentSync 1.5 (256 px, 20 Schritte, DeepCache) lokal auf der RTX 3060: rund 0,6 s je Bild, 9,5 GB VRAM. Ausgaben in `lehrer\`. Vergleich gegen `lautprofil-a.mp4` und `lautprofil-b.mp4` mit `scripts\lehrer_vergleich.py`; alle Zahlen in `lehrer\lehrer-messung.json`. Maße in % des Augenabstands.
+Dieselbe Quelle und dieselben Qwen-Tonspuren, neu vertont mit LatentSync 1.5 (256 px, 20 Schritte, DeepCache) lokal auf der RTX 3060: rund 0,6 s je Bild, 9,5 GB VRAM. Ausgaben in `lehrer\`. Vergleich gegen `ergebnis/vergleich/lautprofil-a.mp4` und `ergebnis/vergleich/lautprofil-b.mp4` mit `scripts\lehrer_vergleich.py`; alle Zahlen in `lehrer\lehrer-messung.json`. Maße in % des Augenabstands.
 
 | Maß | Satz A | Satz B |
 |---|---:|---:|

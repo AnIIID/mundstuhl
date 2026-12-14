@@ -8,9 +8,9 @@ from scipy.signal import resample_poly
 import torch
 from torch import nn
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[2]
 TRAIN = ROOT / '_tools/lauttraining'
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from synchron import spectrum
 from align_de import forced
 
@@ -65,7 +65,7 @@ def collect():
 
 def train():
     rows = json.loads((TRAIN/'aligned.json').read_text('utf8'))
-    examples = json.loads((ROOT/'tondaten.js').read_text('utf8').split('=',1)[1])['examples']
+    examples = json.loads((ROOT/'daten/tondaten.js').read_text('utf8').split('=',1)[1])['examples']
     for key, x in zip('ab', examples):
         marks = json.loads((ROOT/f'audio/qwen-de-{key}.v3.json').read_text('utf8'))['metadata']['ctc']
         rows.append([x, marks])
@@ -103,7 +103,7 @@ def train():
         print(c, int(((pred == i)&(truth == i)).sum()), '/', int((truth == i).sum()), 'predicted', int((pred == i).sum()))
     weights = [p.detach().cpu().numpy().round(6).astype(float).round(6).tolist() for p in net.parameters()]
     model = dict(classes=CLASSES, params=weights)
-    (ROOT/'lautdaten.js').write_text('const lautModel='+json.dumps(model,separators=(',',':'))+'\n','utf8')
+    (ROOT/'daten/lautdaten.js').write_text('const lautModel='+json.dumps(model,separators=(',',':'))+'\n','utf8')
 
 
 if __name__ == '__main__':

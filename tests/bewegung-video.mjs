@@ -5,7 +5,7 @@ import {once} from 'node:events'
 import {fileURLToPath} from 'node:url'
 
 export default async ({goto,eval:e,sleep})=>{
- await goto(new URL('./mundstuhl.html',import.meta.url).href)
+ await goto(new URL('../mundstuhl.html',import.meta.url).href)
  await sleep(600)
  const liquid=process.env.MUNDSTUHL_LIQUID==='1'
  if(!liquid)await e("renderer.value='motion';switchRenderer()")
@@ -21,8 +21,8 @@ export default async ({goto,eval:e,sleep})=>{
   const enc=spawn('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','image2pipe',
    '-framerate','25','-vcodec','png','-i','pipe:0','-i','audio/qwen-de-'+key+'.wav',
    '-c:v','libx264','-crf','15','-pix_fmt','yuv420p','-c:a','aac','-b:a','160k',
-   '-movflags','+faststart',(liquid?'lautprofil-':sound?'tonnetz-':'bewegung-')+key+'.mp4'],
-   {cwd:fileURLToPath(new URL('.',import.meta.url)),windowsHide:true,stdio:['pipe','ignore','inherit']})
+   '-movflags','+faststart','ergebnis/vergleich/'+(liquid?'lautprofil-':sound?'tonnetz-':'bewegung-')+key+'.mp4'],
+   {cwd:fileURLToPath(new URL('..',import.meta.url)),windowsHide:true,stdio:['pipe','ignore','inherit']})
   const done=once(enc,'close')
   try{
    for(let i=0;i<n;i+=6){

@@ -7,7 +7,7 @@ import mediapipe as mp
 import numpy as np
 from mediapipe.tasks.python import vision, BaseOptions
 
-root = Path(__file__).parent
+root = Path(__file__).resolve().parents[2]
 points = np.load(root/'_tools/landmarks-8814493.npz')['pts']
 cap = cv.VideoCapture(str(root/'quelle/pexels-8814493.mp4'))
 opts = vision.FaceLandmarkerOptions(base_options=BaseOptions(

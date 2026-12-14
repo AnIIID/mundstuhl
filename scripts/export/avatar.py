@@ -4,7 +4,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-root = Path(__file__).parent
+root = Path(__file__).resolve().parents[2]
 p = np.load(root / '_tools/landmarks-8814493.npz')['pts']
 video = cv2.VideoCapture(str(root / 'quelle/pexels-8814493.mp4'))
 atlas = np.zeros((((len(p)+15)//16)*112,16*176,3),np.uint8)
@@ -27,6 +27,6 @@ for i, pts in enumerate(p):
     yaw = 88-q[[33,263],0].mean()
     rows.append([nose[0],nose[1]-60,angle,scale,gap,width,yaw,*q[[61,291,13,14]].flatten()])
 video.release()
-assert cv2.imwrite(str(root/'sprecherin.webp'),atlas,[cv2.IMWRITE_WEBP_QUALITY,96])
-(root/'mundbilder.js').write_text('const mouthFrames='+json.dumps(np.round(rows,4).tolist(),separators=(',',':'))+'\n')
+assert cv2.imwrite(str(root/'daten/sprecherin.webp'),atlas,[cv2.IMWRITE_WEBP_QUALITY,96])
+(root/'daten/mundbilder.js').write_text('const mouthFrames='+json.dumps(np.round(rows,4).tolist(),separators=(',',':'))+'\n')
 print(np.percentile(np.array(rows)[:,4:7],[0,10,50,90,100],axis=0))

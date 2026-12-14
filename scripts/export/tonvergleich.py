@@ -3,13 +3,13 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-ROOT = Path(__file__).parent
+ROOT = Path(__file__).resolve().parents[2]
 pts = np.load(ROOT/'_tools/landmarks-8814493.npz')['pts']
 sheet = np.full((4*245, 6*226, 3), (24,22,20), np.uint8)
 
 for row, key in enumerate('ab'):
     for version, mode in enumerate(['bewegung','tonnetz']):
-        cap = cv2.VideoCapture(str(ROOT / f'{mode}-{key}.mp4'))
+        cap = cv2.VideoCapture(str(ROOT / f'ergebnis/vergleich/{mode}-{key}.mp4'))
         faces, lips = [], []
         while True:
             ok, frame = cap.read()
@@ -33,4 +33,4 @@ for row, key in enumerate('ab'):
             label = f"{key.upper()}  {['Bisher','Tonnetz'][version]}   {k/25:.2f} s".replace('.',',')
             cv2.putText(sheet, label, (x+3,y+17), cv2.FONT_HERSHEY_SIMPLEX, .49,
                         (151,237,197) if version else (230,230,230), 1, cv2.LINE_AA)
-cv2.imwrite(str(ROOT/'tonvergleich.png'), sheet)
+cv2.imwrite(str(ROOT/'ergebnis/vergleich/tonvergleich.png'), sheet)

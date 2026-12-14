@@ -1,4 +1,4 @@
-"""Zwei Serena-Takes aus _tools und LatentSync-Vorlage morgen.mp4 auswerten."""
+"""Zwei Serena-Takes aus _tools und LatentSync-Vorlage lehrer/morgen.mp4 auswerten."""
 import base64
 import json
 from pathlib import Path
@@ -43,7 +43,7 @@ def normalize(p):
     return np.stack([z.real,z.imag],axis=2).astype(float)
 
 def measure():
-    p = normalize(landmarks(str(root/'morgen.mp4'),None)[0])
+    p = normalize(landmarks(str(root/'lehrer/morgen.mp4'),None)[0])
     q = normalize(np.load(tools/'landmarks-8814493.npz')['pts'][:len(p)])
     delta = p-q
     lips = MOUTH_RING+INNER
@@ -70,6 +70,6 @@ for data in [a,b]:
     print(len(data['pairs']),len(keys),keys-{x[2] for x in a['pairs']})
 print(len(a['curve']),a['curve'][38:49])
 # Bestehendes Diagnosepaket bleibt unter derselben URL im laufenden Studio verfügbar.
-path = root/'lautabgleich.js'
+path = root/'daten/lautabgleich.js'
 prefix = path.read_text('utf8').split('\nconst paarTest=')[0].rstrip()
 path.write_text(prefix+'\nconst paarTest='+json.dumps([a,b],ensure_ascii=False,separators=(',',':'))+'\n','utf8')

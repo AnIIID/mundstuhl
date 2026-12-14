@@ -7,11 +7,11 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import numpy as np
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[2]
 CACHE = ROOT / '_tools/grid'
 REPO = 'wissemkarous/lipreading'
 REV = '47cb2c164c2403aad27d7c6fcb349087647b613f'
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(ROOT / 'scripts'))
 
 
@@ -131,7 +131,7 @@ def train():
         result = np.tanh(contexts(feat)@w+bias)@out+offset
         print(key, np.percentile(result, [5,50,95], axis=0).round(2))
         np.savetxt(ROOT / f'_tools/pred-{key}.txt', result)
-    (ROOT / 'tondaten.js').write_text('const soundModel=' + json.dumps(model, separators=(',', ':')) + '\n',
+    (ROOT / 'daten/tondaten.js').write_text('const soundModel=' + json.dumps(model, separators=(',', ':')) + '\n',
                                        encoding='utf8')
 
 

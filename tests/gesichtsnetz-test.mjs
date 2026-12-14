@@ -1,6 +1,6 @@
 // Über browser-script mit --acc --new starten. Kein Ton, keine Uploads.
 export default async ({goto,eval:e,sleep})=>{
- await goto(new URL('./mundstuhl.html',import.meta.url).href)
+ await goto(new URL('../mundstuhl.html',import.meta.url).href)
  await sleep(500)
  const result=await e('('+checkStudio.toString()+')()')
  if(result.grid.fail||result.nose.max>2||result.seal!==0||!result.changed)throw Error(JSON.stringify(result))

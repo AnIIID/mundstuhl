@@ -3,7 +3,7 @@ from pathlib import Path
 import cv2 as cv
 import numpy as np
 
-root = Path(__file__).resolve().parent
+root = Path(__file__).resolve().parents[2]
 cache = root / '_tools'
 points = np.load(cache/'landmarks-8814493.npz')['pts']
 cap = cv.VideoCapture(str(root/'quelle/pexels-8814493.mp4'))
@@ -98,5 +98,5 @@ cap.release()
 print('Zahnmaske leer:',counts.count(0),'von',len(counts))
 print('Teilabdeckung',len(metrics),np.mean(metrics,axis=0))
 for name,grid in [('mundmasken',rows),('lippenkante',montage)]:
-    assert cv.imwrite(str(root/(name+'.png')),np.vstack(grid))
+    assert cv.imwrite(str(root/'ergebnis/vergleich'/(name+'.png')),np.vstack(grid))
 

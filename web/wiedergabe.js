@@ -482,7 +482,7 @@ switchRenderer()
 $('#first').click()
 window.addEventListener('pagehide',()=>endSpeech())
 photo.src=portrait
-atlas.src='sprecherin.webp'
+atlas.src='daten/sprecherin.webp'
 
 $('#comparePose').onchange=switchRenderer
 $('#focusPose').onclick=()=>{

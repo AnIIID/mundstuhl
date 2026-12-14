@@ -1,12 +1,12 @@
 // Mit browser-script --acc --new starten. Ausschließlich lokale Videos, stumm.
 import {writeFile} from 'node:fs/promises'
 export default async ({goto,eval:e,sleep,press})=>{
- await goto(new URL('./mundstuhl.html',import.meta.url).href)
+ await goto(new URL('../mundstuhl.html',import.meta.url).href)
  await sleep(600)
  await e("renderer.value='motion';switchRenderer()")
  await e("$('#predictor').value='arms';$('#predictor').onchange()")
  const {png,...summary}=await e('('+checkMotion.toString()+')()')
- await writeFile(new URL('./bewegungsvergleich.png',import.meta.url),Buffer.from(png.split(',')[1],'base64'))
+ await writeFile(new URL('../ergebnis/vergleich/bewegungsvergleich.png',import.meta.url),Buffer.from(png.split(',')[1],'base64'))
  await e("$('#toggle').focus()")
  await press('Enter')
  await sleep(1200)

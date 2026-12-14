@@ -1,35 +1,9 @@
-# Lipsync-Client-Test
+# Mundstuhl
 
-Lokaler Lip-Sync-Versuch mit einem fertigen Video. Erste Messwerte stehen in `BEFUND.md`.
-
-## Inhalt
-
-- `scripts/lipsync_test.py`: Renderer (Viterbi-Auswahl aus allen Quellbildern, Warp, Poisson, Zeiten messen).
-- `scripts/sync_check.py`: Sync-Indiz (Tonlautstärke gegen Mundöffnung) und Sprungmaß der Lippen.
-- `scripts/treiberton_qwen.py`: Treiberton mit Qwen3-TTS; läuft in der venv `ACC Tauri\output\qwen3-tts-spike\.venv`.
-- `scripts/visem_de.py`: deutsche Mundformen aus Whisper-Wortzeiten; läuft in `ACC Tauri\output\tts-hoertest\asr` (CPU).
-- `scripts/kie_t2v.py`: Quellclip per Kie (Kling 2.6 mit Ton); braucht Kie-Guthaben.
-- `quelle/`, `audio/`, `ergebnis/`: Eingangsclip, TTS-Sätze mit Rhubarb-JSON, Ausgaben.
-- `_tools/`: nicht versioniert (venv Python 3.12, `face_landmarker.task`, Rhubarb 1.14, Landmarken-Cache).
-
-## Konventionen
-
-- Python nur aus `_tools/venv` mit `-I` starten; mediapipe hat keine Wheels für das System-Python 3.14.
-- Rhubarb mit `--extendedShapes GHX` und Dialogtext `-d` nur für Englisch; für Deutsch `visem_de.py`.
-- Keine 50/50-Überblendung zwischen Mundbildern, sie erzeugt Doppel-Lippen.
-- Skripte nie wie ein importiertes Paket nennen (`qwen_tts.py` verdeckte das Paket `qwen_tts`).
-- `mundstuhl.html`: Videotracking, Rendererwahl, zwei vertonte Beispiele und lokale Sprachsynthese.
-- `kopfpose.py` exportiert 3D-Korrektur und Referenzbilder. Danach `videodaten.py` mit `lippenprofil.js` für Anker, CTC, Kiefer und Ton ausführen.
-- `lautstimmen.ps1` erzeugt lokale Übungen. `lautnetz.py --collect` (Qwen-venv, -I) trainiert `lautdaten.js`. `laute.js` verbindet Lautgruppen und lokale Profile.
-- `mundvergleich.py`: PCA-Gegenprobe. `lippenprofil.py` exportiert Lippenkonturen nach `lippenprofil.js`. `verfluessigen.js` nutzt bei C auch den Mundatlas. Für `bewegung-video.mjs` gilt dann MUNDSTUHL_LIQUID=1.
-- `puppe.js`: Lautsteuerung und Puppe.
-- `gesichtsdaten.py` exportiert Nasenanker, Atlas und lokales WebGL-Video nach `gesichtsdaten.js`.
-- `gesichtsnetz.js`: WebGL 2. Atlas wie in `gesichtsdaten.py`.
-- `wiedergabe.js`: Audiodatei als Zeitbasis, 25 Bilder/s. Live-Zeiten geschätzt.
-- `avatar.py` exportiert aus Clip und Landmarken die Mundbilder in `sprecherin.webp` und Geometrie in `mundbilder.js`. Beide gemeinsam erneuern.
-- `avatar.js` wählt im Browser Bewegungsfolgen mit acht Kandidaten. Rhubarb-JSON optional.
-- `bewegung.py` trainiert die Bewegungsprognose. `bewegung.js` wählt Bildfolgen mit `bewegungsdaten.js`.
-- `synchron.py --collect` lädt GRID S1 und trainiert das Tonnetz. `tondaten.js` enthält Gewichte und Beispielspektren. `tonnetz.js` analysiert eigene Dateien im Browser.
-- `lehrer/`: Lehrervideos und Messung (`scripts/lehrer_vergleich.py`).
-- LatentSync 1.5: `_tools/latentsync`, `stage2.yaml`, `-m scripts.inference`.
-- `lautabgleich.py` exportiert BAS-Paare und LatentSync-Atlasvergleich nach `lautabgleich.js` für `lautdiagnose.js`.
+- Oben bleiben Einstieg, Startdatei, Projektübersicht und Konfiguration. Neue Dateien nach Funktion einordnen. Die nächste CONTEXT.md enthält die jeweiligen Arbeitsregeln.
+- mundstuhl.html lädt web/ und daten/. Bei neuen Ressourcen auch die Freigabeliste in scripts/studio.py prüfen.
+- scripts/ enthält Server und Analyse, scripts/export/ die Modellpipeline. tests/ enthält Browserprüfungen.
+- quelle/ und audio/ liefern Eingaben, lehrer/ die Referenzen. Renderfassungen nach ergebnis/, Gegenproben nach ergebnis/vergleich/. Befunde unter docs/ dokumentieren.
+- _tools/ bleibt lokal. Dazu gehören venv, face_landmarker.task, Rhubarb, Modellgewichte und Landmarken-Cache.
+- Für Bildanalyse _tools/venv mit -I verwenden. Für Serena und CTC die Qwen-venv nutzen. Skripte vom Projektstamm starten.
+- Keine 50/50-Überblendung zwischen Mundbildern, sie erzeugt Doppel-Lippen. Skripte nie wie ein importiertes Paket nennen.

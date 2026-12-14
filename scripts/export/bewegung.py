@@ -4,7 +4,7 @@ import base64, json
 import cv2
 import numpy as np
 
-ROOT = Path(__file__).parent
+ROOT = Path(__file__).resolve().parents[2]
 HISTORY, HIDDEN, ARMS = 4, 16, 8
 
 
@@ -137,7 +137,7 @@ def export(p, rot, q, features, model):
     costs = base64.b64encode(np.clip(np.round(6*rms), 0, 255).astype('uint8')).decode('ascii')
     data = dict(costs=costs, texture=texture, model=model, features=features.tolist(), points=q[:, ids].round(2).tolist(),
                 yaw=q[:, [33, 263], 0].mean(1).round(2).tolist())
-    (ROOT / 'bewegungsdaten.js').write_text(
+    (ROOT / 'daten/bewegungsdaten.js').write_text(
         'const motionData=' + json.dumps(data, separators=(',', ':')) + '\n', encoding='utf8')
 
 

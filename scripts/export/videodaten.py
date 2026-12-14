@@ -4,7 +4,7 @@ import base64
 from pathlib import Path
 import numpy as np
 
-root = Path(__file__).parent
+root = Path(__file__).resolve().parents[2]
 p = np.load(root / "_tools/landmarks-8814493.npz")["pts"]
 eyes = p[:,263] - p[:,33]
 center = p[:,[61,291]].mean(axis=1)
@@ -16,7 +16,7 @@ points = p[:, [205,425,152,172,397,105,334,159,386,13,14]].copy()
 points[:,:,1] -= 60
 # Wie folgen Kinn und Wangen einer Änderung von Öffnung und Breite?
 # Nur Differenzen aus kurzen Abschnitten, um Kopfdrift zu reduzieren.
-profile = np.array(json.loads((root/'lippenprofil.js').read_text('utf8').split('=',1)[1]))
+profile = np.array(json.loads((root/'daten/lippenprofil.js').read_text('utf8').split('=',1)[1]))
 axis = eyes.astype(float)/140
 rot = np.stack([axis, np.stack([-axis[:, 1], axis[:, 0]], 1)], 2)
 q = (p-p[:,2:3]) @ rot / (axis**2).sum(1)[:,None,None]
@@ -47,7 +47,7 @@ for key in 'ab':
                         src='data:audio/wav;base64,'+base64.b64encode((root/(base+'.wav')).read_bytes()).decode(),
                         cues=[[c['start'],c['value']] for c in data['mouthCues']]))
 # Bei erneutem Export die beiden aufgenommenen Sprachproben erhalten.
-output = root/'videodaten.js'
+output = root/'daten/videodaten.js'
 pose = json.loads((root/'_tools/pose.json').read_text())
 probes = [root/f'_tools/probe{i}.json' for i in range(2)]
 if all(p.exists() for p in probes):
