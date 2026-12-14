@@ -5,11 +5,11 @@ import {once} from 'node:events'
 import {fileURLToPath} from 'node:url'
 
 export default async ({goto,eval:e,sleep})=>{
- await goto(new URL('./mundstudio.html',import.meta.url).href)
+ await goto(new URL('./mundstuhl.html',import.meta.url).href)
  await sleep(600)
- const liquid=process.env.MUNDSTUDIO_LIQUID==='1'
+ const liquid=process.env.MUNDSTUHL_LIQUID==='1'
  if(!liquid)await e("renderer.value='motion';switchRenderer()")
- const sound=liquid||process.env.MUNDSTUDIO_TON==='1'
+ const sound=liquid||process.env.MUNDSTUHL_TON==='1'
  if(!sound)await e("$('#predictor').value='arms';$('#predictor').onchange()")
  const frames=[]
  for(const key of ['a','b']){

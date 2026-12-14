@@ -4,7 +4,7 @@ import {execFileSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
 
 export default async ({goto,sleep,eval:e,press})=>{
- await goto(new URL('./mundstudio.html',import.meta.url).href)
+ await goto(new URL('./mundstuhl.html',import.meta.url).href)
  await sleep(600)
  await e("renderer.value='motion';switchRenderer()")
  const summary=await e('('+check.toString()+')()')

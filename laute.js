@@ -14,7 +14,7 @@ const lautRig=(()=>{
   ['Wangendruck',0,120],['Brauen und Lider',0,120]
  ]
  const initial=c=>[...defaults[c],0,100,c==='P'?78:c==='B'?38:0,65,1,0]
- const storage='mundstudio.lautprofile.v1'
+ const storage='mundstuhl.lautprofile.v1'
  const profiles={}
  let manual=null,current='X',editor,cycle=0,preview=null
  const controls=[],buttons={}
@@ -203,7 +203,7 @@ const lautRig=(()=>{
  }
  function init(){
   let saved
-  try{saved=JSON.parse(localStorage.getItem(storage))}catch{}
+  try{saved=JSON.parse(localStorage.getItem(storage)||localStorage.getItem('mundstudio.lautprofile.v1'))}catch{}
   for(const c of keys){
    const p=saved?.[c]
    fresh(c)

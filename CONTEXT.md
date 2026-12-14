@@ -18,10 +18,10 @@ Lokaler Lip-Sync-Versuch mit einem fertigen Video. Erste Messwerte stehen in `BE
 - Rhubarb mit `--extendedShapes GHX` und Dialogtext `-d` nur für Englisch; für Deutsch `visem_de.py`.
 - Keine 50/50-Überblendung zwischen Mundbildern, sie erzeugt Doppel-Lippen.
 - Skripte nie wie ein importiertes Paket nennen (`qwen_tts.py` verdeckte das Paket `qwen_tts`).
-- `mundstudio.html`: Videotracking, Rendererwahl, zwei vertonte Beispiele und lokale Sprachsynthese.
+- `mundstuhl.html`: Videotracking, Rendererwahl, zwei vertonte Beispiele und lokale Sprachsynthese.
 - `kopfpose.py` exportiert 3D-Korrektur und Referenzbilder. Danach `videodaten.py` mit `lippenprofil.js` für Anker, CTC, Kiefer und Ton ausführen.
 - `lautstimmen.ps1` erzeugt lokale Übungen. `lautnetz.py --collect` (Qwen-venv, -I) trainiert `lautdaten.js`. `laute.js` verbindet Lautgruppen und lokale Profile.
-- `mundvergleich.py`: PCA-Gegenprobe. `lippenprofil.py` exportiert Lippenkonturen nach `lippenprofil.js`. `verfluessigen.js` nutzt bei C auch den Mundatlas. Für `bewegung-video.mjs` gilt dann MUNDSTUDIO_LIQUID=1.
+- `mundvergleich.py`: PCA-Gegenprobe. `lippenprofil.py` exportiert Lippenkonturen nach `lippenprofil.js`. `verfluessigen.js` nutzt bei C auch den Mundatlas. Für `bewegung-video.mjs` gilt dann MUNDSTUHL_LIQUID=1.
 - `puppe.js`: Lautsteuerung und Puppe.
 - `gesichtsdaten.py` exportiert Nasenanker, Atlas und lokales WebGL-Video nach `gesichtsdaten.js`.
 - `gesichtsnetz.js`: WebGL 2. Atlas wie in `gesichtsdaten.py`.

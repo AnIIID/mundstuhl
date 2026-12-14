@@ -1,7 +1,7 @@
 // Mit browser-script --acc --new starten. Ausschließlich lokale Videos, stumm.
 import {writeFile} from 'node:fs/promises'
 export default async ({goto,eval:e,sleep,press})=>{
- await goto(new URL('./mundstudio.html',import.meta.url).href)
+ await goto(new URL('./mundstuhl.html',import.meta.url).href)
  await sleep(600)
  await e("renderer.value='motion';switchRenderer()")
  await e("$('#predictor').value='arms';$('#predictor').onchange()")

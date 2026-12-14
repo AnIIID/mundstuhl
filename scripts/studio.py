@@ -21,7 +21,7 @@ os.environ.update(HF_HUB_OFFLINE="1", PYTHONUTF8="1")
 PORTS = (8764, 8766)
 busy = threading.Lock()
 assets = {"/" + p.name for p in ROOT.glob("*.js")}
-assets.update({"/mundstudio.html", "/sprecherin.webp", "/lippenkante.png",
+assets.update({"/mundstuhl.html", "/sprecherin.webp", "/lippenkante.png",
                "/mundmasken.png", "/audio/qwen-de-a.wav", "/audio/qwen-de-b.wav"})
 
 
@@ -39,11 +39,11 @@ def render(text):
 
 
 class Studio(SimpleHTTPRequestHandler):
-    server_version = "Mundstudio/1"
+    server_version = "Mundstuhl/1"
 
     def send_head(self):
         if self.path == "/":
-            self.path = "/mundstudio.html"
+            self.path = "/mundstuhl.html"
         if self.headers.get("Host") != HOST or self.path not in assets:
             return self.send_error(404)
         return super().send_head()
@@ -100,9 +100,9 @@ def serve(port):
 def ready(port):
     conn = http.client.HTTPConnection("127.0.0.1", port, timeout=0.5)
     try:
-        conn.request("HEAD", "/mundstudio.html")
+        conn.request("HEAD", "/mundstuhl.html")
         response = conn.getresponse()
-        return response.status == 200 and response.getheader("Server", "").startswith("Mundstudio/1 ")
+        return response.status == 200 and response.getheader("Server", "").startswith("Mundstuhl/1 ")
     except (OSError, http.client.HTTPException):
         return False
     finally:
@@ -127,8 +127,8 @@ def launch():
                 break
             time.sleep(0.1)
         if child.poll() is None:
-            raise SystemExit(f"Mundstudio auf Port {port} antwortet noch nicht.")
-    raise SystemExit(f"Mundstudio auf den Ports {PORTS} nicht erreichbar. Portbelegung prüfen.")
+            raise SystemExit(f"Mundstuhl auf Port {port} antwortet noch nicht.")
+    raise SystemExit(f"Mundstuhl auf den Ports {PORTS} nicht erreichbar. Portbelegung prüfen.")
 
 
 if __name__ == "__main__":

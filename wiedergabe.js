@@ -55,7 +55,7 @@ const takes=$('#takes'), renderVoice=$('#serena'), voiceState=$('#voiceState')
 const localStudio=['http://127.0.0.1:8764','http://127.0.0.1:8766'].includes(location.origin)
 if(!localStudio){
  renderVoice.hidden=true
- voiceState.textContent='Für freie Texte mit Serena das Mundstudio über Mundstudio.cmd starten.'
+ voiceState.textContent='Für freie Texte mit Serena das Mundstuhl über Mundstuhl.cmd starten.'
 }
 const recordings=[]
 // Nur anhaltende Stille als Pause werten. Kurze Verschlüsse und leise

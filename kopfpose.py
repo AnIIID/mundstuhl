@@ -1,4 +1,4 @@
-"""Kopfpose und synchrone Vergleichsausschnitte für das Mundstudio."""
+"""Kopfpose und synchrone Vergleichsausschnitte für das Mundstuhl."""
 import base64
 import json
 from pathlib import Path

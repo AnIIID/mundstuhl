@@ -1,7 +1,7 @@
 // browser-script --acc --new --front. Misst die sichtbare Wiedergabe ohne Ton.
 import {writeFile} from 'node:fs/promises'
 export default async ({goto,eval:e,press,sleep})=>{
- await goto(new URL('./mundstudio.html',import.meta.url).href)
+ await goto(new URL('./mundstuhl.html',import.meta.url).href)
  await sleep(600)
  const {png,...info}=await e('('+check.toString()+')()')
  await writeFile(new URL('./lautvergleich.png',import.meta.url),Buffer.from(png.split(',')[1],'base64'))
