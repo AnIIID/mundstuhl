@@ -8,3 +8,4 @@
 - check_de.py vergleicht beide deutschen Fassungen an gemeinsamen CTC-Marken. Die Öffnung ist ein Schätzwert. Kontaktbilder visuell prüfen.
 - Die Quellbildnummern für --closed sind nullbasiert und gelten nur für das jeweils geprüfte Video.
 - client.py ist auf den Clip 8814493 und dessen Fenstergröße abgestimmt. Optional Varianten v4 bis v7 als Argumente übergeben. check_de.py akzeptiert dieselben Versionsnamen.
+- paarprobe.py misst morgen.mp4 gegen den Quellclip und ergänzt lautabgleich.js um beide Satzproben aus _tools (morgen und transfer, jeweils WAV und v3.json).

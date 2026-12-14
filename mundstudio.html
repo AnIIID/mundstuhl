@@ -124,6 +124,11 @@ section,figure{min-width:0}
 #depthCard span{color:#8ce5c5}
 #mouthPair:has(.poseCard:not([hidden])) #detail{margin-top:0}
 figure:has(.poseCard:not([hidden])) #face{max-height:42vh;object-fit:contain}
+
+#pairLab button{font-size:13px;padding:6px 10px}
+#pairList{display:flex;flex-wrap:wrap;gap:4px;max-height:155px;overflow:auto}
+#pairList .missing{border-color:#ffbb62}
+#pairNow{display:block;color:#c5ed97;margin:8px 0}
 </style>
 <header><h1>Mundstudio</h1><small>11 / LAUTSTUDIO</small></header>
 <main><figure><div id="portrait"><canvas id="face" width="540" height="600"></canvas>
@@ -208,6 +213,15 @@ figure:has(.poseCard:not([hidden])) #face{max-height:42vh;object-fit:contain}
 </div>
 <div class="tabs"><button class="active" id="writing" aria-pressed="true">Text & Ton</button><button id="options" aria-pressed="false">Einstellungen</button></div>
 <div id="scriptPanel">
+<details id="pairLab" open><summary>Lautpaare · Satzversuch</summary>
+<footer><button id="learnLine">1 · Guten Morgen</button><button id="testLine">2 · Wir probieren</button></footer>
+<div id="pairView" hidden>
+<label><span><input type="checkbox" id="applyPairs" checked> Mundmaße aus Satz 1 übernehmen</span></label>
+<p id="pairCount"></p>
+<output id="pairNow"></output>
+<div id="pairList"></div>
+<p>Orange markiert neue Übergänge. Dort gilt das Lautprofil. Paar anklicken und mit ▶ Start oder ±1 Bild prüfen. Aussprache geschätzt, Zeiten aus dem Ton.</p>
+</div></details>
 
 <label for="words">Sprechtext <small id="count"></small></label>
 <textarea id="words" rows="3" maxlength="500" lang="de"></textarea>

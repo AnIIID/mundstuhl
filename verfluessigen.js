@@ -233,6 +233,7 @@ const liquidRig=(()=>{
    blocks[(Math.floor(k/300)%2)]=block={from,rows,sound:data.sound}
   }
   const target=lautRig.target(data,t,block.rows[k-from])
+  if(data.pairs&&window.transferPair)return window.transferPair(data,t,target)
   return window.guidePause?.(data,t,target)??target
  }
  const initialPose=[0,100,0,0,0,0,100,0,65,1,0]

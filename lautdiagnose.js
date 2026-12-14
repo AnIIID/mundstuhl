@@ -196,3 +196,79 @@
  $('#baseline').textContent=covered.size+' von '+best.size+' geschätzten Lautpaaren mit ähnlicher Atlasbewegung in den beiden Beispielen.'
  panel.ontoggle=()=>syncUI()
 })()
+
+;(()=>{
+ if(typeof paarTest==='undefined'){$('#pairLab').hidden=true;return}
+ const [sourceLine]=paarTest, enabled=$('#applyPairs')
+ const bank=new Map()
+ for(const pair of sourceLine.pairs)if(!bank.has(pair[2]))bank.set(pair[2],pair)
+ const at=(data,t)=>data.pairs.findIndex(([a,b])=>a<=t&&t<b)
+ function read(t){
+  const pos=Math.min(sourceLine.curve.length-1,Math.max(0,t*25))
+  const i=Math.floor(pos),a=sourceLine.curve[i],b=sourceLine.curve[i+1]||a
+  return a.map((v,j)=>v+(b[j]-v)*(pos-i))
+ }
+ window.transferPair=(data,t,target)=>{
+  if(!enabled.checked||!target||['Vorschau','Sprechpause'].includes(target.phase))return target
+  const i=at(data,t),pair=data.pairs[i]
+  if(!pair)return target
+  const [a,b,key]=pair, ref=data.curve?pair:bank.get(key)
+  if(!ref)return target
+  const xy=read(ref[0]+(ref[1]-ref[0])*(t-a)/(b-a))
+  // Am Rand fremder Ausschnitte zum Profil überblenden. Kontakte erhalten.
+  const prev=data.pairs[i-1],next=data.pairs[i+1]
+  const before=data.curve?prev:bank.get(prev?.[2]),after=data.curve?next:bank.get(next?.[2])
+  const weight=(data.curve?.length ? .8 : .45)*Math.min(1,prev?.[1]===a&&before?.[1]===ref[0]?1:(t-a)/.04,
+                               next?.[0]===b&&after?.[0]===ref[1]?1:(b-t)/.04)
+  if(target[0]>0)target[0]+=(xy[0]-target[0])*weight
+  target[1]+=(xy[1]-target[1])*weight
+  return target
+ }
+ let shown,active
+ window.showPair=(data,t)=>{
+  if(data!==shown){
+   shown=data
+   active=-2
+   $('#pairView').hidden=!data?.pairs
+   for(const [i,id] of ['learnLine','testLine'].entries())
+    $('#'+id).classList.toggle('active',data?.pairs===paarTest[i].pairs)
+   if(!data?.pairs)return
+   const keys=new Set(data.pairs.map(p=>p[2]))
+   const hits=data.pairs.filter(p=>bank.has(p[2])).length
+   $('#pairCount').textContent=data.pairs.length+' Übergänge · '+keys.size+' verschiedene · '+hits+' mit Vorlage'
+   $('#pairList').replaceChildren(...data.pairs.map(([a,b,key,label])=>{
+    const button=document.createElement('button')
+    button.textContent=key
+    button.title=label+' · '+a.toFixed(2)+' s'
+    button.classList.toggle('missing',!bank.has(key))
+    button.onclick=()=>{endSpeech('Einzelbild');jump((a+b)/2)}
+    return button
+   }))
+  }
+  if(!data?.pairs)return
+  const i=at(data,t)
+  if(i===active)return
+  active=i
+  Array.from($('#pairList').children).forEach((el,j)=>el.classList.toggle('active',j===i))
+  const p=data.pairs[i]
+  $('#pairNow').value=p?p[3]+' · '+p[2]+' · '+Math.round(p[0]*1000)+'–'+Math.round(p[1]*1000)+' ms':'Zwischen den Lautpaaren'
+ }
+ enabled.onchange=()=>drawAt(audio.currentTime)
+ for(const [i,id] of ['learnLine','testLine'].entries()){
+  const {wav,...data}=paarTest[i]
+  const blob=new Blob([Uint8Array.from(atob(wav),c=>c.charCodeAt(0))],{type:'audio/wav'})
+  const take={...data,blob,file:'Serena-Satz-'+(i+1)+'.wav',marked:true,bursts:data.marks.filter(m=>'pb'.includes(m[1]))}
+  quietIntervals(blob).then(q=>{take.quiet=q;if(track?.pairs===take.pairs)track.quiet=q}).catch(()=>{})
+  $('#'+id).onclick=()=>{
+   endSpeech()
+   if(!$('#liquidError').hidden)return
+   renderer.value='liquid'
+   $('#unwarped').checked=false
+   $('#unwarped').oninput()
+   switchRenderer()
+   takes.value=''
+   useTake(take)
+  }
+ }
+ if(location.hash==='#paare')$('#learnLine').click()
+})()

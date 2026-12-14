@@ -57,4 +57,6 @@ atlas = np.array(json.loads((root / "mundbilder.js").read_text().split("=", 1)[1
 data = dict(pairs=frequencies(), tracks=[match(k, atlas) for k in "ab"])
 print(sum(data["pairs"].values()), len(atlas), [len(t) for t in data["tracks"]])
 print(np.percentile(np.array(sum(data["tracks"], []))[:, 3], [50, 75, 90, 100]))
-(root / "lautabgleich.js").write_text("const lautVergleich=" + json.dumps(data, separators=(",", ":")) + "\n")
+output = root / "lautabgleich.js"
+extra = output.read_text("utf8").partition("\n")[2] if output.exists() else ""
+output.write_text("const lautVergleich=" + json.dumps(data, separators=(",", ":")) + "\n" + extra, "utf8")

@@ -207,6 +207,7 @@ function syncUI(){
  const d=live?session.cues.at(-1)[0]:track?audio.duration:clip.duration
  const t=live?(session.origin?(performance.now()-session.origin)*live.rate/1000:0):track?audio.currentTime:clip.currentTime
  followText(live?session:track,t)
+ window.showPair?.(track,t)
  window.updateDiagnosis?.(live?session:track,t)
  seek.max=Number.isFinite(d)?d:1
  if(!dragging)seek.value=t
