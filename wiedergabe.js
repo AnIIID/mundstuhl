@@ -52,7 +52,7 @@ function update(){
  speak.disabled=!source||clip.readyState<2||(!track&&!words.value.trim())
 }
 const takes=$('#takes'), renderVoice=$('#serena'), voiceState=$('#voiceState')
-const localStudio=location.origin==='http://127.0.0.1:8764'
+const localStudio=['http://127.0.0.1:8764','http://127.0.0.1:8766'].includes(location.origin)
 if(!localStudio){
  renderVoice.hidden=true
  voiceState.textContent='Für freie Texte mit Serena das Mundstudio über Mundstudio.cmd starten.'

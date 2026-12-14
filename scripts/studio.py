@@ -1,12 +1,15 @@
 """Lokale Serena-Synthese, getrennte GPU-Prozesse geben VRAM nach jedem Schritt frei."""
 import base64
+import http.client
 import json
 import os
 import re
+import socket
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 import traceback
 import webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -15,8 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 os.chdir(ROOT)
 os.environ.update(HF_HUB_OFFLINE="1", PYTHONUTF8="1")
-HOST = "127.0.0.1:8764"
-URL = "http://" + HOST
+PORTS = (8764, 8766)
 busy = threading.Lock()
 assets = {"/" + p.name for p in ROOT.glob("*.js")}
 assets.update({"/mundstudio.html", "/sprecherin.webp", "/lippenkante.png",
@@ -37,6 +39,8 @@ def render(text):
 
 
 class Studio(SimpleHTTPRequestHandler):
+    server_version = "Mundstudio/1"
+
     def send_head(self):
         if self.path == "/":
             self.path = "/mundstudio.html"
@@ -75,9 +79,63 @@ class Studio(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
 
-if __name__ == "__main__":
-    with ThreadingHTTPServer(("127.0.0.1", 8764), Studio) as server:
-        print(URL, flush=True)
-        if "--open" in sys.argv:
-            webbrowser.open(URL)
+class StudioServer(ThreadingHTTPServer):
+    # Windows permits duplicate listeners with SO_REUSEADDR.
+    allow_reuse_address = False
+
+    def server_bind(self):
+        if os.name == "nt":
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
+def serve(port):
+    global HOST, URL
+    HOST = f"127.0.0.1:{port}"
+    URL = "http://" + HOST
+    with StudioServer(("127.0.0.1", port), Studio) as server:
         server.serve_forever()
+
+
+def ready(port):
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=0.5)
+    try:
+        conn.request("HEAD", "/mundstudio.html")
+        response = conn.getresponse()
+        return response.status == 200 and response.getheader("Server", "").startswith("Mundstudio/1 ")
+    except (OSError, http.client.HTTPException):
+        return False
+    finally:
+        conn.close()
+
+
+def launch():
+    for port in PORTS:
+        if ready(port):
+            return port
+    for port in PORTS:
+        child = subprocess.Popen(
+            [sys.executable, "-I", __file__, "--serve", str(port)],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP,
+        )
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            if ready(port):
+                return port
+            if child.poll() is not None:
+                break
+            time.sleep(0.1)
+        if child.poll() is None:
+            raise SystemExit(f"Mundstudio auf Port {port} antwortet noch nicht.")
+    raise SystemExit(f"Mundstudio auf den Ports {PORTS} nicht erreichbar. Portbelegung prüfen.")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["--serve"]:
+        serve(int(sys.argv[2]))
+    else:
+        url = f"http://127.0.0.1:{launch()}"
+        print(url, flush=True)
+        if "--open" in sys.argv:
+            webbrowser.open(url)
