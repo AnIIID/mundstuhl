@@ -2,6 +2,18 @@ const filmDialog=$('#films'), filmPlayer=$('#resultFilm'), filmChoice=$('#filmCh
 const morningText=$('#words').value
 let lastFilm, previewUrl, loading
 async function selectFilm(){
+ const nora=filmChoice.value.startsWith('morgen-nora')
+ const keep=nora && filmPlayer.dataset.nora==='true' ? filmPlayer.currentTime : 0
+ filmPlayer.dataset.nora=String(nora)
+ filmPlayer.onloadedmetadata=()=>{
+  filmPlayer.playbackRate=Number($('#filmSpeed').value)
+  if(keep)filmPlayer.currentTime=keep
+ }
+ zoomContext.clearRect(0,0,420,240)
+ $('#zoomTitle').textContent=nora?'MUNDDETAIL':'ÜBERSICHT'
+ $('#shotName').textContent=filmChoice.selectedOptions[0].text.replace('Guten Morgen · ','')
+ for(const button of document.querySelectorAll('[data-take]'))
+  button.classList.toggle('active',button.dataset.take===filmChoice.value)
  loading?.abort()
  loading=new AbortController()
  if(previewUrl)URL.revokeObjectURL(previewUrl)
@@ -61,5 +73,59 @@ for(const button of filmDialog.querySelectorAll('[data-frame],[data-step]')){
   filmPlayer.currentTime=Math.max(0,Math.min(filmPlayer.duration-.02,frame/25+.001))
  }
 }
-if(location.hash==='#filme')showFilm()
-window.addEventListener('hashchange',()=>{if(location.hash==='#filme'&&!filmDialog.open)showFilm()})
+const narrowBench=matchMedia('(max-width:850px)')
+const docks=[[$('#library'),$('#libraryToggle')],[$('#inspector'),$('#inspectToggle')]]
+function dockState(index,open){
+ const [panel,button]=docks[index]
+ panel.hidden=!open
+ button.setAttribute('aria-expanded',String(open))
+ button.classList.toggle('active',open)
+}
+function resetDocks(){
+ docks.forEach((_,i)=>dockState(i,!narrowBench.matches))
+}
+docks.forEach(([panel,button],i)=>{
+ button.onclick=()=>{
+  if(narrowBench.matches)dockState(1-i,false)
+  dockState(i,panel.hidden)
+ }
+})
+resetDocks()
+narrowBench.onchange=resetDocks
+for(const [id,title] of [['kontakt','Zahnkontakt'],['zahnlicht','Zahnlicht'],['','Ditto Original']]){
+ const button=document.createElement('button')
+ button.textContent=title
+ button.dataset.take='morgen-nora'+(id?'-'+id:'')
+ button.onclick=()=>{
+  filmChoice.value=button.dataset.take
+  selectFilm()
+  if(narrowBench.matches)dockState(0,false)
+ }
+ $('#noraTakes').append(button)
+}
+const zoomCanvas=$('#zoomFilm'), zoomContext=zoomCanvas.getContext('2d')
+function drawDetail(){
+ if(filmPlayer.readyState<2)return
+ if(filmChoice.value.startsWith('morgen-nora')){
+  zoomContext.drawImage(filmPlayer,165,274,210,120,0,0,420,240)
+ }else{
+  const w=filmPlayer.videoWidth,h=filmPlayer.videoHeight,k=Math.min(420/w,240/h)
+  zoomContext.clearRect(0,0,420,240)
+  zoomContext.drawImage(filmPlayer,(420-w*k)/2,(240-h*k)/2,w*k,h*k)
+ }
+ $('#filmFrame').value='Bild '+currentFilmFrame()
+}
+function nextDetail(){
+ drawDetail()
+ filmPlayer.requestVideoFrameCallback(nextDetail)
+}
+if(filmPlayer.requestVideoFrameCallback)filmPlayer.requestVideoFrameCallback(nextDetail)
+else filmPlayer.addEventListener('timeupdate',drawDetail)
+filmPlayer.onseeked=drawDetail
+filmPlayer.onloadeddata=drawDetail
+$('#filmSpeed').onchange=()=>filmPlayer.playbackRate=Number($('#filmSpeed').value)
+if(location.hash!=='#live')showFilm()
+window.addEventListener('hashchange',()=>{
+ if(location.hash==='#live')filmDialog.close()
+ else if(!filmDialog.open)showFilm()
+})

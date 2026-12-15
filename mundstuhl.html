@@ -129,15 +129,34 @@ figure:has(.poseCard:not([hidden])) #face{max-height:42vh;object-fit:contain}
 #pairList{display:flex;flex-wrap:wrap;gap:4px;max-height:155px;overflow:auto}
 #pairList .missing{border-color:#ffbb62}
 #pairNow{display:block;color:#c5ed97;margin:8px 0}
-#films{background:#171a1c;color:inherit;width:min(940px,96vw);border:1px solid #44484a;border-radius:20px;padding:20px}
-#films::backdrop{background:#090a0be8}
-#films video{display:block;width:100%;height:min(60vh,680px);background:#101112;border-radius:12px;margin:12px 0}
-#films select{max-width:100%}
-#films p{margin:8px 0}
-#sides{display:grid;grid-template-columns:1fr 1fr;text-align:center;margin-top:12px}
-#sides b{color:#8ce5c5}
-#films button{padding:7px 12px;font-size:14px}
-#filmSteps{justify-content:center}
+
+body:has(#films[open]){overflow:hidden}
+#films{background:#191c1f;color:inherit;width:100vw;height:100dvh;max-width:none;max-height:none;border:none;padding:0}
+#films[open]{display:flex;flex-direction:column}
+#films::backdrop{background:#101112}
+#films header,#films footer{padding:10px 16px;border-bottom:1px solid #393d40}
+#films footer{border-top:1px solid #393d40}
+#films button{padding:7px 12px;font-size:14px;border-radius:8px}
+#films header strong{font:24px Georgia;letter-spacing:-.03em}
+#bench{display:flex;flex:1;min-height:0;position:relative}
+#bench aside{width:clamp(220px,21vw,310px);padding:18px;overflow:auto;background:#191c1f}
+#bench aside button,#bench select{width:100%;text-align:left;margin:4px 0;font-size:14px}
+#bench small{display:block;margin:10px 0 14px}
+#bench p{line-height:1.6}
+#bench figure{align-self:stretch;flex:1;min-width:0;display:flex;flex-direction:column;position:static;background:#0e1012;padding:14px;gap:12px}
+#films video{height:0;width:100%;flex:1;min-height:0;object-fit:contain}
+#films canvas{border-radius:6px;margin-bottom:20px}
+#sides{display:flex;justify-content:space-around;font-size:11px}
+#films [hidden]{display:none!important}
+#filmSteps{margin-top:22px}
+#films footer a{font-size:13px}
+@media(max-width:850px){
+ #bench aside{position:absolute;inset:0 auto 0 0;z-index:3;box-shadow:0 0 18px #0008}
+ #bench #inspector{left:auto;right:0}
+ #films header strong{display:none}
+ #films header,#films footer{padding:6px;gap:4px}
+ #films button{padding:6px 8px;font-size:13px}
+}
 #openFilms{border-color:#c5ed97;color:#c5ed97}
 #openFilms:hover{color:#121416}
 #displayMode input[type=checkbox]{width:auto;margin:0 6px}
@@ -329,7 +348,13 @@ body{max-width:1240px}
 <footer><a href="#face">↑ Zur Großansicht</a><a href="ergebnis/vergleich/lippenkante.png" target="_blank">Oberlippen-Test · 3 px</a><a href="ergebnis/vergleich/mundmasken.png" target="_blank">Freistellungen</a></footer>
 </section>
 <dialog id="films" aria-label="Gerenderte Filme">
-<header><select id="filmChoice" aria-label="Film wählen">
+<header><button id="libraryToggle" aria-controls="library">◧ Projekt</button>
+<strong>Mundstuhl</strong><output id="shotName"></output>
+<button id="closeFilms">Live-Studio</button><button id="inspectToggle" aria-controls="inspector">Details ◨</button></header>
+<div id="bench"><aside id="library"><small>01 / NORA</small>
+<div id="noraTakes"></div><small>FILMARCHIV</small>
+<select id="filmChoice" aria-label="Film wählen">
+<option value="morgen-nora-kontakt">Nora · Zahnkontakt</option>
 <option value="vergleich/morgen-nora-zahnlicht">Nora · Zahnlicht im Vergleich</option>
 <option value="morgen-nora-zahnlicht">Guten Morgen · Nora · Zahnlicht</option>
 <option value="morgen-nora">Guten Morgen · Nora · Ditto Original</option>
@@ -341,11 +366,14 @@ body{max-width:1240px}
 <option value="baecker-v10-vace">Bäcker · Wan VACE mit Lippenschutz</option>
 <option value="mama-v10-vace">Mama · Wan VACE</option>
 <option value="bruecke-v8">Brücken · Basis</option>
-</select><button id="closeFilms">Zurück zum Studio ×</button></header>
+</select><small>SPRECHTEXT</small>
 <p id="filmCaption"></p>
-<small id="sides"><span>LINKS · BROWSER / KIEFER</span><b>RECHTS · WAN VACE / LIPPENSCHUTZ</b></small>
+</aside><figure><small id="sides"><span>LINKS · BROWSER / KIEFER</span><b>RECHTS · WAN VACE / LIPPENSCHUTZ</b></small>
 <video id="resultFilm" controls playsinline preload="metadata"></video>
-<footer id="filmSteps"><button data-frame="10">M · Morgen</button><button data-frame="42">P · probieren</button><button data-frame="78">A · aus</button><button data-frame="192">Übergang · habe</button><button data-frame="195">A · habe</button></footer>
+</figure><aside id="inspector"><small id="zoomTitle">MUNDDETAIL</small>
+<canvas id="zoomFilm" width="420" height="240"></canvas>
+<label>Tempo<select id="filmSpeed"><option value="1">1 ×</option><option value=".5">½ ×</option><option value=".25">¼ ×</option></select></label>
+<div id="filmSteps"><small>LAUTPOSITIONEN</small><button data-frame="10">M · Morgen</button><button data-frame="42">P · probieren</button><button data-frame="78">A · aus</button><button data-frame="192">Übergang · habe</button><button data-frame="195">A · habe</button></div></aside></div>
 <footer><span><button data-step="-1">−1 Bild</button> <button data-step="1">+1 Bild</button></span><output id="filmFrame"></output><a id="saveFilm" download>MP4 herunterladen</a></footer>
 </dialog>
 <video id="clip" hidden muted playsinline loop preload="auto"></video>
