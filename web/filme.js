@@ -10,6 +10,9 @@ async function selectFilm(){
  filmPlayer.load()
  const key=filmChoice.value, morning=key.includes('morgen')
  const comparison=key.startsWith('vergleich/')
+ const dental=key==='vergleich/morgen-nora-zahnlicht'
+ $('#sides span').textContent=dental?'LINKS · DITTO ORIGINAL':'LINKS · BROWSER / KIEFER'
+ $('#sides b').textContent=dental?'RECHTS · ZAHNLICHT':'RECHTS · WAN VACE / LIPPENSCHUTZ'
  $('#sides').hidden=!comparison
  $('#filmSteps').hidden=!morning
  $('#filmCaption').textContent=morning?morningText:key==='latest'?lastFilm.text:''
