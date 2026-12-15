@@ -943,6 +943,10 @@ async function createHead(canvas,overlay){
   }
   if(!bindings.f12&&((faceEdit&&!p.editing)||(!p.showRig&&layers.points)))register(handles[12],at(anchors[13]))
  }
+ render.makeTestSkin=()=>createGhoulSkin({
+  indices:models[0].indices,
+  vertices:models[0].vertices.map(({u,v,z,oral,localY})=>({u,v,z,oral,localY}))
+ })
  return render
 }
 
@@ -1010,7 +1014,9 @@ function createGhoulSkin({vertices,indices}){
  const vector=()=>new Float64Array(3*nodes.length)
  const drive=vector(),first=vector(),second=vector()
  const strain=new Float64Array(nodes.length)
+ let project
  return function solve(p,bones,regulate=true){
+  const lab=p.skinLab,begin=lab?performance.now():0
   // Kinn im lokalen Raum, vor der Hals- und Schädelbewegung.
   const [x,y,z]=bones.jaw[2]
   const gain=p.editing?0:p.cheek
@@ -1030,37 +1036,43 @@ function createGhoulSkin({vertices,indices}){
    drive[j+2]=dz
    for(let axis=j;axis<j+3;axis++)first[axis]=mask*drive[axis]
   }
-  // Ein Regler je Hautpunkt schätzt den lokalen Verschiebungsgradienten.
-  // Stärker gespannte Nachbarn versteifen die gemeinsame Verbindung.
-  strain.fill(0)
-  if(regulate)for(let i=0;i<nodes.length;i++){
-   const a=3*i
-   for(let e=start[i];e<start[i+1];e++){
-    const j=to[e],k=weight[e]
-    const b=3*j,dx=first[a]-first[b],dy=first[a+1]-first[b+1],dz=first[a+2]-first[b+2]
-    strain[i]=Math.max(strain[i],Math.min(1,k*Math.sqrt(dx*dx+dy*dy+dz*dz)))
-   }
-  }
-  // Iterativer Ausgleich zwischen Zugziel, Schädelbindung und Nachbarn.
-  let current=first,next=second
-  for(let step=0;step<6;step++){
-   for(let i=0;i<nodes.length;i++){
-    const a=3*i,{mask,target}=nodes[i]
-    const w=1+(p.cheeks?6*target:0)
-    let sx=w*drive[a],sy=w*drive[a+1],sz=w*drive[a+2],total=w
+  let current=first
+  if(lab?.mode==='xpbd'||lab?.mode==='volume'){
+   project??=cheekProjection(nodes,start,to,weight)
+   project(current,lab.mode==='volume')
+  }else{
+   // Ein Regler je Hautpunkt schätzt den lokalen Verschiebungsgradienten.
+   // Stärker gespannte Nachbarn versteifen die gemeinsame Verbindung.
+   strain.fill(0)
+   if(regulate)for(let i=0;i<nodes.length;i++){
+    const a=3*i
     for(let e=start[i];e<start[i+1];e++){
-     const j=to[e],b=3*j,spring=weight[e]*(1+strain[i]+strain[j])
-     sx+=spring*current[b]
-     sy+=spring*current[b+1]
-     sz+=spring*current[b+2]
-     total+=spring
+     const j=to[e],k=weight[e]
+     const b=3*j,dx=first[a]-first[b],dy=first[a+1]-first[b+1],dz=first[a+2]-first[b+2]
+     strain[i]=Math.max(strain[i],Math.min(1,k*Math.sqrt(dx*dx+dy*dy+dz*dz)))
     }
-    const scale=mask/total
-    next[a]=sx*scale
-    next[a+1]=sy*scale
-    next[a+2]=sz*scale
    }
-   const tmp=current;current=next;next=tmp
+   // Iterativer Ausgleich zwischen Zugziel, Schädelbindung und Nachbarn.
+   let next=second
+   for(let step=0;step<6;step++){
+    for(let i=0;i<nodes.length;i++){
+     const a=3*i,{mask,target}=nodes[i]
+     const w=1+(p.cheeks?6*target:0)
+     let sx=w*drive[a],sy=w*drive[a+1],sz=w*drive[a+2],total=w
+     for(let e=start[i];e<start[i+1];e++){
+      const j=to[e],b=3*j,spring=weight[e]*(1+strain[i]+strain[j])
+      sx+=spring*current[b]
+      sy+=spring*current[b+1]
+      sz+=spring*current[b+2]
+      total+=spring
+     }
+     const scale=mask/total
+     next[a]=sx*scale
+     next[a+1]=sy*scale
+     next[a+2]=sz*scale
+    }
+    const tmp=current;current=next;next=tmp
+   }
   }
   let peak=0
   for(let i=0;i<nodes.length;i++){
@@ -1072,6 +1084,61 @@ function createGhoulSkin({vertices,indices}){
     v.skinZ=current[a+2]*gain
    }
   }
+  if(lab){
+   lab.ms=performance.now()-begin
+   lab.count=nodes.length
+  }
   return gain*Math.sqrt(peak)
+ }
+}
+
+// Quasistatische XPBD-Projektion pro Pose. Kein Verlauf bei Zeitsprüngen.
+function cheekProjection(nodes,start,to,weight){
+ const rest=new Float64Array(nodes.length*3)
+ const mobility=new Float64Array(nodes.length)
+ nodes.forEach(({points,mask,target},i)=>{
+  const {u,v,z}=points[0]
+  rest.set([u,v,z],3*i)
+  mobility[i]=mask/(1+4*target)
+ })
+ const lambda=new Float64Array(to.length)
+ const compression=new Float64Array(nodes.length)
+ const dt=1/25,alpha=.00032/(dt*dt)
+ return (d,volume)=>{
+  lambda.fill(0)
+  for(let step=0;step<6;step++){
+   for(let i=0;i<nodes.length;i++){
+    const a=3*i
+    for(let e=start[i];e<start[i+1];e++){
+     const j=to[e],b=3*j
+     if(j<=i)continue
+     const x=rest[a]-rest[b]+d[a]-d[b]
+     const y=rest[a+1]-rest[b+1]+d[a+1]-d[b+1]
+     const z=rest[a+2]-rest[b+2]+d[a+2]-d[b+2]
+     const length=Math.sqrt(x*x+y*y+z*z)
+     if(length<1e-8)continue
+     const delta=(4/weight[e]-length-alpha*lambda[e])/(mobility[i]+mobility[j]+alpha)
+     lambda[e]+=delta
+     const l=mobility[i]*delta/length,r=mobility[j]*delta/length
+     d[a]+=l*x;d[a+1]+=l*y;d[a+2]+=l*z
+     d[b]-=r*x;d[b+1]-=r*y;d[b+2]-=r*z
+    }
+   }
+  }
+  if(!volume)return
+  // Mittlere Kantenstauchung als Näherung für Dickenänderung in Porträttiefe.
+  for(let i=0;i<nodes.length;i++){
+   const a=3*i
+   let sum=0
+   for(let e=start[i];e<start[i+1];e++){
+    const b=3*to[e]
+    const x=rest[a]-rest[b]+d[a]-d[b]
+    const y=rest[a+1]-rest[b+1]+d[a+1]-d[b+1]
+    const z=rest[a+2]-rest[b+2]+d[a+2]-d[b+2]
+    sum+=1-Math.sqrt(x*x+y*y+z*z)*weight[e]/4
+   }
+   compression[i]=nodes[i].mask*Math.max(-3,Math.min(3,36*sum/Math.max(1,start[i+1]-start[i])))
+  }
+  for(let i=0;i<nodes.length;i++)d[3*i+2]+=compression[i]
  }
 }

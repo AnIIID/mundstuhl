@@ -363,7 +363,11 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  p.link=link
  p.keepGrid=keepGrid
  p.hoverDock=hoverDock
+ const lab=skinLabActive
+ if(lab&&!isNora)p.skinLab={mode:$('#skinMode').value}
+ const begin=lab?performance.now():0
  render(isNora,p,layers)
+ if(lab)showSkinStats(p.skinLab,begin)
  if(eyeTime!==t){
   if(!$('#rigPanel').hidden&&!$('#inspector').hidden){
    meters.blink(p);meters.lookX(p);meters.lookY(p)
@@ -404,6 +408,7 @@ function jump(t){
  paint(media.currentTime)
 }
 function playing(on){
+ resetSkinStats()
  if(on){endLidTest();stopIdle()}
  cancelAnimationFrame(timer)
  play.setAttribute('aria-label',on?'Pause':'Abspielen')
@@ -756,8 +761,62 @@ function saveLocal(key,value){
  try{localStorage.setItem('mundstuhl.'+key,JSON.stringify(value))}
  catch{notice('Speichern im Browser nicht möglich.',true)}
 }
+let skinStats,skinLabActive=false
+function resetSkinStats(){
+ skinStats={start:0,n:0,skin:0,cpu:0}
+}
+function showSkinStats(sample,begin){
+ const out=$('#skinLive')
+ $('#benchSkin').hidden=!sample
+ if(!sample){out.textContent='Wangenversuch nur beim Ghoul';return}
+ const s=skinStats
+ const first=!s.start
+ if(first)s.start=begin
+ s.skin+=sample.ms
+ s.cpu+=performance.now()-begin
+ s.n++
+ const elapsed=begin-s.start
+ const paused=!media||media.paused
+ if(first||elapsed>=600||paused){
+  const fps=paused?'Pause':elapsed?Math.round((s.n-(s.continued?0:1))*1000/elapsed)+' FPS':'Messung …'
+  out.textContent=fps+' · '+sample.count+' Punkte · Haut '+(s.skin/s.n).toFixed(2)+' ms · Render-CPU inkl. Haut '+(s.cpu/s.n).toFixed(2)+' ms'
+  if(paused)resetSkinStats()
+  else if(elapsed>=600)skinStats={start:begin,continued:true,n:0,skin:0,cpu:0}
+ }
+}
+async function compareSkin(){
+ const button=$('#benchSkin'),out=$('#skinResult')
+ if(!render)return
+ button.disabled=true
+ try{
+  const solve=render.makeTestSkin()
+  const modes=['base','xpbd','volume'],times=modes.map(()=>[])
+  for(let i=-15;i<100;i++){
+   if($('#skinLab').hidden)return
+   if(i%5===0){
+    out.textContent=i<0?'Aufwärmen …':'Vergleich · '+i+' / 100'
+    await new Promise(requestAnimationFrame)
+   }
+   const t=i*Math.PI/25,a=(1+Math.sin(t))/2
+   const bones={jaw:[null,null,[561,662+24*a,172-6*a]]}
+   const pose={cheek:1,width:10*Math.cos(t),tilt:2*Math.sin(2*t),corner:4*a,round:a}
+   for(let j=0;j<3;j++){
+    const k=(i+j+15)%3
+    pose.skinLab={mode:modes[k]}
+    if(!Number.isFinite(solve(pose,bones)))throw Error('Ungültige Verformung')
+    if(i>=0)times[k].push(pose.skinLab.ms)
+   }
+  }
+  out.textContent='100 Testposen · Haut in ms (Median / P95) · '+times.map((values,k)=>{
+   values.sort((a,b)=>a-b)
+   return ['Original','XPBD','+ Dicke'][k]+' '+values[49].toFixed(2)+' / '+values[94].toFixed(2)
+  }).join(' · ')
+ }catch(error){out.textContent=error.message}
+ finally{button.disabled=false;resetSkinStats()}
+}
+
 function configureLayout(){
- const sizes=readLocal('panels',{})
+ let panelKey='panels',sizes=readLocal(panelKey,{})
  const handles=[]
  function handle(el,title,axis=1,sign=1,after=true){
   const side=axis&&el.matches('aside')
@@ -826,7 +885,7 @@ function configureLayout(){
  }
  function update(){
   handles.forEach(fn=>fn())
-  saveLocal('panels',sizes)
+  saveLocal(panelKey,sizes)
  }
  handle($('#library'),'Breite der Bibliothek',0)
  handle($('#inspector'),'Breite der Einstellungen',0,-1,false)
@@ -837,7 +896,22 @@ function configureLayout(){
  for(const el of document.querySelectorAll('.block,#bas,#guide,#rigInfo')){
   handle(el,el.querySelector('h2,summary').textContent.trim()+' anpassen')
  }
+ function switchLab(on){
+  skinLabActive=on
+  panelKey=on?'labPanels':'panels'
+  sizes=readLocal(panelKey,{})
+  $('#skinLab').hidden=!on
+  $('#labToggle').setAttribute('aria-pressed',String(on))
+  $('#layoutReset').title=on?'Zurück zum Standardlayout':'Größen der Bereiche zurücksetzen'
+  resize()
+  resetSkinStats()
+  paint()
+ }
+ $('#labToggle').onclick=()=>switchLab($('#skinLab').hidden)
+ $('#skinMode').onchange=()=>{resetSkinStats();paint()}
+ $('#benchSkin').onclick=compareSkin
  $('#layoutReset').onclick=()=>{
+  if(!$('#skinLab').hidden)return switchLab(false)
   for(const key of Object.keys(sizes))delete sizes[key]
   update()
  }

@@ -284,3 +284,12 @@ section{container-type:inline-size}
 #learning output{font:var(--mono);color:#96f6da}
 #learning small{margin:7px 0}
 #learnExamples:enabled,#learnVideo:enabled{color:#96f6da;border:1px solid #477568}
+
+#labToggle,#skinLab{font-size:12px}
+#labToggle[aria-pressed=true]{background:#34402c}
+#skinLab{background:var(--panel);border-bottom:1px solid var(--line);padding:8px 16px;line-height:1.6;color:var(--muted);max-height:35%;overflow:auto}
+#skinLab .row{flex-wrap:wrap;color:white;gap:6px}
+#skinMode{width:auto;padding:5px}
+#benchSkin{margin-left:auto;background:var(--fill);color:var(--lime)}
+#skinLive{font:var(--mono);color:var(--lime);margin:6px 0}
+@media(max-width:540px){header .subtitle,header .divider,header .status{display:none}#labToggle{padding:4px}}

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mundstuhl · Ghoul</title>
-<link rel="stylesheet" href="studio.css?v=22">
+<link rel="stylesheet" href="studio.css?v=23">
 </head>
 <body>
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -23,6 +23,7 @@
  <button id="menu" aria-label="Menü" aria-expanded="true" aria-controls="library"><svg><use href="#panel"/></svg></button>
  <strong><svg><use href="#bars"/></svg>Mundstuhl</strong><span class="divider"></span><span class="subtitle">Ghoul</span>
  <button id="layoutReset" title="Größen der Bereiche zurücksetzen">Standardlayout</button>
+ <button id="labToggle" aria-pressed="false" aria-controls="skinLab">Echtzeitlabor</button>
  <span class="status" id="status" role="status">Porträt laden …</span>
  <button id="config" aria-label="Einstellungen" aria-expanded="true" aria-controls="inspector"><svg><use href="#settings"/></svg></button>
 </header>
@@ -130,6 +131,19 @@
   </footer>
  </aside>
  <section>
+  <div id="skinLab" hidden>
+   <div class="row">
+    <label for="skinMode">Wangen</label>
+    <select id="skinMode">
+     <option value="base">Original</option>
+     <option value="xpbd" selected>XPBD</option>
+     <option value="volume">XPBD + Dicke</option>
+    </select>
+    <button id="benchSkin">Vergleichen</button>
+   </div>
+   <div id="skinLive"></div>
+   <div id="skinResult" role="status">Test mit 100 identischen Posen je Verfahren · nur Hautberechnung</div>
+  </div>
   <div class="stage">
    <div id="portrait"><canvas id="face" width="1122" height="1402"></canvas><canvas id="overlay"></canvas></div>
    <button id="linkGrip" hidden aria-label="Punkt verbinden" title="Auf einen Punkt ziehen oder im Bild einen Folgepunkt anlegen">+</button>
@@ -281,10 +295,10 @@
 <script src="nora.js?v=2"></script>
 <script src="laute.js"></script>
 <script src="schaedel.js?v=3"></script>
-<script src="kopf.js?v=24"></script>
+<script src="kopf.js?v=25"></script>
 <script src="spur.js?v=18"></script>
 <script src="live.js"></script>
 <script src="qwen.js?v=19"></script>
-<script src="studio.js?v=23"></script>
+<script src="studio.js?v=24"></script>
 </body>
 </html>
