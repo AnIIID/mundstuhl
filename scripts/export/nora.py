@@ -1,4 +1,5 @@
 """Einmalige Kalibrierung eines frontalen 512px-Porträts aus einem 25-Hz-Take."""
+import argparse
 import base64
 import json
 from pathlib import Path
@@ -10,8 +11,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from lipsync_test import landmarks
 
 codes = "ABCDEFGHX"
-take = "morgen-nora-kontakt"
-split = 155
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--take", default="morgen-nora-kontakt", help="Filmname ohne Endung, erstes Bild mit geschlossenen Lippen")
+parser.add_argument("--marks", default="audio/qwen-de-a.v3.json")
+parser.add_argument("--split", type=int, default=155)
+parser.add_argument("--lag", type=int, default=2, help="Bildverzug gegenüber den Lautmarken")
+parser.add_argument("--output", type=Path, default=Path("daten/nora.js"))
+args = parser.parse_args()
+take, split = args.take, args.split
 video = f"ergebnis/{take}.mp4"
 p, _ = landmarks(video, None)
 cap = cv.VideoCapture(video)
@@ -30,7 +37,8 @@ def cues(letter):
     return [[c["start"], c["value"]] for c in data["mouthCues"]]
 
 # Ditto reagiert zwei Bilder nach dem Ton. Kurze Kontexte vor und nach dem Laut.
-marks = cues("a")
+marks = [[c["start"], c["value"]] for c in json.loads(Path(args.marks).read_text("utf8"))["mouthCues"]]
+assert 1 < split < len(p)
 def weights(t):
     row = np.zeros(len(codes))
     for offset, weight in zip(range(-2,3), [1,4,6,4,1]):
@@ -38,7 +46,7 @@ def weights(t):
         row[codes.index(code)] += weight/16
     return row
 
-x = np.array([weights((i-2)/25) for i in range(len(p))])
+x = np.array([weights((i-args.lag)/25) for i in range(len(p))])
 base = p[0]
 d = (p-base).reshape(len(p),-1)
 train = x[:split]
@@ -65,7 +73,16 @@ rest = p[np.argmin(abs((p[:split,14,1]-p[:split,13,1])-14))]
 projection = edge[:,None]*kernel(grid,rest)@np.linalg.inv(kernel(rest,rest)+.025*np.eye(len(rest)))
 
 def field(face):
-    return projection@(face-rest)
+    offset = projection@(face-rest)
+    # Positiv definiten symmetrischen Anteil der Jacobi-Matrix sichern.
+    # Das gilt dann auch für jede konvexe Mischung der Lautprofile.
+    mesh = offset.reshape(65,65,2)
+    u,v = np.diff(mesh,axis=1),np.diff(mesh,axis=0)
+    minimum = 0
+    for dx,dy in [(u[:-1],v[:,:-1]),(u[1:],v[:,1:])]:
+        j = np.stack([dx,dy],axis=2)
+        minimum = min(minimum, np.linalg.eigvalsh((j+j.swapaxes(2,3))/2).min())
+    return offset*min(1,7.6/max(1,-minimum))
 
 def pack(v):
     assert np.abs(v).max()<32
@@ -96,4 +113,4 @@ for delta in fit:
 data = dict(codes=codes,profiles=profiles,portrait=portrait,samples=samples,center=[int(cx),int(cy)],
             tracks=[dict(cues=cues(l),text=Path(f"audio/qwen-de-{l}.txt").read_text("utf8").strip()) for l in "ab"])
 print(len(samples), [(c,round(g,1),round(w,1)) for c,(g,w,_) in zip(codes,profiles)])
-Path("daten/nora.js").write_text("const noraProfile="+json.dumps(data,separators=(",",":"))+"\n","utf8")
+args.output.write_text("const noraProfile="+json.dumps(data,separators=(",",":"))+"\n","utf8")

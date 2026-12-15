@@ -144,7 +144,7 @@ body:has(#films[open]){overflow:hidden}
 #bench small{display:block;margin:10px 0 14px}
 #bench p{line-height:1.6}
 #bench figure{align-self:stretch;flex:1;min-width:0;display:flex;flex-direction:column;position:static;background:#0e1012;padding:14px;gap:12px}
-#films video{height:0;width:100%;flex:1;min-height:0;object-fit:contain}
+#films #noraCanvas,#films video{height:0;width:100%;flex:1;min-height:0;object-fit:contain}
 #films canvas{border-radius:6px;margin-bottom:20px}
 #sides{display:flex;justify-content:space-around;font-size:11px}
 #films [hidden]{display:none!important}
@@ -352,8 +352,13 @@ body{max-width:1240px}
 <strong>Mundstuhl</strong><output id="shotName"></output>
 <button id="closeFilms">Live-Studio</button><button id="inspectToggle" aria-controls="inspector">Details ◨</button></header>
 <div id="bench"><aside id="library"><small>01 / NORA</small>
-<div id="noraTakes"></div><small>FILMARCHIV</small>
+<div id="noraTakes"><button data-take="profile-a">Gesichtsprofil · Morgen</button>
+<button data-take="profile-b">Gesichtsprofil · Wochenende</button>
+<button data-take="profile-free">Eigener Text · Serena</button></div><small>FILMARCHIV</small>
 <select id="filmChoice" aria-label="Film wählen">
+<option value="profile-a">Nora · Profil · Guten Morgen</option>
+<option value="profile-b">Nora · Profil · Wochenende</option>
+<option value="profile-free">Nora · Eigener Text</option>
 <option value="morgen-nora-kontakt">Nora · Zahnkontakt</option>
 <option value="vergleich/morgen-nora-zahnlicht">Nora · Zahnlicht im Vergleich</option>
 <option value="morgen-nora-zahnlicht">Guten Morgen · Nora · Zahnlicht</option>
@@ -367,11 +372,15 @@ body{max-width:1240px}
 <option value="mama-v10-vace">Mama · Wan VACE</option>
 <option value="bruecke-v8">Brücken · Basis</option>
 </select><small>SPRECHTEXT</small>
+<div id="noraInput" hidden><textarea maxlength="500" id="noraText">Mama packt Butter und Marmelade ein.</textarea><button id="speakNora">Serena vertonen</button></div>
 <p id="filmCaption"></p>
 </aside><figure><small id="sides"><span>LINKS · BROWSER / KIEFER</span><b>RECHTS · WAN VACE / LIPPENSCHUTZ</b></small>
+<canvas id="noraCanvas" width="512" height="512" hidden></canvas>
+<audio id="noraSound" controls hidden style="width:100%"></audio>
 <video id="resultFilm" controls playsinline preload="metadata"></video>
 </figure><aside id="inspector"><small id="zoomTitle">MUNDDETAIL</small>
 <canvas id="zoomFilm" width="420" height="240"></canvas>
+<label id="skinCheck" hidden><input type="checkbox" checked id="skinMotion"> Gesicht mitbewegen</label>
 <label>Tempo<select id="filmSpeed"><option value="1">1 ×</option><option value=".5">½ ×</option><option value=".25">¼ ×</option></select></label>
 <div id="filmSteps"><small>LAUTPOSITIONEN</small><button data-frame="10">M · Morgen</button><button data-frame="42">P · probieren</button><button data-frame="78">A · aus</button><button data-frame="192">Übergang · habe</button><button data-frame="195">A · habe</button></div></aside></div>
 <footer><span><button data-step="-1">−1 Bild</button> <button data-step="1">+1 Bild</button></span><output id="filmFrame"></output><a id="saveFilm" download>MP4 herunterladen</a></footer>
@@ -586,7 +595,7 @@ const photo=new Image()
 photo.onload=()=>{ctx.drawImage(photo,0,0);source=ctx.getImageData(0,0,540,600);frame=ctx.getImageData(0,0,540,600);choose(poses.M);ready()}
 
 </script><script src="web/puppe.js"></script><script src="daten/mundbilder.js"></script><script src="web/avatar.js"></script><script src="web/gesichtsnetz.js"></script><script src="daten/bewegungsdaten.js"></script><script src="daten/tondaten.js"></script><script src="web/tonnetz.js"></script><script src="web/bewegung.js"></script><script src="daten/lippenprofil.js"></script><script src="daten/lautdaten.js"></script><script src="web/laute.js"></script><script src="web/verfluessigen.js"></script><script src="web/wiedergabe.js">
-</script><script src="daten/lautabgleich.js"></script><script src="web/lautdiagnose.js"></script><script src="web/filme.js"></script><script>
+</script><script src="daten/lautabgleich.js"></script><script src="web/lautdiagnose.js"></script><script src="daten/nora.js"></script><script src="web/nora.js"></script><script src="web/filme.js"></script><script>
 // Ansichtsleiste. #renderer und #jawMode bleiben der Zustand, den die
 // übrigen Skripte lesen; die Knöpfe setzen nur diese beiden Werte.
 // Verflüssigen 1 ist der Stand vom 13.12. (a62a668): derselbe Shader mit rig.x=0.

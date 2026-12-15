@@ -18,7 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 os.chdir(ROOT)
 os.environ.update(HF_HUB_OFFLINE="1", PYTHONUTF8="1")
-PORTS = (8764, 8766, 8767, 8768, 8769, 8770, 8771)
+PORTS = (8764, 8766, 8767, 8768, 8769, 8770, 8771, 8772)
 busy = threading.Lock()
 assets = {"/" + p.relative_to(ROOT).as_posix()
           for folder in ("web", "daten") for p in (ROOT / folder).glob("*.js")}
@@ -57,7 +57,7 @@ def render(text, movie=False, vace=False):
 
 
 class Studio(SimpleHTTPRequestHandler):
-    server_version = "Mundstuhl/8"
+    server_version = "Mundstuhl/9"
 
     def send_head(self):
         if self.path == "/":
@@ -128,7 +128,7 @@ def ready(port):
     try:
         conn.request("HEAD", "/mundstuhl.html")
         response = conn.getresponse()
-        return response.status == 200 and response.getheader("Server", "").startswith("Mundstuhl/8 ")
+        return response.status == 200 and response.getheader("Server", "").startswith("Mundstuhl/9 ")
     except (OSError, http.client.HTTPException):
         return False
     finally:

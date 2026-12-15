@@ -1,9 +1,49 @@
 const filmDialog=$('#films'), filmPlayer=$('#resultFilm'), filmChoice=$('#filmChoice')
 const morningText=$('#words').value
 let lastFilm, previewUrl, loading
+const noraSound=$('#noraSound'), noraCanvas=$('#noraCanvas')
+let noraDraw,noraReady,noraTake,noraTick,customNora
+function filmClock(){return noraCanvas.hidden?filmPlayer:noraSound}
+function paintNora(){
+ if(!noraDraw||!noraTake||noraCanvas.hidden)return
+ noraDraw(noraTake.cues,noraSound.currentTime,$('#skinMotion').checked)
+ zoomContext.drawImage(noraCanvas,150,300,210,120,0,0,420,240)
+ $('#filmFrame').value='Bild '+Math.floor(noraSound.currentTime*25+.0001)
+}
+function tickNora(){
+ cancelAnimationFrame(noraTick)
+ paintNora()
+ if(!noraSound.paused)noraTick=requestAnimationFrame(tickNora)
+}
+noraSound.onplay=tickNora
+noraSound.onseeked=noraSound.onpause=$('#skinMotion').onchange=paintNora
+for(const button of document.querySelectorAll('[data-take^=profile]')){
+ button.onclick=()=>{
+  filmChoice.value=button.dataset.take
+  selectFilm()
+  if(narrowBench.matches&&filmChoice.value!=='profile-free')dockState(0,false)
+ }
+}
+$('#speakNora').onclick=async()=>{
+ const text=$('#noraText').value.trim()
+ $('#speakNora').disabled=true
+ const signal=loading.signal
+ $('#filmCaption').textContent='Serena spricht …'
+ try{
+  const res=await fetch('/serena',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(text),signal})
+  if(!res.ok)throw Error(res.status===409?'Serena ist belegt.':'Text prüfen und Zahlen ausschreiben.')
+  const {wav,cues}=await res.json()
+  if(signal.aborted)return
+  customNora={text,cues,url:'data:audio/wav;base64,'+wav}
+  selectFilm()
+ }catch(e){if(!signal.aborted)$('#filmCaption').textContent=e.message}
+ finally{$('#speakNora').disabled=false}
+}
 async function selectFilm(){
- const nora=filmChoice.value.startsWith('morgen-nora')
- const keep=nora && filmPlayer.dataset.nora==='true' ? filmPlayer.currentTime : 0
+ const profile=filmChoice.value.startsWith('profile-')
+ const free=filmChoice.value==='profile-free'
+ const nora=filmChoice.value.startsWith('morgen-nora')||filmChoice.value==='profile-a'
+ const keep=nora && filmPlayer.dataset.nora==='true' ? filmClock().currentTime : 0
  filmPlayer.dataset.nora=String(nora)
  filmPlayer.onloadedmetadata=()=>{
   filmPlayer.playbackRate=Number($('#filmSpeed').value)
@@ -20,7 +60,13 @@ async function selectFilm(){
  filmPlayer.pause()
  filmPlayer.removeAttribute('src')
  filmPlayer.load()
- const key=filmChoice.value, morning=key.includes('morgen')
+ noraSound.pause()
+ noraSound.removeAttribute('src')
+ noraSound.load()
+ noraCanvas.hidden=noraSound.hidden=$('#skinCheck').hidden=!profile
+ filmPlayer.hidden=$('#saveFilm').hidden=profile
+ $('#noraInput').hidden=!free
+ const key=filmChoice.value, morning=key.includes('morgen')||key==='profile-a'
  const comparison=key.startsWith('vergleich/')
  const dental=key==='vergleich/morgen-nora-zahnlicht'
  $('#sides span').textContent=dental?'LINKS · DITTO ORIGINAL':'LINKS · BROWSER / KIEFER'
@@ -28,6 +74,36 @@ async function selectFilm(){
  $('#sides').hidden=!comparison
  $('#filmSteps').hidden=!morning
  $('#filmCaption').textContent=morning?morningText:key==='latest'?lastFilm.text:''
+ if(profile){
+  const signal=loading.signal
+  $('#zoomTitle').textContent='MUNDDETAIL'
+  noraTake=free?customNora:noraProfile.tracks[key==='profile-a'?0:1]
+  $('#filmCaption').textContent=noraTake?.text||'Text eingeben und vertonen.'
+  try{
+   noraDraw=await (noraReady??=createNora(noraCanvas,noraProfile))
+   if(signal.aborted)return
+   if(!noraTake){
+    noraDraw([[0,'X']],0,true)
+    $('#filmFrame').value='Bereit'
+    return
+   }
+   noraSound.onloadedmetadata=()=>{
+    noraSound.playbackRate=Number($('#filmSpeed').value)
+    if(keep)noraSound.currentTime=keep
+    paintNora()
+   }
+   if(free||location.protocol==='file:')noraSound.src=free?noraTake.url:'audio/qwen-de-'+key.at(-1)+'.wav'
+   else{
+    const response=await fetch('audio/qwen-de-'+key.at(-1)+'.wav',{signal})
+    if(!response.ok)throw Error('Aufnahme fehlt')
+    const blob=await response.blob()
+    if(signal.aborted)return
+    noraSound.src=previewUrl=URL.createObjectURL(blob)
+   }
+   paintNora()
+  }catch(e){if(!signal.aborted)$('#filmFrame').value=e.message}
+  return
+ }
  const url=key==='latest'?lastFilm.url:'ergebnis/'+key+'.mp4'
  $('#saveFilm').href=url
  $('#saveFilm').download=key==='latest'?lastFilm.name:key.split('/').pop()+'.mp4'
@@ -56,21 +132,22 @@ function showFilm(url,text,name){
 }
 $('#openFilms').onclick=()=>showFilm()
 $('#closeFilms').onclick=()=>filmDialog.close()
-filmDialog.onclose=()=>filmPlayer.pause()
+filmDialog.onclose=()=>filmClock().pause()
 filmChoice.onchange=selectFilm
 filmPlayer.onerror=()=>{$('#filmFrame').value='Film fehlt · Studio über Mundstuhl.cmd öffnen'}
 function currentFilmFrame(){
- return Math.min(Math.ceil(filmPlayer.duration*25)-1,Math.floor(filmPlayer.currentTime*25+.0001))
+ return Math.min(Math.ceil(filmClock().duration*25)-1,Math.floor(filmClock().currentTime*25+.0001))
 }
 filmPlayer.ontimeupdate=()=>{
- if(Number.isFinite(filmPlayer.duration))$('#filmFrame').value='Bild '+currentFilmFrame()
+ if(filmPlayer.hidden)return
+ if(Number.isFinite(filmClock().duration))$('#filmFrame').value='Bild '+currentFilmFrame()
 }
 for(const button of filmDialog.querySelectorAll('[data-frame],[data-step]')){
  button.onclick=()=>{
-  if(!Number.isFinite(filmPlayer.duration))return
-  filmPlayer.pause()
+  if(!Number.isFinite(filmClock().duration))return
+  filmClock().pause()
   const frame=button.dataset.frame??(currentFilmFrame()+Number(button.dataset.step))
-  filmPlayer.currentTime=Math.max(0,Math.min(filmPlayer.duration-.02,frame/25+.001))
+  filmClock().currentTime=Math.max(0,Math.min(filmClock().duration-.02,frame/25+.001))
  }
 }
 const narrowBench=matchMedia('(max-width:850px)')
@@ -105,7 +182,7 @@ for(const [id,title] of [['kontakt','Zahnkontakt'],['zahnlicht','Zahnlicht'],[''
 }
 const zoomCanvas=$('#zoomFilm'), zoomContext=zoomCanvas.getContext('2d')
 function drawDetail(){
- if(filmPlayer.readyState<2)return
+ if(filmPlayer.hidden||filmPlayer.readyState<2)return
  if(filmChoice.value.startsWith('morgen-nora')){
   zoomContext.drawImage(filmPlayer,165,274,210,120,0,0,420,240)
  }else{
@@ -123,7 +200,7 @@ if(filmPlayer.requestVideoFrameCallback)filmPlayer.requestVideoFrameCallback(nex
 else filmPlayer.addEventListener('timeupdate',drawDetail)
 filmPlayer.onseeked=drawDetail
 filmPlayer.onloadeddata=drawDetail
-$('#filmSpeed').onchange=()=>filmPlayer.playbackRate=Number($('#filmSpeed').value)
+$('#filmSpeed').onchange=()=>filmClock().playbackRate=Number($('#filmSpeed').value)
 if(location.hash!=='#live')showFilm()
 window.addEventListener('hashchange',()=>{
  if(location.hash==='#live')filmDialog.close()
