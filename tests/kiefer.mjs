@@ -1,5 +1,5 @@
 export default async ({goto,eval:run,sleep})=>{
- await goto('http://127.0.0.1:8767/')
+ await goto(process.env.MUNDSTUHL_URL||'http://127.0.0.1:8769/')
  await sleep(600)
  return run(`(()=>{
   const mode=$('#jawMode'), keys=[...$('#soundKeys').children]

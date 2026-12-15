@@ -109,22 +109,21 @@ const liquidRig=(()=>{
  uniform highp sampler2D dental;
  // Getrennte Freistellungen aus Atlasbild 291, in lokalen Schädelkoordinaten.
  vec3 mouth(vec2 q){
-   float x=q.x, side=abs(x)/38.;
-   float upper=33.-4.*side*side;
+   float x=q.x-shape.x, side=abs(x)/41.;
+   float u=79.+x;
+   // Die fotografische Schneidekante mitsamt ihren Schatten behalten.
+   float upper=34.-3.*side*side;
    float lower=rig.z-2.*side*side;
-   float u=82.+x;
-   vec3 c=vec3(.19,.065,.052)*(.65+.35*smoothstep(upper,upper+8.,q.y));
-   float front=1.-smoothstep(.72,1.,side);
    float tongue=lower-2.-rig.w+7.*side*side;
-   float muscle=smoothstep(tongue-1.6,tongue+1.6,q.y)*front;
-   c=mix(c,vec3(.49,.21,.205)*(.8+.2*smoothstep(0.,5.,abs(x))),muscle);
+   vec3 c=mix(vec3(.34,.16,.135),vec3(.52,.245,.21),
+              smoothstep(tongue-2.,tongue+2.,q.y));
    float v=q.y-lower;
-   vec3 bottom=textureLod(dental,vec2(u,70.+v-2.*side*side)/vec2(176.,112.),0.).rgb;
-   c=mix(c,bottom*.85,front*smoothstep(-.7,.7,v)*(1.-smoothstep(4.,7.,v)));
+   vec3 bottom=textureLod(dental,vec2(u,69.+v-2.*side*side)/vec2(176.,112.),0.).rgb;
+   c=mix(c,bottom*.93,smoothstep(-2.,1.,v));
    v=q.y-upper;
-   vec3 top=textureLod(dental,vec2(u,64.+v-4.*side*side)/vec2(176.,112.),0.).rgb;
-   c=mix(c,top,front*(1.-smoothstep(-.6,.6,v))*smoothstep(-14.,-10.,v));
-   return c*(1.-.52*side*side);
+   vec3 top=textureLod(dental,vec2(u,64.+v-3.*side*side)/vec2(176.,112.),0.).rgb;
+   c=mix(c,top*.89,1.-smoothstep(-1.,2.,v));
+   return mix(c,vec3(.36,.16,.13),smoothstep(.51,.96,side));
  }
  // Beide Innenkanten aus derselben Aufnahme wie die Zähne holen.
  // Nur die umgebende Haut geht weich in das laufende Video über.
@@ -142,11 +141,11 @@ const liquidRig=(()=>{
    float h=.5*rig.y*max(0.,1.-u*u);
    float y=q.y-center;
    float d=abs(y)-h;
-   if(d<0.)return mouth(q)*(.52+.48*smoothstep(0.,4.,-d));
-   float pad=(1.1+1.6*side)*(1.-smoothstep(.83,1.,r));
+   if(d<0.)return mouth(q)*(.81+.19*smoothstep(0.,2.5,-d));
+   float pad=(1.1+3.4*side)*(1.-smoothstep(.91,1.14,r));
    float v=ref.x+sign(y)*(.5*ref.y+pad+d*(1.-lips.w));
    vec3 skin=textureLod(dental,vec2(88.5+templateShape.z+u*templateShape.x,24.5+v)/vec2(176.,112.),0.).rgb;
-   return skin*(1.-.21*(1.-smoothstep(.78,1.,r))*(1.-smoothstep(0.,1.7,d)));
+   return skin*(1.-.07*(1.-smoothstep(0.,9.,d))-.18*(1.-smoothstep(.78,1.,r))*(1.-smoothstep(0.,1.7,d)));
  }
  out vec4 color;
  void main(){
@@ -178,7 +177,7 @@ const liquidRig=(()=>{
    if(rig.x>0.){
      float r=abs(q.x-shape.x)/templateShape.y;
      float outer=abs(q.y-30.-lipShift-.24*rig.y)-.5*rig.y*max(0.,1.-r*r);
-     float mask=(1.-smoothstep(1.01,1.27,r))*(1.-smoothstep(12.,23.,outer));
+     float mask=(1.-smoothstep(.81,1.13,r))*(1.-smoothstep(8.,21.,outer));
      if(mask>0.){
        vec3 sum=vec3(0.);
        for(int j=0;j<3;j++)for(int i=0;i<3;i++){
@@ -321,10 +320,14 @@ const liquidRig=(()=>{
  }
  const initialPose=[0,100,0,0,0,0,100,0,65,1,0]
  function lipRadius(target){
-  return limit(38+(target[1]-90)*.34+adjust.width,26,49)
+  return limit(41+(target[1]-90)*.27+adjust.width,26,49)
  }
  function requested(target){
-  return target[0]<=0?0:limit(target[0]+adjust.bottom-adjust.top,0,28)
+  // Kleine Spalte bleiben sichtbar, große Vokale öffnen flacher.
+  const h=target[0]
+  if(h<=0)return 0
+  const gap=h<=8?h*1.16:9.28+(h-8)*.49
+  return limit(gap+adjust.bottom-adjust.top,0,28)
  }
  function solve(index,target,gain){
   const p=lipProfile[index],f=motionData.features[index]
@@ -473,11 +476,13 @@ const liquidRig=(()=>{
     const lift=({T:7,S:4,I:3,E:2,A:1})[target.code]??0
     gl.uniform4f(loc.rig,layered?gain:0,h,pose.teeth,lift+Number(tip.value))
     gl.uniform1f(loc.lipShift,(adjust.top+adjust.bottom)/2)
-    gl.uniform1f(loc.chin,layered?gain*(pose.chin-articulation(opening,100).chin):jaw)
+    gl.uniform1f(loc.chin,layered? .65*gain*(pose.chin-articulation(opening,100).chin):jaw)
     $('#angle').value=layered?(pose.angle*180/Math.PI).toFixed(1)+'°':''
 
-    gl.uniform4f(loc.lips,corner,tilt,round,0)
-    gl.uniform4f(loc.faceMove,air,cheek,brow,lid)
+    gl.uniform4f(loc.lips,corner,tilt,round,layered?limit(.09+round*.14-.009*h,-.08,.22):0)
+    // Die Wange folgt den Mundwinkeln auch zwischen zwei Lauten.
+    const stretch=layered?gain*(lipRadius(target)-41):0
+    gl.uniform4f(loc.faceMove,air+.19*stretch,cheek-.12*stretch,brow,lid)
     gl.drawArrays(gl.TRIANGLES,0,3)
     out.drawImage(surface,0,0)
    }

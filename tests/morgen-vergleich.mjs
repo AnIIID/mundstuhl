@@ -5,7 +5,7 @@ import {writeFileSync,mkdirSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
-const folder=root+'_tools/morgen-pruefung/'
+const folder=root+'_tools/morgen-kalibriert/'
 export default async ({goto,eval:run,screenshot,sleep})=>{
  if(process.env.MUNDSTUHL_VERGLEICH==='1'){
   const filter='[0:v]format=yuv420p[left];[1:v]crop=540:600:0:60[right];'+
@@ -20,9 +20,9 @@ export default async ({goto,eval:run,screenshot,sleep})=>{
   return 'Vergleich exportiert'
  }
  mkdirSync(folder,{recursive:true})
- await goto('http://127.0.0.1:8768/')
+ await goto(process.env.MUNDSTUHL_URL||'http://127.0.0.1:8769/')
  await sleep(600)
- await run("$('#jawMode').closest('details').open=true;if(!$('#jawMode').checked)$('#jawMode').click()")
+ await run("if(!$('#jawMode').checked)$('#jawMode').click()")
  if(await run('Math.ceil(audio.duration*25)')!==206)throw Error('Aufnahme prüfen')
  for(let i=0;i<206;i++){
   const data=await run(`(async()=>{
