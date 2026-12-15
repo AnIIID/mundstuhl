@@ -9,3 +9,5 @@
 - ghoul.html lädt über das Studio. studio.js folgt der Medienzeit. nora.js liefert beiden Ansichten die Videovermessung. kopf.js nutzt Porträtpixel und Winkel in Radiant.
 - live.js nutzt ausschließlich lokale deutsche Browserstimmen. Wortmeldungen führen die geschätzte Zeitleiste nach. Sprünge starten die Stimme am Wortanfang.
 - spur.js zeigt IPA nur für kuratierte Paare. Serena-Aufnahmen nutzen CTC-Buchstabenanker (ß belegt zwei). Live zählt ß als ein Zeichen.
+- Im Bildrig bleiben Körper und Hals im Bildraum. Importierte PNG-Platten sind gleich große 4∶5-Vollbilder in der Ghoul-Kadrierung. Kopf und vordere Haare brauchen Alpha.
+- studio.js speichert Griffgrößen und eigene Rig-Punkte pro Browser. Punkte liegen in Porträtpixeln. Nur außerhalb der Wiedergabe darf die separate Augenuhr laufen.

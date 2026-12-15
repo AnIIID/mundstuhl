@@ -4,3 +4,4 @@
 - transfer.mjs und ghoul.mjs brauchen MUNDSTUHL_URL des aktuellen Studios und --timeout 180000. Unter Windows absolute Testpfade als file:/// URL an browser-script übergeben.
 - live.mjs braucht eine lokale deutsche Stimme. Der Test trennt den Test-Tab nach dem Laden vom Netz und prüft Abschicken, Wechsel, Spulen und Fehlerfälle. MUNDSTUHL_URL wie bei ghoul.mjs setzen.
 - bewegung-video.mjs schreibt mit FFmpeg nach ergebnis/vergleich/. Für Lautprofile MUNDSTUHL_LIQUID=1 setzen.
+- bildrig.mjs mit --acc --new --front ausführen. Er leitet localStorage im Test-Tab auf sessionStorage um und prüft Kiefer, Lider, Anfasser, Persistenz und PNG-Reihenfolge.

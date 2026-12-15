@@ -36,6 +36,11 @@
   <details id="plates">
    <summary>PNG-Ebenen · Ghoul</summary>
    <p>Deckender Körper mit Hals und Hintergrund, freigestellter Kopf und optional vordere Haare. Alle Bilder gleich groß, im Ausschnitt des Ghouls (4∶5).</p>
+   <details><summary>Vorlage für Nano Banana 3</summary>
+    <p>Originalporträt als Referenz, PNG, Hintergrund automatisch, 2K. Jede Ebene kann separat berechnet werden. Hier wird nichts hochgeladen.</p>
+    <textarea id="platePrompt" readonly rows="6" aria-label="Prompt für Ebenen">Decompose this exact image into three separate aligned full-canvas PNG images, back to front. Keep the 4:5 crop and all coordinates. First, an opaque background including the unchanged frame, clothing, shoulders and neck. Remove head and hair, filling hidden background and extending the neck naturally under the jaw. Second, the isolated head including ears, chin and back hair on transparent pixels. Preserve the face exactly with eyes open and lips closed. Reconstruct the forehead under loose strands. Third, only the front hair and flyaway strands with soft alpha. No contact sheet. No offsets, labels, outlines or shadows on transparent pixels.</textarea>
+    <button id="copyPrompt">Vorlage kopieren</button>
+   </details>
    <label>Körper<input type="file" id="basePlate" accept="image/png"></label>
    <label>Kopf<input type="file" id="headPlate" accept="image/png"></label>
    <label>Haare (optional)<input type="file" id="hairPlate" accept="image/png"></label>
@@ -95,10 +100,12 @@
    <div id="presets"><button data-limit="13">Alle</button><button data-limit="10">Gesicht</button><button data-limit="2">Lippen</button><button data-limit="1">Öffnung</button></div>
    <div class="meterKey">Stärke <span>● Bewegung live</span></div>
    <div id="controls"></div></div>
+   <label id="idleLabel"><input type="checkbox" id="idle" checked> Augen auch vor und nach dem Sprechen</label>
    <small id="motion"></small>
    <details id="guide"><summary>Messpunkte &amp; Gelenke</summary>
     <p>Beim Video messen 13 / 14 die Lippenöffnung, 61 / 291 Breite und Schräglage, 33 / 263 Augenabstand und Neigung. Die Rundung folgt „mouthPucker“. Die Brauen folgen „browInnerUp“. Die 3D-Kopfpose liefert Drehung und Nicken.</p>
     <p>Grün markiert 14 Stellen auf dem Avatar. Türkis zeigt das verformte Raster, gelbe Linien die Verschiebung gegenüber dem Ruhebild. Die Schulterpunkte sind fest.</p>
+    <p>Türkis zeigt die aktuellen Steuerwerte im gemeinsamen Referenzmaßstab. Winkel und Verschiebungen sind Modellwerte. Blick und Lider werden synthetisch animiert.</p>
     <output id="pose"></output>
    </details>
   </div>

@@ -151,9 +151,9 @@ function videoPose(data,t){
  const code=data.marks?lautRig.target(data,t).code:null
  return {code,round:f.pose?.round||0,corner:0,chin:1,cheek:1,gap:0,width:0,tilt:0,brow:0,...f.head,...f.pose}
 }
-function paint(t=media?.currentTime||0){
+function paint(t=media?.currentTime||0,eyeTime=t){
  if(!render||!active)return
- const p=Object.assign(eyePose(t),preview|| (active.frames?videoPose(active,t):speechPose(active,t)))
+ const p=Object.assign(eyePose(eyeTime),preview|| (active.frames?videoPose(active,t):speechPose(active,t)))
  if(editing){
   for(const [key] of controls)p[key]=0
   p.corner=0
@@ -168,6 +168,12 @@ function paint(t=media?.currentTime||0){
  p.showRig=!$('#editPanel').hidden
  p.chosen=chosen
  render(isNora,p,layers)
+ if(eyeTime!==t){
+  if(!$('#rigPanel').hidden&&!$('#inspector').hidden){
+   meters.blink(p);meters.lookX(p);meters.lookY(p)
+  }
+  return
+ }
  if(!$('#rigPanel').hidden&&!$('#inspector').hidden)for(const meter of Object.values(meters))meter(p)
  score(media.ended?Infinity:t,p.code,preview)
  $('#pose').value=['yaw','pitch','roll'].map((key,i)=>['Drehen','Nicken','Neigen'][i]+' '+(p[key]*180/Math.PI).toFixed(1)+'°').join(' · ')
@@ -191,6 +197,7 @@ function clock(t){
  return Math.floor(cs/6000)+':'+(cs%6000/100).toFixed(2).padStart(5,'0')
 }
 function jump(t){
+ stopIdle()
  if(editing)configureRig.end()
  if(!media)return
  media.pause()
@@ -199,6 +206,7 @@ function jump(t){
  paint(media.currentTime)
 }
 function playing(on){
+ if(on)stopIdle()
  clearInterval(timer)
  play.setAttribute('aria-label',on?'Pause':'Abspielen')
  $('#play use').setAttribute('href',on?'#pause':'#start')
@@ -253,7 +261,8 @@ function activate(take){
   playing(false)
   paint()
  }
- media.onended=media.onseeked=()=>paint()
+ media.onseeked=()=>paint()
+ media.onended=()=>{paint();startIdle()}
  media.loop=$('#repeat').getAttribute('aria-pressed')==='true'
  media.playbackRate=+$('#speed').value
  media.currentTime=0
@@ -271,6 +280,7 @@ function activate(take){
  play.disabled=false
  paint()
  notice('Bereit')
+ startIdle()
 }
 function register(take,name){
  const b=take.button=document.createElement('button')
@@ -588,6 +598,7 @@ function configureRig(){
  }
  function edit(kind=''){
   media?.pause()
+  stopIdle()
   editing=true;tool=kind
   update()
   if(innerWidth<=1000){
@@ -644,7 +655,37 @@ function configureRig(){
  configureRig.end(true)
 }
 
+// Keine Ruhelosigkeit beim Einzelbildvergleich. Nur vor dem ersten Start
+// und nach dem Aussprechen darf die Augenuhr unabhängig vom Ton laufen.
+let idleTimer
+function stopIdle(){
+ clearInterval(idleTimer)
+ idleTimer=null
+}
+function startIdle(){
+ stopIdle()
+ if(!$('#idle').checked||!media?.paused||preview||editing)return
+ const origin=performance.now()+900
+ idleTimer=setInterval(()=>{
+  if(!media.paused||editing||preview)return stopIdle()
+  if(performance.now()>=origin&&!document.hidden&&!busy&&(settings.blink||settings.lookX||settings.lookY)){
+   paint(media.currentTime,media.currentTime+(performance.now()-origin)/1000)
+  }
+ },40)
+}
+$('#idle').onchange=()=>{
+ if($('#idle').checked&&(media?.currentTime===0||media?.ended))startIdle()
+ else{stopIdle();paint()}
+}
+
 function configurePlates(){
+ $('#copyPrompt').onclick=async()=>{
+  const text=$('#platePrompt')
+  try{
+   await navigator.clipboard.writeText(text.value)
+   notice('Vorlage kopiert')
+  }catch{ text.select();notice('Vorlage markiert · Strg + C zum Kopieren') }
+ }
  const hint=$('#plateHint')
  $('#applyPlates').onclick=async()=>{
   const files=['basePlate','headPlate','hairPlate'].map(id=>$('#'+id).files[0])
@@ -681,5 +722,5 @@ function configurePlates(){
  }
 }
 
-window.addEventListener('pagehide',()=>media?.pause())
+window.addEventListener('pagehide',()=>{stopIdle();media?.pause()})
 init().catch(e=>notice(e.message,true))

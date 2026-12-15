@@ -133,6 +133,8 @@ aside .across{margin:8px 0}
 details{margin:0;padding:4px 0;border:0}
 details:not([open]){height:auto!important}
 #plates{padding:12px 0 0}
+#platePrompt{width:100%;font-size:12px;line-height:1.55;resize:vertical}
+#idleLabel{font-size:12px;display:flex;align-items:center;gap:6px}
 #plates input{display:block;width:100%;margin:5px 0;font-size:12px}
 #plates label,#nodes label{display:block;margin:12px 0}
 #layers{padding-bottom:0;border:0;gap:8px}
@@ -158,6 +160,7 @@ details:not([open]){height:auto!important}
 #removeNode{color:#ffb798}
 #overlay.editing{touch-action:none;cursor:crosshair}
 #sequence,#bas[open]{display:flex;flex-direction:column}
+#bas[open]::details-content{display:flex;flex-direction:column;min-height:0;flex:auto}
 #sequence>* ,#bas>*{flex:none}
 #sequence #pairs,#bas #corpus{flex:auto;min-height:0;scrollbar-width:thin}
 #sequence[style*="height"] #pairs,#bas[style*="height"] #corpus{max-height:none}
