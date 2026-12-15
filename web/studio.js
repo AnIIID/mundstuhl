@@ -56,12 +56,136 @@ function selectAvatar(value){
  pressed($('#ghoul'),!value);pressed($('#nora'),value)
  $('#model').textContent=value?'NO / 02':'GH / 01'
  $('#portrait').classList.toggle('nora',value)
- $('#zoom').textContent=$('#portrait').classList.contains('closeup')?(isNora?'1,38×':'1,7×'):'1×'
+ if(changed){configureView.home();showShape()}
  paint()
 }
 function progress(input){
  input.style.setProperty('--progress',100*input.value/input.max+'%')
 }
+// Ansicht und Rig haben getrennte Koordinaten. Beide Canvas-Elemente teilen
+// dieselbe Transformation, damit die Trefferprüfung auch im Zoom stimmt.
+const view={depth:false,yaw:30,pitch:-8,zoom:1,x:0,y:0}
+const shapeKeys=['curve','earLeft','earRight']
+const shapes=['ghoul','nora'].map(id=>{
+ const shape={curve:100,earLeft:0,earRight:0},saved=readLocal(id+'Shape',{})
+ for(const key of shapeKeys)if(Number.isFinite(saved?.[key])){
+  shape[key]=key==='curve'?clamp(saved[key],0,140):clamp(saved[key],-100,100)
+ }
+ return shape
+})
+function showShape(){
+ for(const key of shapeKeys){
+  const el=$('#'+key)
+  el.value=shapes[+isNora][key]
+  el.previousElementSibling.value=el.value+' %'
+  el.style.setProperty('--progress',100*(el.value-el.min)/(el.max-el.min)+'%')
+ }
+}
+function configureView(){
+ const stage=$('.stage'),portrait=$('#portrait'),zoom=$('#zoom')
+ function transform(){
+  const {width:w,height:h}=stage.getBoundingClientRect()
+  const z=view.zoom
+  const mx=w*(z-1)/2,my=h*(z-1)/2
+  view.x=clamp(view.x,-mx,mx)
+  view.y=clamp(view.y,-my,my)
+  portrait.style.transform='translate('+view.x+'px,'+view.y+'px) scale('+z+')'
+  zoom.textContent=Number(z.toFixed(2)).toLocaleString('de-DE')+'×'
+  pressed(zoom,z!==1)
+  $('#smaller').disabled=z<=1
+  $('#bigger').disabled=z>=8
+ }
+ function magnify(scale,x=0,y=0){
+  const prev=view.zoom
+  view.zoom=clamp(scale,1,8)
+  view.x=x+(view.x-x)*view.zoom/prev
+  view.y=y+(view.y-y)*view.zoom/prev
+  transform()
+ }
+ function home(){
+  view.zoom=1;view.x=view.y=0
+  transform()
+ }
+ configureView.home=home
+ function camera(){
+  for(const [id,key] of [['orbit','yaw'],['elevation','pitch']]){
+   const input=$('#'+id)
+   input.value=view[key]
+   input.previousElementSibling.value=input.value+'°'
+   input.style.setProperty('--progress',100*(input.value-input.min)/(input.max-input.min)+'%')
+  }
+  paint()
+ }
+ function switchMode(depth){
+  if(view.depth!==depth)home()
+  view.depth=depth
+  pressed($('#photoView'),!depth);pressed($('#depthView'),depth)
+  $('#camera').hidden=!depth
+  $('#viewHint').textContent=depth?'Ziehen zum Drehen · Umschalt + Ziehen zum Verschieben':'Mausrad zum Zoomen · Ziehen zum Verschieben'
+  if(depth&&tool)configureRig.end()
+  camera()
+ }
+ $('#photoView').onclick=()=>switchMode(false)
+ $('#depthView').onclick=()=>switchMode(true)
+ $('#orbit').oninput=e=>{view.yaw=+e.target.value;camera()}
+ $('#elevation').oninput=e=>{view.pitch=+e.target.value;camera()}
+ $('#frontView').onclick=()=>{view.yaw=view.pitch=0;camera()}
+ $('#homeView').onclick=()=>{home();view.yaw=30;view.pitch=-8;switchMode(false)}
+ $('#smaller').onclick=()=>magnify(view.zoom/1.3)
+ $('#bigger').onclick=()=>magnify(view.zoom*1.3)
+ zoom.onclick=()=>{
+  if(view.zoom!==1)return home()
+  magnify(isNora?1.38:1.7,0,portrait.clientHeight*(isNora?.07:-.19))
+ }
+ stage.addEventListener('wheel',e=>{
+  if(e.ctrlKey||e.metaKey||drag||$('#overlay').classList.contains('dragging'))return
+  e.preventDefault()
+  const r=stage.getBoundingClientRect()
+  const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?r.height:1)
+  magnify(view.zoom*Math.exp(-clamp(delta,-400,400)*.00165),e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2)
+ },{passive:false})
+ let drag
+ stage.onpointerdown=e=>{
+  if(drag||e.target.closest('button'))return
+  if($('#overlay').classList.contains('dragging')||e.button>1)return
+  e.preventDefault()
+  drag={...view,rotate:view.depth&&!e.shiftKey&&e.button===0,px:e.clientX,py:e.clientY,id:e.pointerId}
+  stage.setPointerCapture(e.pointerId)
+  stage.classList.add('moving')
+ }
+ stage.onpointermove=e=>{
+  if(drag?.id!==e.pointerId)return
+  const dx=e.clientX-drag.px,dy=e.clientY-drag.py
+  if(drag.rotate){
+   view.yaw=clamp(Math.round(drag.yaw+dx*.32),-68,68)
+   view.pitch=clamp(Math.round(drag.pitch+dy*.32),-35,35)
+   camera()
+  }else{
+   view.x=drag.x+dx;view.y=drag.y+dy
+   transform()
+  }
+ }
+ stage.onlostpointercapture=stage.onpointercancel=e=>{
+  if(drag?.id===e.pointerId){drag=null;stage.classList.remove('moving')}
+ }
+ new ResizeObserver(transform).observe(stage)
+ for(const key of shapeKeys)$('#'+key).oninput=e=>{
+  shapes[+isNora][key]=+e.target.value
+  changed()
+ }
+ function changed(){
+  saveLocal((isNora?'nora':'ghoul')+'Shape',shapes[+isNora])
+  showShape()
+  paint()
+ }
+ $('#shapeReset').onclick=()=>{
+  shapes[+isNora]={curve:100,earLeft:0,earRight:0}
+  changed()
+ }
+ showShape()
+ home()
+}
+
 function configure(){
  const compact=matchMedia('(max-width:1000px)')
  function pane(button,panel,show){
@@ -78,10 +202,7 @@ function configure(){
  $('#menu').onclick=()=>{if(compact.matches)right(false);left($('#library').hidden)}
  $('#config').onclick=()=>{if(compact.matches)left(false);right($('#inspector').hidden)}
  $('.stage').onclick=()=>{if(compact.matches&&!editing)layout()}
- $('#zoom').onclick=()=>{
-  pressed($('#zoom'),$('#portrait').classList.toggle('closeup'))
-  selectAvatar(isNora)
- }
+ configureView()
  $('#ghoul').onclick=()=>selectAvatar(false)
  $('#nora').onclick=()=>selectAvatar(true)
  $('#nora img').src=noraProfile.portrait
@@ -174,7 +295,7 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  p.jawAngle=clamp(p.gap*p.chin*.009,0,.39)
  p.nodes=rigs[+isNora]
  p.changes=corrections[+isNora].changes
- Object.assign(p,{mode,selected,driven})
+ Object.assign(p,{mode,selected,driven,view,shape:shapes[+isNora]})
  p.editing=editing
  p.showRig=!$('#editPanel').hidden&&(editing||!$('#inspector').hidden)
  p.chosen=chosen
@@ -649,6 +770,7 @@ function configureRig(){
  }
  function edit(next,kind='',hide=true){
   if(mode!==next)selected=''
+  if(next==='custom'&&view.depth)$('#photoView').click()
   mode=next
   media?.pause()
   stopIdle()
@@ -727,11 +849,11 @@ function configureRig(){
   return best
  }
  overlay.onpointerdown=e=>{
-  if(!render?.targets||e.button!==0||drag)return
+  if(!render?.targets||e.button!==0||drag||e.shiftKey)return
   const p=position(e)
   if(p.x<0||p.y<0||p.x>=overlay.width||p.y>=overlay.height)return
   const t=hit(p,e.pointerType==='touch'?18:10)
-  if(!t&&!tool)return
+  if((!t&&!tool)||(view.depth&&t?.index!==undefined))return
   if($('#editPanel').hidden){
    const next=t.index!==undefined?'custom':t.id.startsWith('g')?'grid':'face'
    $('#editTab').click()
@@ -751,6 +873,7 @@ function configureRig(){
    selected=''
   }
   Object.assign(drag,{p,pointer:e.pointerId})
+  e.stopPropagation()
   overlay.setPointerCapture(e.pointerId)
   overlay.style.cursor=''
   overlay.classList.add('dragging')
@@ -771,7 +894,10 @@ function configureRig(){
    node.y=clamp(before[1]+dy,0,overlay.height-1)
   }else{
    const i=driven?2:0,d=before.slice()
-   const x=d[i]+dx,y=d[i+1]+dy
+   const yaw=view.depth?view.yaw*Math.PI/180:0,pitch=view.depth?view.pitch*Math.PI/180:0
+   const scale3d=render.cameraScale||1
+   const x=d[i]+dx/(scale3d*Math.cos(yaw))
+   const y=d[i+1]+(dy+dx*Math.tan(yaw)*Math.sin(pitch))/(scale3d*Math.cos(pitch))
    // Begrenze den Zug relativ zum Radius, damit ein einzelner Griff das Netz nicht umklappt.
    const limit=(id==='neck'?48:id.startsWith('g')?19:33)*(isNora ? .62 : 1)
    const scale=Math.min(1,limit/(Math.hypot(x,y)||1))

@@ -139,7 +139,13 @@ class Studio(SimpleHTTPRequestHandler):
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map,
                       ".mjs": "text/javascript", ".wasm": "application/wasm"}
 
+    def end_headers(self):
+        if self.command in ("HEAD", "GET"):
+            self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
+
     def send_head(self):
+        self.path = self.path.partition("?")[0]
         if self.path == "/":
             self.path = "/mundstuhl.html"
         if self.headers.get("Host") != HOST or self.path not in assets:

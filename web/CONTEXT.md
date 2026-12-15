@@ -15,3 +15,4 @@
 - Die Lippennaht hat einen gemeinsamen Griff für beide Kanten. Die Halsachse ändert die Rotation, die Schultermarken bleiben fest.
 
 - qwen.js verwendet die Web-Audio-Uhr und gepufferte PCM-Blöcke. Geschätzte Buchstabenanker nach Stream-Ende auf den hörbaren Abschnitt skalieren.
+- Porträt und Relief verwenden dieselben verformten Knoten. Die Reliefkamera folgt nach den Rig-Korrekturen. Ohrseiten sind Bildseiten. Beim Ziehen Zoom und Kameraprojektion zurückrechnen.

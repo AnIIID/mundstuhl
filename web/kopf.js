@@ -16,15 +16,19 @@ async function createHead(canvas,overlay){
  layout(location=0) in vec2 target;
  layout(location=1) in vec2 skin;
  layout(location=2) in vec2 inside;
+ layout(location=3) in vec2 relief;
+ out vec2 surface;
  out vec2 uv,oral;
  void main(){
-  gl_Position=vec4((target-0.5)*vec2(2.,-2.),0.,1.);
+  gl_Position=vec4((target-0.5)*vec2(2.,-2.),-relief.x/1024.,1.);
+  surface=relief;
   uv=skin;
   oral=inside;
  }`)
  attach(gl.FRAGMENT_SHADER,`
  precision highp float;
- in vec2 uv,oral;
+ in vec2 uv,oral,surface;
+ uniform bool inspect;
  uniform sampler2D face;
  uniform float gap;
  uniform sampler2D bodyPlate,fringe;
@@ -75,6 +79,23 @@ async function createHead(canvas,overlay){
   return 682.-.00275*d*d-.44*max(0.,d-78.)-.7*max(0.,d-135.);
  }
  void main(){
+  if(inspect){
+   // Ableitungen der tatsächlich projizierten Dreiecke liefern die Normale.
+   vec3 pos=vec3(gl_FragCoord.xy,surface.x);
+   vec3 normal=normalize(cross(dFdx(pos),dFdy(pos)));
+   vec2 xy=nora?(uv*512.-vec2(-94.44,7.12))/.62:uv*vec2(1122.,1402.);
+   vec2 grid=(xy-vec2(282.,126.))/24.;
+   vec2 dist=abs(fract(grid+.5)-.5)/max(fwidth(grid),vec2(.0001));
+   if(surface.y<0.)discard;
+   float light=max(0.,dot(normal,normalize(vec3(-.5,.65,.72))));
+   float rim=pow(1.-abs(normal.z),2.);
+   vec3 tint=mix(vec3(.24,.43,.43),vec3(.74,.87,.77),light);
+   vec3 albedo=skinAt(nora?vec2(512.):vec2(1122.,1402.)).rgb;
+   vec3 lit=mix(tint,albedo,.5)*(.62+.52*light)+rim*vec3(.12,.34,.28);
+   float line=1.-smoothstep(.16,1.05,min(dist.x,dist.y));
+   color=vec4(oral.y<0.?mix(lit,vec3(.44,1.,.86),.47*line):vec3(.09,.06,.05),1.);
+   return;
+  }
   if(oral.y<0.){
    vec2 size=nora?vec2(512.):vec2(1122.,1402.);
    vec2 screen=vec2(gl_FragCoord.x,size.y-gl_FragCoord.y);
@@ -150,7 +171,7 @@ async function createHead(canvas,overlay){
  noraBase.src=noraProfile.portrait
  await noraBase.decode()
  const portraitTexture=texture(noraBase)
- const uniforms=Object.fromEntries(['eyes','chinDelta','nora','bodyPlate','fringe','plateCount'].map(name=>[name,gl.getUniformLocation(program,name)]))
+ const uniforms=Object.fromEntries(['inspect','eyes','chinDelta','nora','bodyPlate','fringe','plateCount'].map(name=>[name,gl.getUniformLocation(program,name)]))
  gl.uniform1i(uniforms.bodyPlate,1)
  gl.uniform1i(uniforms.fringe,2)
  let plates=[]
@@ -180,6 +201,15 @@ async function createHead(canvas,overlay){
   'Wange links','Wange rechts','Kinn','Mundwinkel links','Mundwinkel rechts','Lippenschluss']
  const handles=anchors.slice(0,13).map((point,i)=>({id:'f'+i,label:features[i],point}))
  handles.push({id:'head',label:'Kopfmitte',point:skull},{id:'neck',label:'Halsachse',point:[561,691]})
+ // Links/rechts bezieht sich auf das Bild. Bestehende Griff-IDs bleiben stabil.
+ const ears=[[329,410],[367,498],[771,410],[738,493]]
+ const noraEars=[[355,385],[386,490],[775,386],[744,494]]
+ function locationOf(handle,isNora){
+  const i=ears.indexOf(handle.point)
+  return isNora&&i>=0?noraEars[i]:handle.point
+ }
+ const earNames=['Ohr links · Spitze','Ohr links · Läppchen','Ohr rechts · Spitze','Ohr rechts · Läppchen']
+ ears.forEach((point,i)=>handles.push({id:'f'+(14+i),label:earNames[i],point}))
  const lattice=[]
  for(let y=126;y<773;y+=24){
   for(let x=282;x<841;x+=24){
@@ -201,7 +231,7 @@ async function createHead(canvas,overlay){
    if(!handle||id==='neck')continue
    // Beim nächsten Mausereignis nur die betroffenen Dreiecke neu gewichten.
    if(!m.support.has(id)){
-    const [cx,cy]=handle.point,radius=id.startsWith('g')?54:92
+    const [cx,cy]=locationOf(handle,m.isNora),radius=id.startsWith('g')?54:ears.includes(handle.point)?65:92
     const nearby=[]
     for(const v of m.vertices){
      const d=Math.hypot(v.u-cx,v.v-cy)
@@ -242,8 +272,23 @@ async function createHead(canvas,overlay){
    const hair=smooth((1.66-Math.hypot(dx/291,dy/383))/.56)
    const top=smooth((y-(isNora?0:48))/(isNora?46:50))
    const mask=hair*top*smooth((815-v)/126)*smooth((855-v-Math.abs(dx)*.81)/130)
-   const z=smooth((691-v)/150)*(75+124*bell(dx/192,dy/234)+57*bell(dx/63,(sy-480)/79))
-   vertices.push({u,v:sy,localY:v-574,side,mask,z,s: x/w,t:(sy*k+oy)/h,oral})
+   // Ellipsoid mit Stirn, Augenhöhlen, Jochbein, Nasenrücken und Kinn.
+   // Das Tiefenfeld wird nur einmal aufgebaut, die Regler skalieren es live.
+   const ax=Math.abs(dx)
+   const skullWidth=215-35*smooth((sy-480)/156)
+   const head=1-(dx/skullWidth)**2-((sy-387)/304)**2
+   const left=dx<0,earX=isNora?(left?370:759):(left?348:756)
+   const earY=isNora?435:left?450:448
+   const ex=(u-earX+(left?-1:1)*(sy-earY)*.38)/(isNora?31:45),ey=(sy-earY)/76
+   const ear=1-ex*ex-ey*ey
+   const auricle=smooth((ear+.92)/1.58)
+   const edge=Math.max(head,ear)
+   const dome=149*(Math.sqrt(Math.max(.04,head+.08))-.2)
+   const detail=24*bell((ax-101)/57,(sy-475)/76)-20*bell((ax-86)/48,(sy-395)/32)
+    +14*bell((ax-85)/72,(sy-349)/23)+39*bell(dx/32,(sy-437)/67)
+    +42*bell(dx/42,(sy-482)/29)+23*bell(dx/72,(sy-572)/42)+35*bell(dx/79,(sy-642)/43)
+   const z=71+dome+detail+auricle*(14-22*bell(ex/.53,ey/.7))
+   vertices.push({u,v:sy,localY:v-574,side,mask,z,edge,auricle,left,s: x/w,t:(sy*k+oy)/h,oral})
   }
   function quad(i,n){indices.push(i,i+1,i+n,i+1,i+n+1,i+n)}
   ys.forEach((y,j)=>xs.forEach((x,i)=>{
@@ -255,15 +300,15 @@ async function createHead(canvas,overlay){
    for(const side of [-1,1])xs.forEach(x=>vertex(x,574,side,(side+1)/2))
    for(let i=0;i<cols-1;i++)quad(offset+i,cols)
   }
-  return {w,h,k,ox,oy,vertices,indices:new Uint16Array(indices),cols,xs,ys,cut}
+  return {isNora,w,h,k,ox,oy,vertices,indices:new Uint16Array(indices),cols,xs,ys,cut}
  }
  const models=[grid(false),grid(true)]
  const buffer=gl.createBuffer()
  gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer())
- for(let i=0;i<3;i++){
+ for(let i=0;i<4;i++){
   gl.enableVertexAttribArray(i)
-  gl.vertexAttribPointer(i,2,gl.FLOAT,false,24,i*8)
+  gl.vertexAttribPointer(i,2,gl.FLOAT,false,32,i*8)
  }
  let model,stream
  function nearest(values,x){
@@ -283,9 +328,18 @@ async function createHead(canvas,overlay){
    overlay.height=canvas.height=m.h
    gl.viewport(0,0,m.w,m.h)
    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,m.indices,gl.STATIC_DRAW)
-   stream=new Float32Array(m.vertices.length*6)
+   stream=new Float32Array(m.vertices.length*8)
   }
   const {w,h,k,ox,oy}=m
+  const {depth,yaw:orbit,pitch:elevation}=p.view
+  const {curve,earLeft,earRight}=p.shape
+  gl.uniform1i(uniforms.inspect,+depth)
+  if(depth){
+   gl.enable(gl.DEPTH_TEST)
+   gl.depthFunc(gl.LEQUAL)
+   gl.clearColor(.061,.076,.073,1)
+   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
+  }else gl.disable(gl.DEPTH_TEST)
   const changes=p.changes
   prepareWarp(m,changes)
   const amount=p.editing?+p.driven:unit(p.gap/18)
@@ -334,9 +388,13 @@ async function createHead(canvas,overlay){
      jaw*jawShift+cheekArea*cheek*gap*.16+
      lips*(tilt*x/46-corner*1.4*Math.abs(x)/74)-brow*1.9*bell((Math.abs(x)-94)/67,(y+224)/34)
    }
+   const spread=v.auricle*(v.left?earLeft:earRight)/100
+   v.tx+=spread*(v.left?-21:21)
+   const z=(v.z+spread*22)*curve/100
    const dx=v.tx-neckX,dy=v.ty-neckY
-   const a=dx*cy+v.z*sy
-   const b=dy*cp+(v.z*cy-dx*sy)*sp
+   const a=dx*cy+z*sy
+   const b=dy*cp+(z*cy-dx*sy)*sp
+   v.depth=depth?z+v.mask*((z*cy-dx*sy)*cp-dy*sp-z):0
    v.x=(v.tx+v.mask*(ca*a-sa*b-dx))*k+ox
    v.y=(v.ty+v.mask*(sa*a+ca*b-dy))*k+oy
   }
@@ -380,11 +438,30 @@ async function createHead(canvas,overlay){
   }
   for(const v of m.vertices)project(v)
   applyTools()
+  // Erst nach den Verformungen die unabhängige Inspektionskamera anwenden.
+  const scale=depth?(isNora?1.04:1.55):1
+  render.cameraScale=scale
+  const ay=orbit*Math.PI/180,ax=elevation*Math.PI/180
+  const co=Math.cos(ay),so=Math.sin(ay),ce=Math.cos(ax),se=Math.sin(ax)
+  function inspect(v){
+   const x=v.x-561*k-ox,y=v.y-390*k-oy,z=(v.depth-128*curve/100)*k
+   const d=z*co-x*so
+   v.x=w/2+scale*(x*co+z*so)
+   v.y=h/2+scale*(y*ce+d*se)
+   v.depth=scale*(d*ce-y*se)
+  }
+  function reference(x,y,z){
+   const v={x,y,depth:z}
+   inspect(v)
+   return [v.x,v.y]
+  }
   let i=0
   for(const v of m.vertices){
+   if(depth)inspect(v)
    stream[i++]=v.x/w;stream[i++]=v.y/h
    stream[i++]=v.s;stream[i++]=v.t
    stream[i++]=(v.u-562)/74;stream[i++]=v.oral
+   stream[i++]=v.depth;stream[i++]=v.edge
   }
   gl.bufferData(gl.ARRAY_BUFFER,stream,gl.DYNAMIC_DRAW)
   gl.uniform1f(aperture,opening)
@@ -401,7 +478,8 @@ async function createHead(canvas,overlay){
    if(!isNora&&side)row=m.cut+(side>0?1:0)
    const best=m.vertices[row*m.cols+col]
    if(!isNora&&side)y=best.t*h
-   return [best.x+x-best.s*w,best.y+y-best.t*h]
+   const dx=x-best.s*w,dy=y-best.t*h
+   return depth?[best.x+dx*scale*co,best.y+scale*(dy*ce-dx*so*se)]:[best.x+dx,best.y+dy]
   }
   pen.lineJoin=pen.lineCap='round'
   function path(points,color,size){
@@ -415,7 +493,7 @@ async function createHead(canvas,overlay){
    pen.strokeStyle='#151712';pen.lineWidth=1.6*k;pen.stroke()
   }
   const faceEdit=p.showRig&&p.mode==='face',gridEdit=p.showRig&&p.mode==='grid'
-  const pivot=[neckX*k+ox,neckY*k+oy]
+  const pivot=depth?reference(neckX*k+ox,neckY*k+oy,0):[neckX*k+ox,neckY*k+oy]
   function register(handle,[x,y]){
    const {id,label}=handle
    render.targets.push({id,label,x,y})
@@ -434,21 +512,23 @@ async function createHead(canvas,overlay){
   if(layers.net||layers.flow||gridEdit){
    const drawn=new Map()
    for(const handle of lattice){
-    const [x,y]=handle.point,q=at(handle.point)
+    const [x,y]=handle.point
+    const basis=m.vertices[nearest(m.ys,y*k+oy)*m.cols+nearest(m.xs,x*k+ox)]
+    if(depth&&basis.edge<0)continue
+    const q=at(handle.point)
+    const start=depth?reference(x*k+ox,y*k+oy,basis.z*curve/100):[x*k+ox,y*k+oy]
+    const moved=Math.hypot(start[0]-q[0],start[1]-q[1])>1.3*k
     if(layers.net||gridEdit){
      for(const key of [y*1000+x-24,(y-24)*1000+x]){
       if(drawn.has(key))path([drawn.get(key),q],'#a2fff897',1.45)
      }
      drawn.set(y*1000+x,q)
     }
-    if(layers.flow){
-     const start=[x*k+ox,y*k+oy]
-     if(Math.hypot(start[0]-q[0],start[1]-q[1])>1.3*k){
-      path([start,q],'#ffd464',2.4);dot(q,'#ffb34e',3.6)
-     }
+    if(layers.flow&&moved){
+     path([start,q],'#ffd464',2.4);dot(q,'#ffb34e',3.6)
     }
     if(gridEdit)target(handle,q,'#82dece',4.4)
-    else if(!p.showRig&& (layers.net||Math.hypot(x*k+ox-q[0],y*k+oy-q[1])>1.3*k))register(handle,q)
+    else if(!p.showRig&& (layers.net||moved))register(handle,q)
    }
   }
   if(layers.rig||p.showRig&&!gridEdit){
@@ -457,14 +537,14 @@ async function createHead(canvas,overlay){
    for(const j of [0,2,4])dot(jaw[j],'#ffb24a',10)
    const root=fixed.map(([x,y])=>[x*k+ox,y*k+oy])
    const head=at(skull)
-   path([root[0],root[2],root[1]],'#fbe5b9',4)
-   path([root[2],pivot,head,at([561,220])],'#fbe5b9',4)
+   if(!depth)path([root[0],root[2],root[1]],'#fbe5b9',4)
+   path([...(depth?[]:[root[2]]),pivot,head,at([561,220])],'#fbe5b9',4)
    path([at([405,418]),head,at([717,418])],'#a7f2ce',4)
    path([head,at([568,481])],'#ff966b',5)
-   for(const q of [...root,head,pivot])dot(q,'#ffce67',10)
+   for(const q of [...(depth?[]:root),head,pivot])dot(q,'#ffce67',10)
   }
   if(layers.rig||p.showRig||layers.points)p.nodes.forEach((node,index)=>{
-   const center=p.editing?[node.x,node.y]:at([(node.x-ox)/k,(node.y-oy)/k])
+   const center=p.editing&&!depth?[node.x,node.y]:at([(node.x-ox)/k,(node.y-oy)/k])
    if(!p.showRig||p.mode!=='grid')render.targets.push({index,x:center[0],y:center[1]})
    const [x,y]=center
    const c=node.kind==='pin'?'#ff8b89':'#70daff'
@@ -480,18 +560,25 @@ async function createHead(canvas,overlay){
    pen.fillStyle='#101311';pen.font='bold '+(15*k)+'px sans-serif'
    pen.textAlign='center';pen.textBaseline='middle';pen.fillText(index+1,x,y)
   })
+  const earPoints=isNora?noraEars:ears
+  if(faceEdit||layers.points){
+   for(const i of [0,2])path([at(earPoints[i]),at(earPoints[i+1])],'#78d8ff',2.4)
+  }
   if(faceEdit){
    for(const h of handles){
     const gold=['head','neck','f0','f3','f9'].includes(h.id)
-    target(h,h.id==='neck'?pivot:at(h.point),gold?'#ffce67':'#acff81',gold?10:9)
+    target(h,h.id==='neck'?pivot:at(locationOf(h,isNora)),gold?'#ffce67':ears.includes(h.point)?'#78d8ff':'#acff81',gold?10:9)
    }
    if(!p.editing)dot(at(anchors[13]),'#acff81',7)
   }else{
-   if(layers.points)for(const a of anchors)dot(at(a),'#acff81',7)
+   if(layers.points){
+    for(const a of anchors)dot(at(a),'#acff81',7)
+    for(const a of earPoints)dot(at(a),'#78d8ff',8)
+   }
    if(!p.showRig){
     for(const h of handles){
      if(layers.points&&h.id.startsWith('f')||layers.rig&&['head','neck','f0','f3','f9'].includes(h.id)){
-      register(h,h.id==='neck'?pivot:at(h.point))
+      register(h,h.id==='neck'?pivot:at(locationOf(h,isNora)))
      }
     }
    }

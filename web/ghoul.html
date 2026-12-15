@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Avatarstudio · Mundstuhl</title>
-<link rel="stylesheet" href="studio.css">
+<link rel="stylesheet" href="studio.css?v=14">
 </head>
 <body>
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -28,7 +28,7 @@
 </header>
 <main>
  <aside id="library">
-  <div id="figures" class="block"><h2>Avatar</h2>
+  <div id="figures" class="block"><h1>Avatar</h1>
   <div class="avatars">
    <button id="ghoul" aria-pressed="true"><img src="../quelle/ghoul-lederjacke.png" alt="">Ghoul</button>
    <button id="nora" aria-pressed="false"><img alt="">Nora</button>
@@ -51,7 +51,15 @@
   <select id="voice"><option value="">Stimmen laden …</option></select>
   <small id="voiceHint"></small>
   <button id="audition" hidden>Stimme testen</button>
-  </div><div id="recordings" class="block"><h2>Aufnahmen</h2>
+  </div>
+  <div id="shape" class="block">
+   <h2>Kopfform <button id="shapeReset">Zurücksetzen</button></h2>
+   <label>Wölbung <output></output><input type="range" id="curve" min="0" max="140" value="100"></label>
+   <label>Ohr links <output></output><input type="range" id="earLeft" min="-100" max="100" value="0"></label>
+   <label>Ohr rechts <output></output><input type="range" id="earRight" min="-100" max="100" value="0"></label>
+   <small>Ohren im Bild einzeln abstellen. Unter Rig → Gesicht kannst Du Ohrspitze und Läppchen ziehen.</small>
+  </div>
+  <div id="recordings" class="block"><h2>Aufnahmen</h2>
   <nav id="takes"></nav>
   <button id="import"><svg><use href="#upload"/></svg>Video laden</button>
   <input hidden type="file" id="file" accept="video/*">
@@ -66,7 +74,17 @@
   <div class="stage">
    <div id="portrait"><canvas id="face" width="1122" height="1402"></canvas><canvas id="overlay"></canvas></div>
    <span id="model">GH / 01</span><span id="hz">25 FPS</span>
-   <button id="zoom" aria-pressed="false" title="Gesicht vergrößern">1×</button>
+   <div id="viewTools" role="group" aria-label="Ansicht">
+    <button id="photoView" aria-pressed="true">Porträt</button>
+    <button id="depthView" aria-pressed="false" title="Netz räumlich untersuchen · zum Drehen ziehen">Relief</button>
+   </div>
+   <div id="magnify">
+    <button id="smaller" aria-label="Verkleinern">−</button>
+    <button id="zoom" aria-pressed="false" title="Nahansicht oder einpassen">1×</button>
+    <button id="bigger" aria-label="Vergrößern">+</button>
+    <button id="homeView" aria-label="Ansicht zurücksetzen" title="Ansicht zurücksetzen">↺</button>
+   </div>
+   <span id="viewHint">Mausrad zum Zoomen · Ziehen zum Verschieben</span>
   </div>
   <div id="transport">
    <input type="range" id="seek" min="0" max="1" value="0" step=".001" aria-label="Abspielposition">
@@ -87,8 +105,14 @@
   </form>
  </section>
  <aside id="inspector">
-  <div class="row"><h1>Einstellungen</h1><button id="reset" title="Alle Bewegungsregler zurücksetzen">Zurücksetzen</button></div>
+  <div class="row"><h1>Technik</h1><button id="reset" title="Alle Bewegungsregler zurücksetzen">Zurücksetzen</button></div>
   <div id="tabs"><button id="rigTab" aria-pressed="true">Bewegung</button><button id="editTab" aria-pressed="false">Rig</button><button id="soundTab" aria-pressed="false">Laute &amp; Paare</button></div>
+  <div id="camera" class="block" hidden>
+   <h2>Reliefansicht <button id="frontView">Frontal</button></h2>
+   <label>Drehung <output></output><input type="range" id="orbit" min="-68" max="68" value="30"></label>
+   <label>Neigung <output></output><input type="range" id="elevation" min="-35" max="35" value="-8"></label>
+   <small>Geschätzte Tiefe der Vorderseite. Die Kamera verändert die gespeicherte Pose nicht.</small>
+  </div>
   <div id="rigPanel">
    <div class="block" id="overlays"><h2>Überlagerungen</h2>
    <div id="layers">
@@ -106,7 +130,7 @@
    <small id="motion"></small>
    <details id="guide"><summary>Messpunkte &amp; Gelenke</summary>
     <p>Beim Video messen 13 / 14 die Lippenöffnung, 61 / 291 Breite und Schräglage, 33 / 263 Augenabstand und Neigung. Die Rundung folgt „mouthPucker“. Die Brauen folgen „browInnerUp“. Die 3D-Kopfpose liefert Drehung und Nicken.</p>
-    <p>Grün markiert 14 Stellen auf dem Avatar. Türkis zeigt das verformte Raster, gelbe Linien die Verschiebung gegenüber dem Ruhebild. Die Schulterpunkte sind fest.</p>
+    <p>Grün markiert Gesicht und Ohren. Türkis zeigt das verformte Raster, gelbe Linien die Verschiebung gegenüber dem Ruhebild. Die Schulterpunkte sind fest.</p>
     <p>Türkis zeigt die aktuellen Steuerwerte im gemeinsamen Referenzmaßstab. Winkel und Verschiebungen sind Modellwerte. Blick und Lider werden synthetisch animiert.</p>
     <output id="pose"></output>
    </details>
@@ -166,10 +190,10 @@
 <script src="../daten/lautdaten.js"></script>
 <script src="nora.js"></script>
 <script src="laute.js"></script>
-<script src="kopf.js"></script>
+<script src="kopf.js?v=14"></script>
 <script src="spur.js"></script>
 <script src="live.js"></script>
-<script src="qwen.js"></script>
-<script src="studio.js"></script>
+<script src="qwen.js?v=14"></script>
+<script src="studio.js?v=14"></script>
 </body>
 </html>

@@ -46,11 +46,8 @@ section{min-width:0;flex:1;display:flex;flex-direction:column}
 .stage{background:radial-gradient(ellipse at center,#252b20a8,transparent 71%),radial-gradient(#30342f 0.8px,transparent 1px) center/18px 18px,#101211;flex:1;min-height:0;display:grid;place-items:center;position:relative;overflow:hidden}
 #portrait{position:absolute;inset:18px 20px}
 canvas{position:absolute;width:100%;height:100%;object-fit:contain}
-.closeup canvas{transform:scale(1.7);transform-origin:50% 31%}
-.closeup.nora canvas{transform-origin:50% 57%;transform:scale(1.38)}
-#model,#hz,#zoom{position:absolute;margin:0;font:var(--mono);letter-spacing:1px;background:#131614d6;padding:6px 9px;border-radius:5px}
+#model,#hz{position:absolute;margin:0;font:var(--mono);letter-spacing:1px;background:#131614d6;padding:6px 9px;border-radius:5px}
 #model{top:16px;left:16px}#hz{top:16px;right:16px}
-#zoom{bottom:15px;right:16px;letter-spacing:0;border:1px solid #454943;font-size:14px}
 #transport,form{padding:0 clamp(16px,2.1vw,38px)}
 #transport{border-top:1px solid var(--line)}
 input[type=range]{appearance:none;display:block;background:transparent;width:100%;height:16px;margin:0;cursor:pointer}
@@ -109,7 +106,6 @@ summary{cursor:pointer}#pose,#current{font:var(--mono);color:var(--lime);line-he
  .primary{padding:10px;font-size:12px;flex-direction:column;gap:3px}
  #transport button:not(#play){padding:5px}#clock{margin-left:3px;font-size:11px}
  #transcript{margin:6px 0 8px}#portrait{inset:8px}
- #zoom{bottom:6px;right:6px}
  .status{font-size:11px}textarea{font-size:16px;padding:8px}
 }
 
@@ -207,3 +203,26 @@ section{container-type:inline-size}
 #reposition{background:var(--fill);margin-top:8px}
 
 #audition{margin-top:8px;color:var(--lime);background:var(--fill);width:100%}
+
+#figures h1{margin-bottom:16px}
+#camera label,#shape label{display:block;font-size:13px;margin:12px 0 0}
+#camera output,#shape output{float:right;font:var(--mono);color:#82dece}
+#shape h2,#camera h2{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;gap:4px;flex-wrap:wrap}
+#shapeReset,#frontView{font:12px 'Segoe UI',sans-serif;letter-spacing:0;padding:4px;color:#c5cbc6}
+#camera{padding-top:2px}
+#camera[hidden]+.grip{display:none}
+#viewTools,#magnify{position:absolute;display:flex;align-items:center;padding:3px;gap:2px;border-radius:10px;background:#141816f0;border:1px solid #444d47}
+#viewTools{top:12px}
+#viewTools button{font-size:13px;padding:7px 13px}
+#viewTools [aria-pressed=true]{background:#374338}
+#magnify{bottom:12px;right:13px}
+#magnify button{height:30px;min-width:28px;padding:5px;font-size:18px}
+#magnify #zoom{font:var(--mono);min-width:48px}
+#homeView{border-left:1px solid var(--line);border-radius:0 6px 6px 0}
+#viewHint{position:absolute;left:13px;bottom:15px;max-width:calc(100% - 190px);color:#c0cbc4;background:#121514df;border-radius:6px;padding:6px 9px;font-size:12px;pointer-events:none}
+#portrait{transform-origin:50% 50%}
+.stage{touch-action:none;user-select:none;cursor:grab}
+.stage.moving,.stage.moving #overlay{cursor:grabbing!important}
+#model,#hz{pointer-events:none}
+@container(max-width:580px){#viewHint{display:none}}
+@container(max-width:350px){#model,#hz{display:none}}
