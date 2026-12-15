@@ -9,3 +9,5 @@
 - ghoul-ebenen.py prüft lokal die Anfrage. Nur --send nutzt GEMINI_API_KEY oder GOOGLE_API_KEY und überträgt das Porträt kostenpflichtig an Google. PNG-Ausgabe unter ergebnis/.
 - relief.mjs wie rig-ziehen starten. Prüft Zoom, Tiefenprojektion, Ohrseiten und Mauszug im gedrehten Relief. qwen.mjs benötigt die lokale GPU und testet den Stream ohne Lautsprecherausgabe.
 - anker-augen.mjs wie rig-ziehen starten. Der Test trennt Griff und Hautzug, vergleicht beide Bildhälften ohne Overlay und prüft Blinzelzeiten, Rücknahme und Speicherung.
+
+- ghoul-labor.mjs wie bildrig.mjs starten. Der Test benötigt den Export aus riglabor/ghoul.py und prüft Startseite, fünf Aufnahmen, Zeitachse, Gelenke und Archiv.

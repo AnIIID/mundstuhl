@@ -1,7 +1,7 @@
 # Mundstuhl
 
 - Oben bleiben Einstieg, Startdatei, Projektübersicht und Konfiguration. Neue Dateien nach Funktion einordnen. Die nächste CONTEXT.md enthält die jeweiligen Arbeitsregeln.
-- mundstuhl.html lädt web/ und daten/. Bei neuen Ressourcen auch die Freigabeliste in scripts/studio.py prüfen.
+- Der Einstieg führt zu web/ghoul.html. mundstuhl.html bleibt im Nora-Archiv. Bei neuen Ressourcen auch die Freigabeliste in scripts/studio.py prüfen.
 - scripts/ enthält Server und Analyse, scripts/export/ die Modellpipeline. tests/ enthält Browserprüfungen.
 - quelle/ und audio/ liefern Eingaben, lehrer/ die Referenzen. Renderfassungen nach ergebnis/, Gegenproben nach ergebnis/vergleich/. Befunde unter docs/ dokumentieren.
 - headtracking-sim/ ist eine eigenständige Browser-Demo (Kopftracking-Fenster) mit eigener CONTEXT.md, kein Teil des Studios.

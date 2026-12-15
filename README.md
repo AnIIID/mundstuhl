@@ -1,12 +1,24 @@
 # Mundstuhl
 
-Deutsche Lippenbewegungen im Browser vergleichen. Unter Windows startet `Mundstuhl.cmd` den lokalen Server und öffnet die Oberfläche. Im Abschnitt **Lautpaare** zuerst **Guten Morgen** oder **Wir probieren** wählen, anschließend **Start** drücken.
+Unter Windows startet `D:\Projekte\mundstuhl\Mundstuhl.cmd` das Studio mit dem Ghoul. Der bevorzugte Einstieg ist [Mundstuhl](http://127.0.0.1:8775/). **Guten Morgen** ist bereits geladen. Die früheren Versuche bleiben links unten unter **Archiv · Nora** erreichbar.
 
-Die mitgelieferten Beispiele laufen ohne Training. Für den lokalen Server reicht Python 3 mit `python -I scripts/studio.py --open` unter Windows. Der Doppelklick verwendet Andrés Qwen-Umgebung. Neue Sprachaufnahmen brauchen zusätzlich die lokalen Serena-Gewichte und das deutsche CTC-Modell unter `_tools/de`.
+## Schädellabor im Ghoul
+
+1. Links eine Aufnahme wählen. **Aus Video** überträgt die Messung. **Mund aus Ton** ersetzt Mund und Kiefer. **Alles aus Ton** wählt zusätzlich Gesten aus der Kalibrierung. Die Wiedergabezeit bleibt beim Wechsel erhalten.
+2. **Skelett** zeigt Schädel und Hals in Türkis, den Unterkiefer in Orange. **Relief** lässt sich durch Ziehen drehen. Die Tiefe des Porträts ist geschätzt.
+3. Auf die Kurve des Lippenspalts klicken oder mit den Pfeiltasten in Einzelschritten springen. [Diego bei Bild 332](http://127.0.0.1:8775/web/ghoul.html?aufnahme=Diego0&modus=D&bild=332&tempo=.5&skelett=1&zoom=1) öffnet die deutsche Passage in halber Geschwindigkeit.
+
+Die beiden Studio-Sätze verwenden die Tonvorhersage mit Diegos Kalibrierung, sofern die Prüfsumme der Tonspur passt. Für neu eingegebene Texte sucht das Studio zu den geschätzten Lippenbewegungen passende Kiefer- und Kopfbewegungen in Diegos deutscher Aufnahme. Bei importierten Videos schätzt MediaPipe die Kieferbewegung. Die fünf öffentlichen Ausschnitte sind in `D:\Projekte\mundstuhl\riglabor\README.md` belegt.
+
+Bei fehlendem Export bleibt das Grundmodell nutzbar. Zum Erneuern der lokalen Daten unter `D:\Projekte\mundstuhl\_tools\riglabor\ghoul` in PowerShell ausführen. Ohne die Option `--encoder` verwendet das Labor Mel-Frequenzbänder. Private Laborläufe bleiben separat.
+
+```powershell
+& "D:\Projekte\mundstuhl\_tools\venv\Scripts\python.exe" -I "D:\Projekte\mundstuhl\riglabor\ghoul.py" --encoder "D:\Projekte\ACC Tauri\output\qwen3-tts-spike\.venv\Scripts\python.exe"
+```
 
 ## Avatarstudio mit lokaler Stimme
 
-Über `D:\Projekte\mundstuhl\Mundstuhl.cmd` das Studio starten und **Avatarstudio** wählen. Im Browser eine installierte deutsche Stimme unter **Stimme für neue Texte** auswählen. **Abschicken** oder Enter spricht sofort mit Ghoul oder Nora. Umschalt + Enter fügt eine neue Zeile ein. Ein neuer Live-Text unterbricht die Wiedergabe oder eine laufende Videoanalyse.
+Im Browser eine installierte deutsche Stimme unter **Stimme für neue Texte** auswählen. **Abschicken** oder Enter spricht sofort mit Ghoul oder Nora. Umschalt + Enter fügt eine neue Zeile ein. Ein neuer Live-Text unterbricht die Wiedergabe oder eine laufende Videoanalyse.
 
 Nach dem Laden braucht die Live-Stimme keine Serveranfrage. Wortmeldungen der Stimme korrigieren den Lauftext. Die Buchstabenzeiten und die Dauer sind Schätzungen. Beim Fortsetzen, Spulen und Tempowechsel beginnt der Ton am jeweiligen Wortanfang. Die Liste links bewahrt den Live-Text mit seiner Stimme bis zum Neuladen auf.
 

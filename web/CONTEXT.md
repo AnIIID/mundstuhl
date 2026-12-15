@@ -7,9 +7,10 @@
 - transfer.html nutzt createNora.transfer mit der Videouhr bei 25 Hz. Der Studio-Clip hat Ton, der eingebettete Quellclip beim Doppelklick ist stumm.
 - laute.js verbindet Lautgruppen und Profile. lautdiagnose.js zeigt die Paare. Die Skriptreihenfolge in mundstuhl.html beachten.
 - ghoul.html lädt über das Studio. studio.js folgt der Medienzeit. nora.js liefert beiden Ansichten die Videovermessung. kopf.js nutzt Porträtpixel und Winkel in Radiant.
+- schaedel.js überträgt die Laborspuren bei 25 Hz auf den Ghoul. Kieferwinkel und Lippenspalt getrennt halten. Für neue Texte Bewegungen aus geschätzter Öffnung auswählen.
 - live.js nutzt ausschließlich lokale deutsche Browserstimmen. Wortmeldungen führen die geschätzte Zeitleiste nach. Sprünge starten die Stimme am Wortanfang.
 - spur.js zeigt IPA nur für kuratierte Paare. Serena-Aufnahmen nutzen CTC-Buchstabenanker (ß belegt zwei). Live zählt ß als ein Zeichen.
-- Im Bildrig bleiben Körper und Hals im Bildraum. Importierte PNG-Platten sind gleich große 4∶5-Vollbilder in der Ghoul-Kadrierung. Kopf und vordere Haare brauchen Alpha.
+- Die Halskette bewegt den Ghoul-Kopf über einem festen Körper. Importierte PNG-Platten sind gleich große 4∶5-Vollbilder in der Ghoul-Kadrierung. Kopf und vordere Haare brauchen Alpha.
 - studio.js speichert Griffgrößen und eigene Rig-Punkte pro Browser. Punkte liegen in Porträtpixeln. Nur außerhalb der Wiedergabe darf die separate Augenuhr laufen.
 - kopf.js nutzt gemeinsame Griffe für Anzeige und Trefferprüfung. Korrekturen speichern je Punkt dx/dy in Porträtpixeln für das Ruhebild und zusätzlich für die volle Mundöffnung.
 - Die Lippennaht hat einen gemeinsamen Griff für beide Kanten. Die Halsachse ändert die Rotation, die Schultermarken bleiben fest.

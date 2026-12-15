@@ -617,9 +617,10 @@ async function init(){
  render=await createHead($('#face'),$('#overlay'))
  configurePlates()
  await schaedel.load()
- register({...paarTest[0],lab:schaedel.sentences[0]},'Guten Morgen').click()
+ const first=register({...paarTest[0],lab:schaedel.sentences[0]},'Guten Morgen')
  register({...paarTest[1],lab:schaedel.sentences[1]},'Wir probieren')
  register({...paarTest[0],demo:true},'Video · Guten Morgen')
+ await schaedel.start(first)
 }
 
 // Breiten und Höhen in CSS-Pixeln. Beim Verkleinern des Fensters nur die Anzeige begrenzen.

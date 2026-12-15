@@ -112,7 +112,7 @@ const schaedel=(()=>{
     for(const lab of speaker.clips){
      const label=name+' · '+lab.label
      select.add(new Option(label,sources.length))
-     sources.push({label,lab:{...lab,mean:speaker.mean},url:folder+lab.audio})
+     sources.push({label,key:lab.audio.replace(/\.wav$/,''),lab:{...lab,mean:speaker.mean},url:folder+lab.audio})
     }
    }
    for(const [i,take] of paarTest.entries()){
@@ -126,13 +126,7 @@ const schaedel=(()=>{
   }catch(e){console.warn('Schädellabor',e)}
   select.onchange=()=>{
    if(!select.value)return $('#takes button').click()
-   const take=sources[+select.value]
-   run(async signal=>{
-    if(!take.media)await prepare(take,signal)
-    signal.throwIfAborted()
-    if(isNora)selectAvatar(false)
-    activate(take)
-   }).finally(sync)
+   return openClip(sources[+select.value])
   }
   $('#driverMode').onchange=()=>{
    preview=null
@@ -141,7 +135,31 @@ const schaedel=(()=>{
    paint()
   }
  }
- return {load,frame,sync,match,sentences,cursor}
+ function openClip(take,frameIndex=0){
+  return run(async signal=>{
+   if(!take.media)await prepare(take,signal)
+   signal.throwIfAborted()
+   if(isNora)selectAvatar(false)
+   activate(take)
+   if(frameIndex>0)jump(Math.min(frameIndex,take.lab.D.length-1)/25)
+  }).finally(sync)
+ }
+ async function start(fallback){
+  const params=new URLSearchParams(location.search)
+  const take=sources.find(item=>item.key===params.get('aufnahme'))
+  if(!take)return fallback.click()
+  for(const [key,selector] of [['modus','#driverMode'],['tempo','#speed']]){
+   const value=params.get(key)
+   const option=[...$(selector).options].find(o=>o.value===value)
+   if(option)option.selected=true
+  }
+  if(params.get('skelett')==='1'&&!layers.rig)$('#skeleton').click()
+  if(params.get('zoom')==='1')$('#zoom').click()
+  const i=Number(params.get('bild'))
+  await openClip(take,Number.isInteger(i)?i:0)
+  if(!active)fallback.click()
+ }
+ return {load,start,frame,sync,match,sentences,cursor}
 })()
 
 // Zwei Halsglieder wie speech.neck, aber in den Ruhekoordinaten des Ghouls.
