@@ -129,3 +129,32 @@ Verflüssigungsprobe: Quelle per Thin-Plate-Spline auf die Landmarken des Lehrer
 Die Lippenkontur trifft das Verziehen sichtbar, Zähne und Mundhöhle werden gestreckt statt neu gezeigt. Der Pixelfehler ist ein grobes Maß, weil der Lehrer die untere Gesichtshälfte neu erzeugt.
 
 Die Verschiebungen des Lehrers (69 Steuerpunkte, beide Sätze) sind niedrigdimensional: 3 Hauptachsen erklären 87 %, 6 erklären 95 % (`lehrer\lehrer-verschiebung.npz`). Stichprobe: 404 Bilder, eine Sprecherin.
+
+## Ghoul · Lernmodus und Halshaut am 15. Dezember 2026
+
+Der Lernmodus trainiert im Browser auf der B-Spur von Diego (Deutsch), Gereon und Carolin. Der lokale CTC-Lauf liefert 957 Zeichenmarken einschließlich Wortgrenzen. Daraus entstehen 727 Übergänge in 90 gerichteten Gruppenpaaren. Das sind Näherungen an die Aussprache. Fehler der automatischen Erkennung und der Gesichtsmessung gehen in die Lernziele ein. Ein eigener Clip braucht einen zugeordneten Text und gültige Gesichtsmessungen. Derselbe Dateiinhalt zählt nur einmal.
+
+Pro Lautgruppe lernt eine lineare Einheit den Mittelwert von Lippenöffnung, Breite und Kieferwinkel. Ein Paar lernt zusätzlich die Werte beider Enden. Der gemeinsame Knoten nutzt sechs Stimmen für die Einzelgruppe und je bis zu 18 für die angrenzenden Paare. Das Mischgewicht zum vorhandenen Rig beträgt bis zu 72 %. In Pausen greift die Grundbewegung, ein vorgegebener Lippenschluss bleibt bestehen. Die Hautfedern bleiben fest. Die Wangen folgen beim Lernen dem mechanischen Zug ohne zugemischte Wangenposition aus einem zweiten Clip.
+
+### Gegenprobe
+
+Jeweils zwei Sprecher trainieren das Modell. Die dritte Aufnahme wird komplett zurückgehalten. Bei der Prüfung der Textsteuerung ersetzen automatisch erkannte Zeichenzeiten die eingegebenen Zeichenzeiten. Die Grundkurve stammt aus den voreingestellten Lautprofilen. Der Vergleich nutzt keine zusammengesetzten Gesten aus Diego und keine vorhergesagte D-Spur. Gemessen wird der mittlere absolute Fehler der Lippenöffnung in Rig-Einheiten vor der Projektion, auf 0 bis 24 begrenzt. Die Kontrollvariante mit einem Mittelwert kennt dieselben Zeitfenster und Verschlussregeln.
+
+| Prüfung | Bilder | Grundkurve | Ein Mittelwert | Einzelgruppen | Mit Paaren |
+|---|---:|---:|---:|---:|---:|
+| Diego | 700 | 9,603 | 9,084 | 9,025 | 8,978 |
+| Gereon | 800 | 8,552 | 7,520 | 7,179 | 6,996 |
+| Carolin | 725 | 10,100 | 9,400 | 9,270 | 9,279 |
+| Nach Bildzahl gewichtet | 2.225 | 9,387 | 8,625 | 8,441 | 8,364 |
+
+Das ergibt 10,9 % weniger Fehler als die Grundkurve und 0,9 % weniger als Einzelgruppen. Die Paarvariante verliert bei Carolin leicht. Alle 853 von der Grundkurve verlangten Nullöffnungen blieben erhalten, einschließlich Pausen. Das misst keine Trefferquote für echte Verschlüsse.
+
+Bei der Breite ergaben sich 4,755 / 4,507 / 4,527 für Grundkurve, Einzelgruppen und Paare. Beim Kieferwinkel sind es 3,016° / 3,000° / 3,017° gegen die einfache Ableitung aus dem Lippenspalt. Kein belegter Vorteil für den Kiefer. Das optionale Kopfmodell mittelt kurze Winkelabweichungen je Wortdauer und vorangehender Pause. Verglichen mit der gemessenen Abweichung vom Mittel der acht Bilder früher und später lieferte es 1,161° Fehler gegen 1,143° ohne Zusatzbewegung. Die Option bleibt aus. Drei kurze Clips lassen keine Aussage zur Natürlichkeit oder zu Ryans tatsächlicher Mundbewegung zu.
+
+Ein lokaler Ryan-Lauf mit „Bunte Blumen blühen im Mai. Mama probiert warme Brötchen.“ lieferte bei 4,458 s Länge 55 ausgerichtete Marken. Die Lernwerte änderten die Öffnung in 63 Bildern. Die stumme Prüfung trennt nur die Lautsprecherausgabe ab, der Offline-Audiopuffer muss für den Abgleich verbunden bleiben.
+
+### Hals
+
+Beim Ghoul mit Lederjacke folgt die obere Halshaut dem mittleren Halsglied und einem Anteil der Kopfrotation. Die Kinnkante wird im bewegten Bild ausgewertet. Fehlende Bildbereiche unter dem Kinn werden aus benachbarten Texturen angenähert. Die Schätzung kann bei starken Drehungen weich wirken. Eigene Bildplatten und Nora behalten ihre getrennten Pfade.
+
+Bei ±0,18 rad Drehung, ±0,15 rad Nicken und ±0,105 rad Neigung mit 0,36 rad Kieferöffnung blieben beide Jackenfenster und das Schalstück pixelgleich. Der Hals bewegte sich beim Kopfdrehen. Bei konstantem Kopf änderte das Öffnen des Kiefers im unteren Halsfenster keinen Pixel. Dieselbe Pose war nach dem Wechsel pixelgleich. Der zusätzliche Rig-Test prüft gesetzte Fixpunkte, eigene Gelenke und die Reihenfolge der PNG-Platten.

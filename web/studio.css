@@ -276,3 +276,11 @@ section{container-type:inline-size}
 #gapChart path{stroke:#96f6da;stroke-width:1.5;vector-effect:non-scaling-stroke}
 #gapChart #audioGap{stroke:#ffac64}
 #gapChart #playhead{stroke:white}
+
+#learning{margin-top:8px}
+#learning summary{color:#96f6da}
+#learning label{display:block;margin:10px 0;font-size:13px}
+#learning button{width:100%;margin:4px 0;white-space:normal;height:auto;padding:8px}
+#learning output{font:var(--mono);color:#96f6da}
+#learning small{margin:7px 0}
+#learnExamples:enabled,#learnVideo:enabled{color:#96f6da;border:1px solid #477568}

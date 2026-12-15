@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mundstuhl · Ghoul</title>
-<link rel="stylesheet" href="studio.css?v=21">
+<link rel="stylesheet" href="studio.css?v=22">
 </head>
 <body>
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -39,6 +39,19 @@
     </select>
    </label>
    <small id="labInfo"></small>
+   <details id="learning">
+    <summary>Lernmodus · Lautpaare</summary>
+    <small id="learnInfo"></small>
+    <button id="learnExamples" type="button">Aus Aufnahmen lernen</button>
+    <button id="learnVideo" type="button" hidden>Aus diesem Video lernen</button>
+    <label><input id="useArt" type="checkbox" disabled> Mund und Kiefer</label>
+    <label><input id="useRhythm" type="checkbox" disabled> Wortrhythmus · Kopf (Test)</label>
+    <small id="learnState" aria-live="polite"></small>
+    <output id="transition"></output>
+    <small id="pairCoverage"></small>
+    <small>Für Studio-Sätze und neue Texte. Eigene Videos zuerst laden und den Wortlaut zuordnen. Nur Mittelwerte und Clip-Kennungen bleiben lokal im Browser.</small>
+    <button id="forgetArt" type="button" disabled>Lernwerte zurücksetzen</button>
+   </details>
    <details id="credits" hidden><summary>Quellen</summary>
     <p>Wikitongues · gekürzter Ton und abgeleitete Bewegungen</p>
     <a href="https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Diego_speaking_Portuguese,_English,_Spanish,_French,_Italian,_and_German.webm" target="_blank" rel="noopener">Diego Martins / Wikitongues ↗</a>
@@ -267,11 +280,11 @@
 <script src="../daten/lautdaten.js"></script>
 <script src="nora.js?v=2"></script>
 <script src="laute.js"></script>
-<script src="schaedel.js?v=2"></script>
-<script src="kopf.js?v=23"></script>
+<script src="schaedel.js?v=3"></script>
+<script src="kopf.js?v=24"></script>
 <script src="spur.js?v=18"></script>
 <script src="live.js"></script>
-<script src="qwen.js?v=18"></script>
-<script src="studio.js?v=22"></script>
+<script src="qwen.js?v=19"></script>
+<script src="studio.js?v=23"></script>
 </body>
 </html>

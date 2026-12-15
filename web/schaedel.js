@@ -197,7 +197,12 @@ const schaedel=(()=>{
   await openClip(take,Number.isInteger(i)?i:0)
   if(!active)fallback.click()
  }
- return {load,start,frame,sync,match,sentences,cursor}
+ function teachers(){
+  return sources.filter(t=>t.lab.letterTimes?.length).map(({key,lab})=>({
+   key,marks:lab.letterTimes,rows:lab.B.map(u=>transfer(u,u,lab.mean))
+  }))
+ }
+ return {load,start,frame,sync,match,sentences,cursor,teachers}
 })()
 
 // Zwei Halsglieder wie speech.neck, aber in den Ruhekoordinaten des Ghouls.
@@ -237,3 +242,141 @@ function skullRig(p,neckX,neckY,left,leftY,right,rightY){
  const teeth=[[561,573,183],mandible([561,579,180])]
  return {pivot,top,neck:[root,mid,top],head,jaw,teeth,jawMotion,slideX,slideY,slideZ,hingeZ}
 }
+
+// Kleine lineare Ausgabeneuronen pro Lautgruppe und gerichtetem Übergang.
+// Sie lernen die Zielwerte am Anfang und Ende aus der gemessenen B-Spur.
+// Die Mittelwerte lassen sich mit einem weiteren Clip online aktualisieren.
+const articulation=(()=>{
+ const axes=['pitch','yaw','roll']
+ const cache=new WeakMap()
+ const near=(a,b)=>a&&b&&b.at-a.at<=.32
+ function track(marks){
+  if(cache.has(marks))return cache.get(marks)
+  const phones=lautRig.phonemes(marks)
+  const words=[]
+  for(let i=0;i<marks.length;i++){
+   if(marks[i][1]==='|'||i&&marks[i-1][1]!=='|')continue
+   let j=i
+   while(marks[j+1]&&marks[j+1][1]!=='|')j++
+   const start=marks[i][0],end=marks[j][0]
+   const pause=i===0||start-marks[i-2]?.[0]>.32
+   words.push({start,key:(pause?'P':'W')+(end-start>.28?'L':'S')})
+  }
+  const value={phones,words}
+  cache.set(marks,value)
+  return value
+ }
+ const blend=(a,b,w)=>a.map((x,j)=>x+(b[j]-x)*w)
+ function empty(){return {clips:[],single:{},pairs:{},rhythm:{}}}
+ function learn(model,{key,marks,rows}){
+  if(model.clips.includes(key))return false
+  const {phones,words}=track(marks)
+  const row=t=>rows[Math.round(t*25)]
+  const targets=phones.map(p=>{
+   const r=row(p.at)
+   return r?[clamp(r.gap,0,24),clamp(r.width,-15,12),clamp(r.angle,0,.39)]:null
+  })
+  if(targets.filter(Boolean).length<2)return false
+  function update(group,id,y){
+   const unit=group[id]??={n:0,w:y.map(()=>0)}
+   unit.w=blend(unit.w,y,1/++unit.n)
+  }
+  phones.forEach((p,i)=>{
+   const next=phones[i+1]
+   if(!targets[i])return
+   update(model.single,p.code,targets[i])
+   if(near(p,next)&&targets[i+1])
+    update(model.pairs,p.code+next.code,[...targets[i],...targets[i+1]])
+  })
+  // Kurze Abweichung vom lokalen Trend um Wortanfänge. Eine dauerhafte
+  // Schiefhaltung des Sprechers darf kein Merkmal eines Wortes werden.
+  for(const {start,key} of words){
+   const a=row(start-.2),b=row(start+.48)
+   if(!a||!b)continue
+   const samples=Array.from({length:16},(_,i)=>row(start+(i-4)/25))
+   if(samples.some(r=>!r))continue
+   update(model.rhythm,key,samples.flatMap((r,i)=>axes.map(k=>
+    r[k]-a[k]-(b[k]-a[k])*(i+1)/17)))
+  }
+  model.clips.push(key)
+  return true
+ }
+ function gesture(model,words,t){
+  const out=[0,0,0]
+  let total=0
+  for(const {start,key} of words){
+   const x=(t-start)*25+5,unit=model.rhythm[key]
+   if(x<=0||x>=17||!unit)continue
+   const i=Math.floor(x),k=Math.sin(Math.PI*x/17)**2
+   total+=k
+   for(let j=0;j<3;j++){
+    const a=unit.w[(i-1)*3+j]||0,b=unit.w[i*3+j]||0
+    out[j]+=k*(a+(b-a)*(x-i))*unit.n/(unit.n+5)
+   }
+  }
+  return out.map(v=>clamp(v/Math.max(1,total),-.07,.07))
+ }
+ function predict(model,marks,t,usePairs=true){
+  const {phones}=track(marks)
+  let l=-1,r=phones.length
+  while(l+1<r){
+   const m=(l+r)>>1
+   if(phones[m].at<=t)l=m
+   else r=m
+  }
+  const a=phones[l],b=phones[r]
+  if(!near(a,b))return null
+  function target(i){
+   const p=phones[i],prev=phones[i-1],next=phones[i+1],single=model.single[p.code]
+   if(!single)return null
+   const incoming=usePairs&&near(prev,p)&&model.pairs[prev.code+p.code]
+   const outgoing=usePairs&&near(p,next)&&model.pairs[p.code+next.code]
+   // Seltene Paare zur Einzelgruppe hin gewichten. Der gemeinsame Knoten
+   // hat von beiden Seiten denselben Wert, auch beim Rückwärtsspulen.
+   return single.w.map((v,j)=>{
+    let sum=6*v,count=6
+    for(const [unit,offset] of [[incoming,3],[outgoing,0]]){
+     if(!unit)continue
+     const w=Math.min(18,unit.n)
+     sum+=w*unit.w[j+offset]
+     count+=w
+    }
+    return sum/count
+   })
+  }
+  const from=target(l),to=target(r)
+  if(!from||!to)return null
+  const k=clamp((t-a.at)/Math.max(.001,b.at-a.at))
+  const id=a.code+b.code
+  // Am Rand eines erkannten Abschnitts in 60 ms weich übergeben.
+  let start=l,end=r
+  while(start>0&&t-phones[start].at<.06&&near(phones[start-1],phones[start])&&model.single[phones[start-1].code])start--
+  while(end+1<phones.length&&phones[end].at-t<.06&&near(phones[end],phones[end+1])&&model.single[phones[end+1].code])end++
+  const fade=clamp(Math.min(t-phones[start].at,phones[end].at-t)/.06)
+  return {id,n:model.pairs[id]?.n||0,fade,y:blend(from,to,k*k*(3-2*k))}
+ }
+ function apply(model,take,p,t,head=false,usePairs=true){
+  const goal=lautRig.target(take,t)
+  const hit=predict(model,take.marks,t,usePairs)
+  // Die Wangen folgen in der ganzen Äußerung der lokalen Mechanik.
+  // Kein Umschalten zwischen Videozielen und Muskeln an jeder Wortgrenze.
+  p.cheeks=null
+  if(hit&&goal.phase!=='Sprechpause'&&goal.code!=='X'){
+   const [gap,width,angle]=hit.y
+   const weight=.72*hit.fade
+   // Lippenkontakt hat Vorrang. Kurz vor dem Verschluss läuft auch der
+   // gelernte Anteil gegen null. Die Kieferachse bleibt unabhängig.
+   const lip=clamp(goal[0]/3)
+   p.gap=goal[0]===0?0:p.gap+weight*(gap*lip-p.gap)
+   p.width+=weight*(width-p.width)
+   p.angle=(p.angle??goal[0]*.009)*(1-weight)+angle*weight
+
+  }else if(goal[0]===0)p.gap=0
+  if(head){
+   const motion=gesture(model,track(take.marks).words,t)
+   axes.forEach((k,i)=>p[k]=motion[i])
+  }
+  return hit
+ }
+ return {empty,learn,predict,apply,track,gesture}
+})()

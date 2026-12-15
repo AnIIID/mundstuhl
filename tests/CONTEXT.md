@@ -15,3 +15,5 @@
 - anker-augen.mjs wie rig-ziehen starten. Der Test trennt Griff und Hautzug, vergleicht beide Bildhälften ohne Overlay und prüft Blinzelzeiten, Rücknahme und Speicherung.
 
 - ghoul-labor.mjs wie bildrig.mjs starten. Der Test benötigt den Export aus riglabor/ghoul.py und prüft Startseite, fünf Aufnahmen, Zeitachse, Gelenke und Archiv.
+
+- ghoul-lernen.mjs und ghoul-hals.mjs wie bildrig.mjs starten. Der Lerntest braucht den um CTC-Zeiten ergänzten Export und ein freies Studio für die Zuordnung des Testvideos.

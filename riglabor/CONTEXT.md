@@ -5,6 +5,7 @@ context_version: 1
 ---
 ## Map
 - Eigenständiger Versuch zur Gesichts- und Kieferbewegung. ghoul.py exportiert nur öffentliche Ausschnitte und die beiden Studio-Sätze für den Ghoul.
+- lautmarken.py ergänzt nach dem Ghoul-Export die drei deutschsprachigen B-Spuren um CTC-Zeiten. Dafür die lokale Qwen-Umgebung verwenden.
 - capture.py vereinheitlicht Bild und Ton und legt Landmarken im lokalen Cache ab.
 
 - rig.py trennt Schädelpose und Gelenk. speech.py lernt Artikulation und Gesten. encoder.py liest optional das lokale Whisper-Modell.
@@ -19,3 +20,4 @@ context_version: 1
 
 ## Pointers
 - ../CONTEXT.md
+- bewegung/CONTEXT.md für den separaten Vergleich von Lautzielen und Trägheit im Ghoul-Porträt.

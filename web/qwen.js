@@ -205,7 +205,10 @@ async function speakQwen(text,id,audition=false){
    if(active!==take){
     const draft=words.value
     activate(take)
-    if(audition||draft.trim()!==text)words.value=draft
+    if(audition||draft.trim()!==text){
+     words.value=draft
+     learner.coverage()
+    }
     play.click()
    }
    seek.max=player.duration

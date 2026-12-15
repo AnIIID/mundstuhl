@@ -61,7 +61,7 @@ function selectAvatar(value){
  $('.subtitle').textContent=value?'Archiv · Nora':'Ghoul'
  document.title='Mundstuhl · '+(value?'Nora':'Ghoul')
  $('#portrait').classList.toggle('nora',value)
- if(changed){configureView.home();showShape();showEyes()}
+ if(changed){configureView.home();showShape();showEyes();learner.sync()}
  paint()
 }
 function progress(input){
@@ -320,6 +320,10 @@ function paint(t=media?.currentTime||0,eyeTime=t){
   sampleHead(p,active.gestures,t)
  }
  if(eyeTime!==t)p.blink=eyePose(eyeTime).blink
+ if(!preview&&!isNora&&!editing&&learner.enabled(active)){
+  const hit=articulation.apply(learner.model,active,p,t,$('#useRhythm').checked&&!$('#useRhythm').disabled)
+  $('#transition').value=hit?hit.id.split('').join(' → ')+' · '+hit.n+' Beispiele':''
+ }
  // Die Blickrichtung des Sprechers ist kein Ziel im Raum des Betrachters.
  p.lookX=gazeTarget.x
  p.lookY=gazeTarget.y
@@ -464,6 +468,7 @@ function activate(take){
  for(const b of $('#takes').children)pressed(b,b===take.button)
  score=buildScore(take)
  words.value=take.text||''
+ learner.sync()
  $('#align').hidden=!take.file
  $('#source').textContent=take.lab?.B?take.label+' · Originalton':take.frames?take.found+' / '+take.frames.length+' Bilder erkannt · Originalton':
   take.aligned?take.voice.name+' · Text am Ton ausgerichtet':
@@ -628,9 +633,88 @@ $('#align').onclick=()=>run(async signal=>{
  signal.throwIfAborted()
  const timing=await alignSamples(text,buffer.getChannelData(0),signal)
  signal.throwIfAborted()
- Object.assign(active,{text},timing)
+ Object.assign(active,{text,marked:true},timing)
  activate(active)
 })
+const learner=(()=>{
+ const key='articulation.v1'
+ const use=$('#useArt'),rhythm=$('#useRhythm')
+ const saved=readLocal(key,null)
+ let model=saved?.model||articulation.empty(),examples=[]
+ const eligible=take=>take?.marks?.length&&!take.frames&&!take.lab?.B
+ const enabled=take=>eligible(take)&&use.checked&&model.clips.length>0
+ function coverage(){
+  const out=$('#pairCoverage')
+  out.textContent=''
+  if(!model.clips.length||!words.value.trim())return
+  // Entwurf nur zählen. Ohne Videomessung entstehen keine Lernziele.
+  const letters=words.value.toLowerCase().replaceAll('ß','ss').match(/[a-zäöü]+/g)
+  if(!letters)return
+  const phones=lautRig.phonemes([...letters.join('|')].map((c,i)=>[i*.06,c]))
+  const ids=new Set(phones.slice(1).map((p,i)=>phones[i].code+p.code))
+  if(!ids.size)return
+  const rare=[...ids].filter(id=>(model.pairs[id]?.n||0)<3)
+  out.textContent='Textentwurf · '+(ids.size-rare.length)+' von '+ids.size+' Paaren mindestens dreimal gelernt.'+
+   (rare.length?' Zum Üben z. B. '+rare.slice(0,3).map(id=>id.split('').join('→')).join(', ')+'.':'')
+ }
+ function sync(){
+  coverage()
+  const trained=model.clips.length>0
+  use.disabled=$('#forgetArt').disabled=!trained
+  rhythm.disabled=!use.checked||!Object.keys(model.rhythm).length
+  $('#learnExamples').disabled=examples.every(e=>model.clips.includes(e.key))
+  $('#learnExamples').textContent=examples.length?'Aus '+examples.length+' Aufnahmen lernen':'Keine Laborzeitmarken'
+  $('#learnVideo').hidden=!active?.file
+  $('#learnVideo').disabled=!active?.marked||model.clips.includes(active?.learnKey)
+  const pairs=Object.values(model.pairs)
+  $('#learnInfo').textContent=trained?model.clips.length+' Clips · '+pairs.length+' Lautpaare · '+
+   pairs.reduce((n,u)=>n+u.n,0)+' Übergänge':'Lautgruppen aus Buchstabenzeiten mit gemessenen Mundformen verbinden.'
+  $('#learnState').textContent=isNora?'Zum Anwenden Ghoul wählen.':
+   active?.file&&!active.marked?'Erst Text zuordnen.':
+   !eligible(active)?'Video und Laborvergleich bleiben unverändert.':
+   enabled(active)?'Lernwerte aktiv · '+(active.voice&&!active.aligned?'geschätzte Zeiten':'am Ton ausgerichtet'):
+   'Grundbewegung aktiv'
+  $('#transition').value=''
+ }
+ function change(){
+  sync()
+  saveLocal(key,{model,on:use.checked,head:rhythm.checked})
+  paint()
+ }
+ function train(clips){
+  let count=0
+  for(const clip of clips)if(articulation.learn(model,clip))count++
+  if(count)use.checked=true
+  notice(count?count+' Aufnahme(n) gelernt':'Bereits gelernt oder zu wenige Messwerte.',!count)
+  change()
+ }
+ function init(){
+  words.addEventListener('input',coverage)
+  examples=schaedel.teachers()
+  use.checked=!!saved?.on&&!!model.clips.length
+  rhythm.checked=!!saved?.head
+  use.onchange=rhythm.onchange=change
+  $('#learnExamples').onclick=()=>train(examples)
+  $('#learnVideo').onclick=async()=>{
+   const take=active
+   if(!take?.file||!take.marked)return
+   try{
+    const digest=await crypto.subtle.digest('SHA-256',await take.file.arrayBuffer())
+    if(active!==take)return
+    take.learnKey=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')
+    train([{key:take.learnKey,marks:take.marks,rows:take.frames.map(f=>f.pose)}])
+   }catch(e){notice('Video konnte nicht gelernt werden. '+e.message,true)}
+  }
+  $('#forgetArt').onclick=()=>{
+   model=articulation.empty()
+   use.checked=rhythm.checked=false
+   change()
+  }
+  sync()
+ }
+ return {get model(){return model},init,sync,enabled,coverage}
+})()
+
 async function init(){
  configure()
  configureRig()
@@ -643,6 +727,7 @@ async function init(){
  render=await createHead($('#face'),$('#overlay'))
  configurePlates()
  await schaedel.load()
+ learner.init()
  const first=register({...paarTest[0],lab:schaedel.sentences[0]},'Guten Morgen')
  register({...paarTest[1],lab:schaedel.sentences[1]},'Wir probieren')
  register({...paarTest[0],demo:true},'Video · Guten Morgen')

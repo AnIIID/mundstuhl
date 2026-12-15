@@ -2,6 +2,19 @@
 
 Unter Windows startet `D:\Projekte\mundstuhl\Mundstuhl.cmd` das Studio mit dem Ghoul. Der bevorzugte Einstieg ist [Mundstuhl](http://127.0.0.1:8775/). **Guten Morgen** ist bereits geladen. Die früheren Versuche bleiben links unten unter **Archiv · Nora** erreichbar.
 
+## Lernen im Ghoul
+
+1. Im Schädellabor **Lernmodus · Lautpaare** öffnen und **Aus 3 Aufnahmen lernen** drücken. **Mund und Kiefer** schaltet die Lernwerte für die beiden Studio-Sätze und neue Texte zu. Die Originalspuren der Videos bleiben unabhängig.
+2. Beim Eingeben weist der Ghoul auf seltene Lautübergänge hin. Ein Text allein liefert keine gemessenen Bewegungen. Für eigene Beispiele ein frontales deutsches Sprechvideo mit Ton bis 90 Sekunden laden, den Wortlaut eingeben und **Text zuordnen** drücken. Im Lernmodus **Aus diesem Video lernen** wählen.
+3. Der Browser speichert Mittelwerte, Anzahlen, Clip-Kennungen und die Schalter lokal. **Lernwerte zurücksetzen** leert die Kalibrierung. Der experimentelle Wortrhythmus für den Kopf bleibt zunächst aus.
+4. Zum Ergänzen der Buchstabenzeiten nach jedem neuen Labor-Export im Projektstamm `D:\Projekte\mundstuhl` ausführen. Dafür muss das deutsche CTC-Modell unter `D:\Projekte\mundstuhl\_tools\de` vorliegen.
+
+```powershell
+& "D:\Projekte\ACC Tauri\output\qwen3-tts-spike\.venv\Scripts\python.exe" -I "D:\Projekte\mundstuhl\riglabor\lautmarken.py"
+```
+
+Messwerte und Grenzen stehen in `D:\Projekte\mundstuhl\docs\BEFUND.md`.
+
 ## Schädellabor im Ghoul
 
 1. Links eine Aufnahme wählen. **Aus Video** überträgt die Messung. **Mund aus Ton** ersetzt Mund und Kiefer. **Alles aus Ton** wählt zusätzlich Gesten aus der Kalibrierung. Die Wiedergabezeit bleibt beim Wechsel erhalten.
