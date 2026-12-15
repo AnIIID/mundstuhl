@@ -16,11 +16,27 @@ uv pip install --python _tools/venv/Scripts/python.exe mediapipe==1.4.0 opencv-c
 Invoke-WebRequest https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task -OutFile _tools/face_landmarker.task
 ```
 
-Für eine vorhandene WAV mit gleichnamiger v3.json erzeugt der folgende Test den Film und eine separate, bildgenaue Mundmaske für Inpainting. Weiß markiert den bearbeitbaren Bereich. Die Messung schätzt den Lippenabstand an den geplanten M/B/P-Verschlüssen. Sie bewertet weder alle Laute noch die Natürlichkeit. Die Maske wird separat exportiert, Wan/VACE ist nicht eingebunden.
+Für eine vorhandene WAV mit gleichnamiger v3.json erzeugt der folgende Test den Film und eine separate, bildgenaue Mundmaske für Inpainting. Weiß markiert den bearbeitbaren Bereich. Die Messung schätzt den Lippenabstand an den geplanten M/B/P-Verschlüssen. Sie bewertet weder alle Laute noch die Natürlichkeit.
 
 ```powershell
 _tools/venv/Scripts/python -I scripts/client.py --voice audio/qwen-de-a.wav _tools/test.mp4
 _tools/venv/Scripts/python -I scripts/filmcheck.py _tools/test.mp4 audio/qwen-de-a.v3.json _tools/test-maske.mp4
+```
+
+## Wan VACE als Experiment
+
+Comfy Desktop starten und die Option **Wan VACE für die Mundregion testen** vor dem MP4-Export aktivieren. Das Studio erwartet die lokale API auf 127.0.0.1:8188 und die Standardordner unter `C:\Users\User\AppData\Local\Comfy-Desktop\ComfyUI-Shared`. Die Gewichte stammen aus [Comfy-Org](https://huggingface.co/Comfy-Org/Wan_2.1_ComfyUI_repackaged/tree/main/split_files).
+
+- `C:\Users\User\AppData\Local\Comfy-Desktop\ComfyUI-Shared\models\diffusion_models\wan2.1_vace_1.3B_fp16.safetensors`
+- `C:\Users\User\AppData\Local\Comfy-Desktop\ComfyUI-Shared\models\text_encoders\umt5_xxl_fp8_e4m3fn_scaled.safetensors`
+- `C:\Users\User\AppData\Local\Comfy-Desktop\ComfyUI-Shared\models\vae\wan_2.1_vae.safetensors`
+
+Das Kontrollvideo gibt die artikulierte Bewegung vor. Wan bearbeitet einen 384 × 288 Pixel großen Ausschnitt in Fenstern von bis zu 49 Bildern mit acht Bildern Vorlauf ab dem zweiten Fenster. Nur die maskierte Mundregion mit weichem Rand gelangt zurück in den Film. Gestik und Blick bleiben unverändert. VACE kann kurze Verschlüsse verschleifen. Deshalb bleibt der Modus optional.
+
+Für einen direkten Vergleich ohne erneute Sprachsynthese aus dem Projektstamm ausführen. Ein freies Ausgabeziel wählen.
+
+```powershell
+_tools/venv/Scripts/python.exe -I scripts/vace.py ergebnis/baecker-v8.mp4 ergebnis/baecker-v8-maske.mp4 _tools/vergleich-vace.mp4
 ```
 
 ## Orientierung

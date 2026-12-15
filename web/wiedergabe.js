@@ -59,19 +59,20 @@ if(!localStudio){
 }
 let filmUrl
 const filmButton=$('#film')
-filmButton.hidden=!localStudio
+filmButton.hidden=$('#vaceOption').hidden=!localStudio
 filmButton.onclick=async()=>{
  const text=words.value.trim()
  if(!text){words.focus();return}
  filmButton.disabled=renderVoice.disabled=true
- voiceState.textContent='Serena spricht. Der Film mit der Originalsprecherin wird gerendert …'
+ const vace=$('#vace').checked
+ voiceState.textContent=vace?'Serena und Wan VACE rendern. Bitte dieses Fenster geöffnet lassen.':'Serena spricht. Der Film mit der Originalsprecherin wird gerendert …'
  try{
-  const response=await fetch('/film',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(text)})
-  if(!response.ok)throw Error(response.status===400?'Bitte Zahlen ausschreiben und deutschen Text verwenden.':response.status===409?'Serena ist gerade belegt.':'Film konnte nicht erstellt werden. Prüfe die lokale Installation.')
+  const response=await fetch(vace?'/film-vace':'/film',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(text)})
+  if(!response.ok)throw Error(response.status===400?'Bitte Zahlen ausschreiben und deutschen Text verwenden.':response.status===409?'Serena ist gerade belegt.':response.status===503?'Bitte ComfyUI auf Port 8188 starten.':'Film konnte nicht erstellt werden. Prüfe die lokale Installation.')
   const link=document.createElement('a')
   if(filmUrl)URL.revokeObjectURL(filmUrl)
   link.href=filmUrl=URL.createObjectURL(await response.blob())
-  link.download='Mundstuhl-Serena.mp4'
+  link.download=vace?'Mundstuhl-Serena-VACE.mp4':'Mundstuhl-Serena.mp4'
   link.textContent='MP4 herunterladen'
   voiceState.replaceChildren(link)
   link.click()

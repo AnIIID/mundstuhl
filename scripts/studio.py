@@ -26,7 +26,7 @@ assets.update({"/mundstuhl.html", "/daten/sprecherin.webp", "/ergebnis/vergleich
                "/ergebnis/vergleich/mundmasken.png", "/audio/qwen-de-a.wav", "/audio/qwen-de-b.wav"})
 
 
-def render(text, movie=False):
+def render(text, movie=False, vace=False):
     with tempfile.TemporaryDirectory() as folder:
         wav = Path(folder) / "serena.wav"
         for args in (["treiberton_qwen.py", "serena", folder, "serena=German=" + text],
@@ -37,6 +37,15 @@ def render(text, movie=False):
             output = wav.with_suffix(".mp4")
             subprocess.run([ROOT / "_tools/venv/Scripts/python.exe", "-I", "scripts/client.py",
                             "--voice", wav, output], check=True, timeout=600)
+            if vace:
+                python = ROOT / "_tools/venv/Scripts/python.exe"
+                mask = wav.with_suffix(".mask.mp4")
+                result = wav.with_suffix(".vace.mp4")
+                subprocess.run([python, "-I", "scripts/filmcheck.py", output,
+                                wav.with_suffix(".v3.json"), mask], check=True, timeout=600)
+                subprocess.run([python, "-I", "scripts/vace.py", output, mask, result],
+                               check=True)
+                output = result
             return output.read_bytes()
         data = json.loads(wav.with_suffix(".v3.json").read_text("utf8"))
         return dict(wav=base64.b64encode(wav.read_bytes()).decode(),
@@ -45,7 +54,7 @@ def render(text, movie=False):
 
 
 class Studio(SimpleHTTPRequestHandler):
-    server_version = "Mundstuhl/3"
+    server_version = "Mundstuhl/4"
 
     def send_head(self):
         if self.path == "/":
@@ -55,7 +64,7 @@ class Studio(SimpleHTTPRequestHandler):
         return super().send_head()
 
     def do_POST(self):
-        if (self.path not in ("/serena", "/film") or self.headers.get("Host") != HOST
+        if (self.path not in ("/serena", "/film", "/film-vace") or self.headers.get("Host") != HOST
                 or self.headers.get("Origin") != URL
                 or self.headers.get_content_type() != "application/json"):
             return self.send_error(403)
@@ -71,8 +80,15 @@ class Studio(SimpleHTTPRequestHandler):
         if not busy.acquire(False):
             return self.send_error(409)
         try:
-            movie = self.path == "/film"
-            body = render(text, True) if movie else json.dumps(render(text)).encode()
+            movie = self.path in ("/film", "/film-vace")
+            vace = self.path == "/film-vace"
+            if vace:
+                try:
+                    with socket.create_connection(("127.0.0.1", 8188), timeout=2):
+                        pass
+                except OSError:
+                    return self.send_error(503)
+            body = render(text, True, vace) if movie else json.dumps(render(text)).encode()
         except Exception:
             traceback.print_exc()
             return self.send_error(500)
@@ -109,7 +125,7 @@ def ready(port):
     try:
         conn.request("HEAD", "/mundstuhl.html")
         response = conn.getresponse()
-        return response.status == 200 and response.getheader("Server", "").startswith("Mundstuhl/3 ")
+        return response.status == 200 and response.getheader("Server", "").startswith("Mundstuhl/4 ")
     except (OSError, http.client.HTTPException):
         return False
     finally:
