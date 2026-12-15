@@ -10,7 +10,8 @@ function configureVoices(){
   updateSubmit()
   const neural=voiceSelect.value.startsWith('qwen:')
   $('#audition').hidden=!neural
-  $('#syncOption').hidden=!neural
+  $('#syncOption').hidden=!neural||skinLabActive
+  voiceSelect.querySelector('[value="serena"]').disabled=skinLabActive
   if(neural)return prepareQwen()
   $('#voiceHint').textContent=voiceSelect.value==='serena'?'Aufnahme mit Zeitmarken. Dauert länger und benötigt den Studio-Server.':
    voiceSelect.value?'Live im Browser · Enter zum Abschicken':'Keine lokale deutsche Stimme gefunden.'
@@ -331,6 +332,12 @@ function paint(t=media?.currentTime||0,eyeTime=t){
   if($('#softTissue').checked)articulation.soften(learner.model,active,p,t)
   $('#transition').value=hit?hit.id.split('').join(' → ')+' · '+hit.n+' Beispiele':''
  }
+ // Stille im bereits gepufferten Ton auch vor dem Satzende berücksichtigen.
+ if(skinLabActive&&active.qwen&&!active.aligned&&!preview&&!editing){
+  const gain=media.speechGain(t)
+  p.gap*=gain
+  if(p.tissue)p.tissue.gap*=gain
+ }
  // Die Blickrichtung des Sprechers ist kein Ziel im Raum des Betrachters.
  p.lookX=gazeTarget.x
  p.lookY=gazeTarget.y
@@ -472,6 +479,11 @@ function activate(take){
   if(take.voice)notice('Live · '+take.voice.name.split(' - ')[0])
   playing(true)
   paint()
+  if(take.sent!=null){
+   const elapsed=Math.round(performance.now()-take.sent)
+   if(skinLabActive)$('#speechLive').textContent=(take.qwen?'Qwen-Stream':'Browserstimme')+' · Start bis zum ersten Bild '+elapsed+' ms · Lautzeiten geschätzt'
+   take.sent=null
+  }
  }
  media.onpause=()=>{
   if(take.voice)notice(media.ended?'Bereit':'Pause')
@@ -614,8 +626,10 @@ $('form').onsubmit=e=>{
  const text=words.value.trim()
  if(!text)return words.focus()
  if(!render)return
+ const sent=skinLabActive?performance.now():null
+ if(sent!=null)$('#speechLive').textContent='Warte auf Sprachstart …'
  if(voiceSelect.value.startsWith('qwen:')){
-  speakQwen(text,voiceSelect.value).catch(e=>notice(e.message,true))
+  speakQwen(text,voiceSelect.value,false,sent).catch(e=>notice(e.message,true))
   return
  }
  cancelStream()
@@ -624,6 +638,7 @@ $('form').onsubmit=e=>{
   if(!voice)return notice('Keine lokale deutsche Stimme. Bitte eine deutsche Systemstimme installieren.',true)
   try{
    const take=liveTrack(text,voice)
+   take.sent=sent
    // Der neue Text hat Vorrang vor noch ladenden Videos oder Aufnahmen.
    busy?.abort()
    register(take,text)
@@ -941,8 +956,15 @@ function configureLayout(){
  for(const el of document.querySelectorAll('.block,#bas,#guide,#rigInfo')){
   handle(el,el.querySelector('h2,summary').textContent.trim()+' anpassen')
  }
+ let standardVoice,labVoice
  function switchLab(on){
+  if(on)standardVoice=voiceSelect.value
+  else labVoice=voiceSelect.value
   skinLabActive=on
+  voiceSelect.value=on?(labVoice||standardVoice):standardVoice
+  if(!voiceSelect.value||on&&voiceSelect.value==='serena')
+   voiceSelect.value=localVoices()[0]?.voiceURI||qwenId(qwenVoices[0])
+  voiceSelect.onchange()
   panelKey=on?'labPanels':'panels'
   sizes=readLocal(panelKey,{})
   $('#skinLab').hidden=!on

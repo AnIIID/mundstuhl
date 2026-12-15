@@ -34,13 +34,13 @@ async function qwenRequest(id,text,signal,receive){
 function prepareQwen(){
  const id=voiceSelect.value,hint=$('#voiceHint')
  if(!id.startsWith('qwen:'))return
- const ready='Qwen3-TTS · lokal bereit · '+($('#syncVoice').checked?'Tonabgleich braucht Vorlauf':'Sofortstart mit geschätzten Zeiten')
- if(performance.now()<warmUntil){hint.textContent=ready;return}
+ const ready=()=>'Qwen3-TTS · lokal bereit · '+(!skinLabActive&&$('#syncVoice').checked?'Tonabgleich braucht Vorlauf':'Sofortstart mit geschätzten Zeiten')
+ if(performance.now()<warmUntil){hint.textContent=ready();return}
  hint.textContent='Qwen3-TTS · Modell wird vorbereitet. Du kannst schon abschicken.'
  warming??=qwenRequest(id,'',AbortSignal.timeout(60000)).finally(()=>{warming=null})
  warming.then(()=>{
   warmUntil=performance.now()+270000
-  if(voiceSelect.value===id)hint.textContent=ready
+  if(voiceSelect.value===id)hint.textContent=ready()
  },e=>{if(voiceSelect.value===id)hint.textContent=e.message})
 }
 
@@ -73,6 +73,21 @@ function pcmPlayer(ctx,estimate){
  const player={
   loop:false,
   get duration(){return complete?length:Math.max(length,estimate)},
+  // 100 ms um die Audiouhr. Kurze Verschlusslaute bleiben am Lippenrig.
+  speechGain(t){
+   let power=0,n=0
+   for(let i=blocks.length-1;i>=0;i--){
+    const {at,buffer}=blocks[i]
+    if(at+buffer.duration<t-.05)break
+    if(at>t+.05)continue
+    const data=buffer.getChannelData(0),hz=buffer.sampleRate
+    const end=Math.min(data.length,Math.ceil((t+.05-at)*hz))
+    for(let j=Math.max(0,Math.floor((t-.05-at)*hz));j<end;j+=4){
+     power+=data[j]*data[j];n++
+    }
+   }
+   return Math.min(1,Math.sqrt(power/Math.max(1,n))/.003)
+  },
   get bufferedTime(){return length},
   get speechEnd(){return lastSound},
   get completed(){return complete},
@@ -187,8 +202,8 @@ async function alignQwen(take,signal){
  Object.assign(take,{marks,cues,aligned:true,fallback:null,gestures:null})
 }
 
-async function speakQwen(text,id,audition=false){
- const sync=!audition&&$('#syncVoice').checked
+async function speakQwen(text,id,audition=false,sent=null){
+ const sync=sent==null&&!audition&&$('#syncVoice').checked
  const name=qwenVoices.find(v=>qwenId(v)===id)
  const form=germanSpeech(text),spoken=form?.spoken??text
  const take={...liveTrack(spoken,{name:'Qwen · '+name}),text,form}
@@ -201,6 +216,7 @@ async function speakQwen(text,id,audition=false){
  const stream=streamRequest=new AbortController()
  const player=take.media=pcmPlayer(audioEngine,estimate)
  take.qwen=true
+ take.sent=sent
  notice('Qwen · '+name+' lädt …')
  try{
   await ready
@@ -216,6 +232,8 @@ async function speakQwen(text,id,audition=false){
    }
    seek.max=player.duration
   }
+  if(sent!=null&&warming)await warming
+  stream.signal.throwIfAborted()
   await qwenRequest(id,spoken,stream.signal,msg=>{
    warmUntil=performance.now()+270000
    player.append(msg)
