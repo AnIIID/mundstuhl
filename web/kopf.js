@@ -306,8 +306,11 @@ async function createHead(canvas,overlay){
    lattice.push({id:'g'+x+'_'+y,label:'Netz '+x+' / '+y,point:[x,y]})
   }
  }
+ const torsoGrips=['Schulter links','Schulter rechts','Brustbein','Brustkorb unten'].map((label,i)=>
+  ({id:'body'+i,label,point:restShoulders[i]||[561,1340]}))
  render.grips={face:handles,grid:lattice}
- const controlsById=new Map([...handles,...lattice].map(h=>[h.id,h]))
+ const controlsById=new Map([...handles,...lattice,...torsoGrips].map(h=>[h.id,h]))
+ render.dockName=id=>controlsById.get(id)?.label
  // Die beiden Lippenkanten und der Mundinnenraum teilen dieselbe Korrektur.
  // Nur beim Ziehen neu berechnen. Die Sprachspur skaliert das zweite Feld pro Bild.
  function prepareWarp(m,changes,bindings){
@@ -435,7 +438,7 @@ async function createHead(canvas,overlay){
   return hit
  }
  // Gegenrichtung für frei platzierte Griffe zwischen zwei Rasterlinien.
- function projected(m,[u,v]){
+ function projected(m,[u,v],delta=false){
   const {k,ox,oy,xs,ys,vertices,cols,cut}=m
   const x=u*k+ox,y=v*k+oy
   let i=nearest(xs,x),j=nearest(ys,y)
@@ -449,6 +452,7 @@ async function createHead(canvas,overlay){
   const a=at(i,j),b=at(i+1,j),c=at(i,j+1),d=at(i+1,j+1)
   const mix=key=>tx+ty<=1?a[key]*(1-tx-ty)+b[key]*tx+c[key]*ty:
    d[key]*(tx+ty-1)+b[key]*(1-ty)+c[key]*(1-tx)
+  if(delta)return [mix('x')+mix('rigX')-mix('s')*m.w,mix('y')+mix('rigY')-mix('t')*m.h]
   return [mix('x'),mix('y')]
  }
  // Jeder Drehpunkt wirkt einmal auf seinen ganzen Ast. Überlappende
@@ -618,7 +622,43 @@ async function createHead(canvas,overlay){
    const {kind,driver,angle,parent}=p.nodes[i]
    return angles[i]??=rotation(parent)+(kind==='joint'?drivers[driver]*angle*Math.PI/180:0)
   }
+  const torsoPoints=bones?[...bones.shoulders,bones.neck[0],bones.sternum]:[]
+  function dockShift(id){
+   const h=controlsById.get(id)
+   if(!h)return
+   const [u,v]=bindings[id]||locationOf(h,isNora)
+   if(!id.startsWith('body')&&id!=='neck'){
+    if(bindings[id])return projected(m,[u,v],true)
+    return at(locationOf(h,isNora),true)
+   }
+   const source=id==='neck'?(bones?.neck[1]||[neckX*k+ox,neckY*k+oy]):torsoPoints[+id[4]]
+   if(source)return [source[0]-u*k-ox,source[1]-v*k-oy]
+  }
   function applyTools(){
+   // Erst alle Quellen am unveränderten Rig ablesen. Ein Ast darf weder
+   // seine eigene Quelle treiben noch die Bewegung zweimal addieren.
+   if(!p.editing&&p.nodes.some(node=>node.dock)){
+    const shifts=p.nodes.map(n=>n.dock&&dockShift(n.dock))
+    const offsets=new Map()
+    shifts.forEach((delta,index)=>{
+     if(!delta)return
+     const limit=p.nodes[index].radius*.32
+     for(const {v,weight} of m.effects(index)){
+      let offset=offsets.get(v)
+      if(!offset)offsets.set(v,offset={weight:0,x:0,y:0})
+      const x=delta[0]-(v.x+v.rigX-v.s*w),y=delta[1]-(v.y+v.rigY-v.t*h)
+      const gain=weight*Math.min(1,limit/(Math.hypot(x,y)||1))
+      offset.weight+=weight
+      offset.x+=gain*x
+      offset.y+=gain*y
+     }
+    })
+    for(const [v,{x,y,weight}] of offsets){
+     const total=Math.max(1,weight)
+     v.rigX+=x/total
+     v.rigY+=y/total
+    }
+   }
    p.nodes.forEach(({kind,parent},index)=>{
     if(kind!=='joint')return
     // Der Vorgänger hat das Segment bereits gedreht. Nur die zusätzliche
@@ -631,8 +671,8 @@ async function createHead(canvas,overlay){
      v.rigY+=weight*(s*x+c*y)
     }
    })
-   p.nodes.forEach(({kind},index)=>{
-    if(kind!=='pin')return
+   p.nodes.forEach(({kind,dock},index)=>{
+    if(kind!=='pin'||dock)return
     for(const {v,weight} of m.effects(index)){
      v.neckFreedom*=1-weight
      v.rigX*=1-weight
@@ -690,13 +730,19 @@ async function createHead(canvas,overlay){
   render.radiusGrip=null
   if(!p.showRig&&!Object.values(layers).some(Boolean))return
   // Für Nora zuerst die realen Positionen aus ihrem eigenen 65×65-Netz abfragen.
-  function at([u,v,side]){
+  function at([u,v,side],delta=false){
    let x=u*k+ox,y=v*k+oy
    if(isNora)[x,y]=nora.point(x,y)
    const col=nearest(m.xs,x)
    let row=nearest(m.ys,y)
    if(!isNora&&side)row=m.cut+(side>0?1:0)
    const best=m.vertices[row*m.cols+col]
+   // Die Lippennaht ist bereits im Ruhebild gekrümmt. Nur den Weg
+   // gegenüber der Textur übernehmen, sonst zieht der Mund schon in Ruhe.
+   if(delta)return [
+    (best.x+best.rigX-best.s*w)+(x-(u*k+ox)),
+    (best.y+best.rigY-best.t*h)+(y-(v*k+oy))
+   ]
    if(!isNora&&side)y=best.t*h
    const dx=x-best.s*w,dy=y-best.t*h
    return depth?[best.x+dx*scale*co,best.y+scale*(dy*ce-dx*so*se)]:[best.x+dx,best.y+dy]
@@ -716,7 +762,9 @@ async function createHead(canvas,overlay){
    pen.fillStyle=color;pen.fill()
    pen.strokeStyle='#151712';pen.lineWidth=1.6*k;pen.stroke()
   }
-  const faceEdit=p.showRig&&p.mode==='face',gridEdit=p.showRig&&p.mode==='grid'
+  const custom=p.showRig&&p.mode==='custom'&&!depth
+  const faceEdit=p.showRig&&(p.mode==='face'||custom)
+  const gridEdit=p.showRig&&(p.mode==='grid'||custom&&(p.keepGrid||layers.net))
   const camera=([x,y,z])=>depth?reference(x,y,z):[x,y]
   const pivot=depth&&p.placing?grip('neck',[561,691]):
    bones?camera(bones.neck[1]):camera([neckX*k+ox,neckY*k+oy,0])
@@ -763,8 +811,12 @@ async function createHead(canvas,overlay){
    path([root[0],root[2],root[1]],'#fbe5b9',4)
    if(bones)path([root[2],camera(bones.sternum)],'#fbe5b9',4)
    for(const q of root)dot(q,'#ffce67',10)
+   if(bones){
+    dot(camera(bones.sternum),'#ffce67',10)
+    if(faceEdit)torsoGrips.forEach((handle,i)=>register(handle,camera(torsoPoints[i])))
+   }
   }
-  if(layers.rig&&bones&&!p.showRig){
+  if(layers.rig&&bones){
    const project=q=>camera(bones.head(q))
    const mint='#96f6da',gold='#ffac64'
    const neckLine=bones.neck.map(camera)
@@ -790,7 +842,8 @@ async function createHead(canvas,overlay){
    path([jaw[2],teeth[1]],gold,4)
    for(const pt of jaw)dot(pt,gold,7)
    dot(teeth[0],mint,6);dot(teeth[1],gold,6)
-  }else if(layers.rig||faceEdit){
+  }
+  if(faceEdit||layers.rig&&!bones){
    const jaw=[grip('f0',hinges[0]),at([441,603]),grip('f9',[561,674]),at([682,603]),grip('f3',hinges[1])]
    path(jaw,'#ffb24a',4)
    for(const j of [0,2,4])dot(jaw[j],'#ffb24a',10)
@@ -800,9 +853,31 @@ async function createHead(canvas,overlay){
    path([head,grip('f4',[568,481])],'#ff966b',5)
    for(const q of [head,pivot])dot(q,'#ffce67',10)
   }
+  const earPoints=isNora?noraEars:ears
+  if(faceEdit||layers.points){
+   for(const i of [0,2])path([grip('f'+(14+i),earPoints[i]),grip('f'+(15+i),earPoints[i+1])],'#78d8ff',2.4)
+  }
+  if(faceEdit){
+   for(const h of handles){
+    const gold=['head','neck','f0','f3','f9'].includes(h.id)
+    target(h,position(h),gold?'#ffce67':ears.includes(h.point)?'#78d8ff':'#acff81',gold?10:9)
+   }
+   if(!p.editing&&!bindings.f12)dot(at(anchors[13]),'#acff81',7)
+  }else{
+   if(layers.points){
+    for(const h of handles)if(h.id.startsWith('f'))dot(position(h),ears.includes(h.point)?'#78d8ff':'#acff81',7)
+    if(!bindings.f12)dot(at(anchors[13]),'#acff81',7)
+   }
+   if(!p.showRig){
+    for(const h of handles){
+     if(layers.points&&h.id.startsWith('f')||layers.rig&&['head','neck','f0','f3','f9'].includes(h.id)){
+      register(h,position(h))
+     }
+    }
+   }
+  }
   if(layers.rig||p.showRig||layers.points){
    const centers=p.nodes.map(node=>p.editing&&!depth?[node.x,node.y]:at([(node.x-ox)/k,(node.y-oy)/k]))
-   const custom=p.showRig&&p.mode==='custom'&&!depth
    const link=p.link
    function bone(a,b,color){
     path([a,b],'#101614d9',9)
@@ -813,12 +888,25 @@ async function createHead(canvas,overlay){
     const x=a[0]+.58*dx,y=a[1]+.58*dy
     path([[x-ux-.65*uy,y-uy+.65*ux],[x,y],[x-ux+.65*uy,y-uy-.65*ux]],color,4)
    }
-   p.nodes.forEach(({parent},i)=>{
+   function dockAt(id){
+    const h=controlsById.get(id)
+    if(!h)return
+    if(!id.startsWith('body'))return position(h)
+    const q=torsoPoints[+id[4]]
+    if(q)return camera(q)
+   }
+   p.nodes.forEach(({parent,dock},i)=>{
+    const anchor=dock&&dockAt(dock)
+    if(anchor){
+     bone(anchor,centers[i],'#96f6da')
+     dot(anchor,'#96f6da',7)
+    }
     if(parent!=null)bone(centers[parent],centers[i],custom&&[i,parent].includes(p.chosen)?'#c0f582':'#daeee9')
    })
    if(link){
     pen.setLineDash([12*k,8*k])
-    bone(centers[link.from],centers[link.to]||[link.x,link.y],link.error?'#ff8b89':'#c0f582')
+    if(link.dock)bone(dockAt(link.dock),centers[link.from],'#96f6da')
+    else bone(centers[link.from],centers[link.to]||[link.x,link.y],link.error?'#ff8b89':'#c0f582')
     pen.setLineDash([])
    }
    p.nodes.forEach((node,index)=>{
@@ -845,27 +933,12 @@ async function createHead(canvas,overlay){
     pen.textAlign='center';pen.textBaseline='middle';pen.fillText(index+1,x,y)
    })
   }
-  const earPoints=isNora?noraEars:ears
-  if(faceEdit||layers.points){
-   for(const i of [0,2])path([grip('f'+(14+i),earPoints[i]),grip('f'+(15+i),earPoints[i+1])],'#78d8ff',2.4)
-  }
-  if(faceEdit){
-   for(const h of handles){
-    const gold=['head','neck','f0','f3','f9'].includes(h.id)
-    target(h,position(h),gold?'#ffce67':ears.includes(h.point)?'#78d8ff':'#acff81',gold?10:9)
-   }
-   if(!p.editing&&!bindings.f12)dot(at(anchors[13]),'#acff81',7)
-  }else{
-   if(layers.points){
-    for(const h of handles)if(h.id.startsWith('f'))dot(position(h),ears.includes(h.point)?'#78d8ff':'#acff81',7)
-    if(!bindings.f12)dot(at(anchors[13]),'#acff81',7)
-   }
-   if(!p.showRig){
-    for(const h of handles){
-     if(layers.points&&h.id.startsWith('f')||layers.rig&&['head','neck','f0','f3','f9'].includes(h.id)){
-      register(h,position(h))
-     }
-    }
+  const highlight=p.link?.dock||p.hoverDock
+  if(highlight){
+   const t=render.targets.find(t=>t.id===highlight)
+   if(t){
+    pen.beginPath();pen.arc(t.x,t.y,19*k,0,Math.PI*2)
+    pen.strokeStyle='#96f6da';pen.lineWidth=4*k;pen.stroke()
    }
   }
   if(!bindings.f12&&((faceEdit&&!p.editing)||(!p.showRig&&layers.points)))register(handles[12],at(anchors[13]))

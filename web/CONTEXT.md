@@ -12,9 +12,9 @@
 - schaedel.js glättet die Kopfrotation auf der 25-Hz-Spur. Kieferwinkel und Lippenspalt getrennt halten.
 - live.js nutzt lokale deutsche Stimmen. Wortmeldungen korrigieren die Schätzung. Sprünge starten am Wortanfang.
 - spur.js zeigt IPA nur für kuratierte Paare. Serena-Aufnahmen nutzen CTC-Buchstabenanker (ß belegt zwei). Live zählt ß als ein Zeichen.
-- Die Halskette sitzt auf dem Brustkorb. torsoPose folgt der Medienzeit. Haut und Körperplatte teilen denselben Versatz. PNG-Platten als gleich große 4∶5-Vollbilder im Ghoul-Ausschnitt, Kopf und Vorderhaar mit Alpha.
-- studio.js speichert Griffgrößen und Rig-Punkte im Browser. Koordinaten in Porträtpixeln, parent ist ein Index pro Figur. Die separate Augenuhr läuft nur außerhalb der Wiedergabe.
-- kopf.js nutzt gemeinsame Griffe für Anzeige und Trefferprüfung. Korrekturen speichern je Punkt dx/dy in Porträtpixeln für das Ruhebild und zusätzlich für die volle Mundöffnung.
+- Die Halskette sitzt auf dem Brustkorb. torsoPose folgt der Medienzeit. Haut und Körperplatte teilen den Versatz. PNG-Platten als 4∶5-Vollbilder, Kopf und Vorderhaar mit Alpha.
+- Rig-Punkte in Porträtpixeln je Figur speichern. parent ist ein Punktindex, dock eine feste Griff-ID. Beides schließt sich aus. Die Augenuhr läuft nur außerhalb der Wiedergabe.
+- Anzeige und Treffer nutzen dieselben Griffe. Korrekturen speichern dx/dy für Ruhe und volle Öffnung in Porträtpixeln.
 - Die Lippennaht hat einen gemeinsamen Griff für beide Kanten. Die Halsachse ändert die Rotation, die Schultermarken folgen dem Ghoul-Brustkorb.
 
 - qwen.js richtet neue Texte vor dem Start über /align am gepufferten Ton aus. Sofortstart und Rückfall schätzen die Zeiten. CTC expandiert ß.
