@@ -124,7 +124,12 @@ async function createNora(canvas,profile){
  const openPhotos=samples.filter(s=>s.gap>=8&&s.width>=rest.width)
  openPhotos.push(wide)
  const unit=v=>Math.max(0,Math.min(1,v))
- speak.transfer=({gap,width,brow=0,tilt=0})=>{
+ // Position des n?chstgelegenen Netzpunktes samt lokalem Versatz f?r Diagnoseebenen.
+ speak.point=(x,y)=>{
+  const i=2*(65*Math.round(unit(y/512)*64)+Math.round(unit(x/512)*64))
+  return [x+target[i]-rest.xy[i],y+target[i+1]-rest.xy[i+1]]
+ }
+ speak.transfer=({gap,width,brow=0,tilt=0,chin=1,cheek=1,corner=0,round=0})=>{
   gap=Math.max(0,Math.min(wide.gap,gap))
   width=Math.max(rest.width-15,Math.min(rest.width+12,width))
   const next=stops.findIndex((s,i)=>i>0&&gap<=s.gap)
@@ -141,8 +146,11 @@ async function createNora(canvas,profile){
     const pose=a.xy[j]+f*(b.xy[j]-a.xy[j])
     target[j]=rest.xy[j]+lower*(pose-rest.xy[j])
    }
-   target[i]+=lips*spread*x
-   target[i+1]+=lips*tilt*x/43-forehead*brow
+   const jaw=unit((y-10)/44)
+   const gain=1+(1-lips)*((1-jaw)*(cheek-1)+jaw*(chin-1))*unit((y+70)/40)
+   for(let j=i;j<=i+1;j++)target[j]=rest.xy[j]+gain*(target[j]-rest.xy[j])
+   target[i]+=lips*(spread-round*.085)*x
+   target[i+1]+=lips*(tilt*x/43-corner*Math.abs(x)/43)-forehead*brow
   }
   draw(best)
  }

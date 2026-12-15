@@ -81,6 +81,7 @@ footer{color:var(--muted);font-size:14px;line-height:1.6;margin:16px 0}
 </main>
 <script src="../daten/nora.js"></script>
 <script src="nora.js"></script>
+<script src="tracking.js"></script>
 <script>
 const $=s=>document.querySelector(s)
 const source=$('#original'), mesh=$('#mesh').getContext('2d')
@@ -94,55 +95,7 @@ let renderer,tracker,connections,active,toolsReady
 async function setup(){
  renderer=await createNora($('#result'),noraProfile)
  renderer.transfer({gap:0,width:neutral})
- const local='../_tools/transfer/node_modules/@mediapipe/tasks-vision'
- const remote='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21'
- const installed=!standalone&&
-  (await fetch(local+'/vision_bundle.mjs',{method:'HEAD'})).ok&&
-  (await fetch('../_tools/face_landmarker.task',{method:'HEAD'})).ok
- const base=installed?local:remote
- const model=installed?'../_tools/face_landmarker.task':
-  'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'
- const {FaceLandmarker,FilesetResolver}=await import(base+'/vision_bundle.mjs')
- connections=FaceLandmarker
- const vision=await FilesetResolver.forVisionTasks(new URL(base+'/wasm',location.href).href)
- // Unabhängige Bilder, damit ein Clipwechsel keinen Zustand vom vorherigen Gesicht erbt.
- tracker=await FaceLandmarker.createFromOptions(vision,{
-  baseOptions:{modelAssetPath:model},runningMode:'IMAGE',numFaces:1,
-  outputFaceBlendshapes:true
- })
-}
-
-function measure(result,w,h){
- const face=result.faceLandmarks[0]
- if(!face)return null
- const xy=new Float32Array(face.length*2)
- face.forEach(({x,y},i)=>{xy[2*i]=x*w;xy[2*i+1]=y*h})
- const dx=(a,b)=>xy[b*2]-xy[a*2],dy=(a,b)=>xy[b*2+1]-xy[a*2+1]
- const x=dx(33,263),y=dy(33,263),distance=Math.hypot(x,y)
- if(distance<8)return null
- // Senkrecht und parallel zur Augenachse, in Pixeln von Noras 512er Porträt.
- const scale=145/(distance*distance)
- const vertical=(a,b)=>(dy(a,b)*x-dx(a,b)*y)*scale
- const gap=Math.max(0,vertical(13,14))
- const width=(dx(61,291)*x+dy(61,291)*y)*scale
- const tilt=vertical(61,291)/2
- const brow=result.faceBlendshapes[0].categories.find(c=>c.categoryName==='browInnerUp').score
- return {xy,distance,gap,width,tilt,brow}
-}
-
-function calibrate(frames){
- const found=frames.filter(Boolean)
- if(!found.length)throw Error('Kein Gesicht erkannt. Wähle einen hellen, frontalen Clip.')
- const median=key=>found.map(f=>f[key]).sort((a,b)=>a-b)[Math.floor(found.length/2)]
- const width=median('width'),tilt=median('tilt'),brow=median('brow')
- // Keine Glättung über Erkennungslücken. Ein kurzer Verschluss bleibt geschlossen.
- frames.forEach((f,i)=>{
-  if(!f)return
-  const smooth=k=>((frames[i-1]||f)[k]+4*f[k]+(frames[i+1]||f)[k])/6
-  f.pose={gap:f.gap<1.6?0:smooth('gap'),width:smooth('width')-width,
-   tilt:clamp(smooth('tilt')-tilt,-4,4),brow:clamp((smooth('brow')-brow)*10,-4,7)}
- })
- return found.length
+ ;({tracker,connections}=await openTracker(standalone))
 }
 
 function drawSource(video,frame){
@@ -240,21 +193,6 @@ function connect(take){
  graph(frames)
  paint(0)
  $('fieldset').disabled=false
-}
-
-function wait(video,event,signal){
- return new Promise((resolve,reject)=>{
-  const listeners=new AbortController()
-  const opts={signal:listeners.signal}
-  function finish(error){
-   listeners.abort()
-   if(error)reject(error)
-   else resolve()
-  }
-  signal.addEventListener('abort',()=>finish(signal.reason),opts)
-  video.addEventListener(event,()=>finish(),opts)
-  video.addEventListener('error',()=>finish(Error('Video nicht lesbar. Versuche MP4 mit H.264.')),opts)
- })
 }
 
 // Unter file: darf WebGL eine benachbarte MP4 nicht lesen. Das Studio
