@@ -25,6 +25,11 @@ assets = {"/" + p.relative_to(ROOT).as_posix()
 assets.update("/ergebnis/" + name + ".mp4" for name in (
     "morgen-nora-kontakt", "morgen-nora-zahnlicht", "vergleich/morgen-nora-zahnlicht", "morgen-nora", "morgen-v8", "morgen-v10-vace", "vergleich/morgen-kiefer-v10",
     "baecker-v8", "baecker-v9-vace", "baecker-v10-vace", "mama-v10-vace", "bruecke-v8"))
+assets.update({"/web/transfer.html", "/lehrer/morgen.mp4", "/_tools/face_landmarker.task"})
+vision = "/_tools/transfer/node_modules/@mediapipe/tasks-vision/"
+assets.add(vision + "vision_bundle.mjs")
+assets.update(vision + "wasm/vision_wasm_" + mode + "internal." + ext
+              for mode in ("", "nosimd_") for ext in ("js", "wasm"))
 assets.update({"/mundstuhl.html", "/daten/sprecherin.webp", "/ergebnis/vergleich/lippenkante.png",
                "/ergebnis/vergleich/mundmasken.png", "/audio/qwen-de-a.wav", "/audio/qwen-de-b.wav"})
 
@@ -57,7 +62,9 @@ def render(text, movie=False, vace=False):
 
 
 class Studio(SimpleHTTPRequestHandler):
-    server_version = "Mundstuhl/9"
+    server_version = "Mundstuhl/10"
+    extensions_map = {**SimpleHTTPRequestHandler.extensions_map,
+                      ".mjs": "text/javascript", ".wasm": "application/wasm"}
 
     def send_head(self):
         if self.path == "/":
@@ -128,7 +135,7 @@ def ready(port):
     try:
         conn.request("HEAD", "/mundstuhl.html")
         response = conn.getresponse()
-        return response.status == 200 and response.getheader("Server", "").startswith("Mundstuhl/9 ")
+        return response.status == 200 and response.getheader("Server", "").startswith("Mundstuhl/10 ")
     except (OSError, http.client.HTTPException):
         return False
     finally:

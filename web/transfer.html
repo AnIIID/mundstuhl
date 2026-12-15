@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Video → Nora · Mundstuhl</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;padding:0 3vw 32px;max-width:1536px;background:#141618;color:#faf6ec;font:15px system-ui;--lime:#c5ed97;--line:#393d40;--muted:#b6babd}
+header,section,nav,figcaption,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{padding:18px 0;border-bottom:1px solid var(--line);justify-content:space-between}
+a{color:inherit;text-decoration:none}
+a:hover{color:var(--lime)}
+header a{font:24px Georgia;letter-spacing:-.03em}
+header span,small,output{font:13px ui-monospace,monospace;font-variant-numeric:tabular-nums;color:var(--muted)}
+section{justify-content:space-between;margin:24px 0 16px}
+h1{font:normal clamp(30px,3vw,46px) Georgia;letter-spacing:-.04em;margin:0}
+em{font-style:normal;color:var(--lime)}
+button,select{cursor:pointer;background:#24282b;border:1px solid #494d50;border-radius:8px;color:inherit;padding:9px 14px;font:inherit}
+button:hover:enabled,select:hover{border-color:var(--lime)}
+.primary{background:var(--lime);color:#141618;border-color:transparent;font-weight:600}
+button:disabled{opacity:.55;cursor:default}
+#views{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+figure{margin:0;min-width:0}
+figcaption{padding:12px 0}
+figcaption small{color:#93999b}
+figure:last-child figcaption,figure:last-child small,output{color:var(--lime)}
+canvas,img{display:block;width:100%;height:auto;background:#0d1011;border-radius:10px}
+#result{outline:1px solid var(--lime)}
+#notice{min-height:1.6em;margin:10px 0;color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+#notice[data-error]{color:#ffb586}
+fieldset{padding:16px;margin:0;border:1px solid var(--line);border-radius:12px;min-width:0;background:#1a1d1f}
+#play{min-width:100px}
+#clock{margin-left:auto}
+#track{height:64px;position:relative;margin:15px 0}
+#curve{height:100%;border-radius:5px}
+#seek{position:absolute;inset:0;width:100%;height:100%;appearance:none;background:transparent;margin:0;cursor:ew-resize}
+#seek::-webkit-slider-thumb{appearance:none;background:var(--lime);width:3px;height:64px}
+#seek::-moz-range-thumb{background:var(--lime);width:3px;height:64px;border:none}
+[for=gain]{margin-left:auto;display:flex;align-items:center;gap:10px}
+#gain{width:125px;accent-color:var(--lime)}
+#amount{min-width:5ch;text-align:right}
+footer{color:var(--muted);font-size:14px;line-height:1.6;margin:16px 0}
+@media(max-width:850px){
+ #views{grid-template-columns:repeat(2,1fr);gap:6px}
+ section{margin:12px 0 4px}header{padding:10px 0}
+ figcaption{padding:6px 0;font-size:14px;gap:6px}
+ button,select{padding:8px;font-size:14px}
+ fieldset{padding:10px}#track{margin:10px 0}
+ #clock,[for=gain]{margin-left:0}#gain{flex:1}
+ [for=gain]{width:100%}#notice{font-size:13px}
+}
+</style>
+<header><a href="../mundstuhl.html">← Mundstuhl</a><span>EXPERIMENT / 25 Hz</span></header>
+<main>
+<section>
+<h1>Video <em>→</em> Nora</h1>
+<nav><button id="demo">Beispiel laden</button>
+<button id="pick" class="primary">Eigenes Video wählen</button><input id="file" type="file" accept="video/*" hidden></nav>
+</section>
+<div id="views">
+<figure><figcaption><small>01</small> Vorlage</figcaption><canvas id="original" width="512" height="512"></canvas></figure>
+<figure><figcaption><small>02</small> Gesichtsnetz</figcaption><canvas id="mesh" width="512" height="512"></canvas></figure>
+<figure><figcaption><small>03</small> Nora in Ruhe</figcaption><img id="portrait" width="512" height="512" alt="Unbewegtes Porträt von Nora"></figure>
+<figure><figcaption><small>04</small> Übertragung</figcaption><canvas id="result" width="512" height="512"></canvas></figure>
+</div>
+<p role="status" id="notice">MediaPipe wird geladen …</p>
+<fieldset disabled aria-label="Wiedergabe">
+<div class="row">
+<button id="play" class="primary">▶ Start</button>
+<button id="back" aria-label="Ein Bild zurück">−1</button><button id="next" aria-label="Ein Bild vor">+1</button>
+<select id="speed" aria-label="Tempo"><option value=".25">0,25×</option><option value=".5">0,5×</option><option value="1" selected>1×</option></select>
+<output id="clock"></output>
+</div>
+<div id="track"><canvas id="curve" width="1600" height="90"></canvas><input id="seek" type="range" min="0" value="0" step="1" aria-label="Bild wählen"></div>
+<div class="row"><small>LIPPENÖFFNUNG</small><output id="values"></output>
+<label for="gain">Stärke <input type="range" id="gain" min="0" max="150" value="100" step="5"><output id="amount">100 %</output></label></div>
+</fieldset>
+<footer>Am besten funktioniert ein kurzer Clip mit einem Gesicht von vorn. Die Auswertung läuft im Browser. Dein Video bleibt auf diesem Gerät.</footer>
+</main>
+<script src="../daten/nora.js"></script>
+<script src="nora.js"></script>
+<script>
+const $=s=>document.querySelector(s)
+const source=$('#original').getContext('2d'), mesh=$('#mesh').getContext('2d')
+const portrait=$('#portrait'),seek=$('#seek'),notice=$('#notice')
+portrait.src=noraProfile.portrait
+const fps=25, neutral=noraProfile.samples[0][1]
+const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
+let renderer,tracker,connections,active,toolsReady
+
+async function setup(){
+ renderer=await createNora($('#result'),noraProfile)
+ renderer.transfer({gap:0,width:neutral})
+ const local='../_tools/transfer/node_modules/@mediapipe/tasks-vision'
+ const remote='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21'
+ const installed=location.protocol!=='file:'&&
+  (await fetch(local+'/vision_bundle.mjs',{method:'HEAD'})).ok&&
+  (await fetch('../_tools/face_landmarker.task',{method:'HEAD'})).ok
+ const base=installed?local:remote
+ const model=installed?'../_tools/face_landmarker.task':
+  'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'
+ const {FaceLandmarker,FilesetResolver}=await import(base+'/vision_bundle.mjs')
+ connections=FaceLandmarker
+ const vision=await FilesetResolver.forVisionTasks(new URL(base+'/wasm',location.href).href)
+ // Unabhängige Bilder, damit ein Clipwechsel keinen Zustand vom vorherigen Gesicht erbt.
+ tracker=await FaceLandmarker.createFromOptions(vision,{
+  baseOptions:{modelAssetPath:model},runningMode:'IMAGE',numFaces:1,
+  outputFaceBlendshapes:true
+ })
+}
+
+function measure(result,w,h){
+ const face=result.faceLandmarks[0]
+ if(!face)return null
+ const xy=new Float32Array(face.length*2)
+ face.forEach(({x,y},i)=>{xy[2*i]=x*w;xy[2*i+1]=y*h})
+ const dx=(a,b)=>xy[b*2]-xy[a*2],dy=(a,b)=>xy[b*2+1]-xy[a*2+1]
+ const x=dx(33,263),y=dy(33,263),distance=Math.hypot(x,y)
+ if(distance<8)return null
+ // Senkrecht und parallel zur Augenachse, in Pixeln von Noras 512er Porträt.
+ const scale=145/(distance*distance)
+ const vertical=(a,b)=>(dy(a,b)*x-dx(a,b)*y)*scale
+ const gap=Math.max(0,vertical(13,14))
+ const width=(dx(61,291)*x+dy(61,291)*y)*scale
+ const tilt=vertical(61,291)/2
+ const brow=result.faceBlendshapes[0].categories.find(c=>c.categoryName==='browInnerUp').score
+ return {xy,distance,gap,width,tilt,brow}
+}
+
+function calibrate(frames){
+ const found=frames.filter(Boolean)
+ if(!found.length)throw Error('Kein Gesicht erkannt. Wähle einen hellen, frontalen Clip.')
+ const median=key=>found.map(f=>f[key]).sort((a,b)=>a-b)[Math.floor(found.length/2)]
+ const width=median('width'),tilt=median('tilt'),brow=median('brow')
+ // Keine Glättung über Erkennungslücken. Ein kurzer Verschluss bleibt geschlossen.
+ frames.forEach((f,i)=>{
+  if(!f)return
+  const smooth=k=>((frames[i-1]||f)[k]+4*f[k]+(frames[i+1]||f)[k])/6
+  f.pose={gap:f.gap<1.6?0:smooth('gap'),width:smooth('width')-width,
+   tilt:clamp(smooth('tilt')-tilt,-4,4),brow:clamp((smooth('brow')-brow)*10,-4,7)}
+ })
+ return found.length
+}
+
+function drawSource(video,frame){
+ const w=video.videoWidth,h=video.videoHeight
+ const size=frame?Math.min(w,h,frame.distance*3.55):Math.min(w,h)
+ const x=frame?clamp(frame.xy[336]-size/2,0,w-size):(w-size)/2
+ const y=frame?clamp(frame.xy[337]-size*.47,0,h-size):(h-size)/2
+ source.drawImage(video,x,y,size,size,0,0,512,512)
+ mesh.clearRect(0,0,512,512)
+ if(!frame)return
+ const p=frame.xy
+ function lines(edges,color,width){
+  mesh.beginPath()
+  for(const {start,end} of edges){
+   mesh.moveTo((p[start*2]-x)*512/size,(p[start*2+1]-y)*512/size)
+   mesh.lineTo((p[end*2]-x)*512/size,(p[end*2+1]-y)*512/size)
+  }
+  mesh.strokeStyle=color
+  mesh.lineWidth=width
+  mesh.stroke()
+ }
+ lines(connections.FACE_LANDMARKS_TESSELATION,'#53716a',1)
+ lines(connections.FACE_LANDMARKS_CONTOURS,'#b4d2c9',1.8)
+ lines(connections.FACE_LANDMARKS_LIPS,'#c5ed97',3.5)
+}
+
+function graph(frames){
+ const g=$('#curve').getContext('2d'),step=g.canvas.width/frames.length
+ g.clearRect(0,0,g.canvas.width,90)
+ frames.forEach((f,i)=>{
+  const y=f?Math.max(3,86-2.5*f.pose.gap):0
+  g.fillStyle=f?'#689888':'#b56645'
+  g.fillRect(i*step,y,Math.max(1,step-1),89-y)
+ })
+}
+
+function paint(index){
+ const {video,frames}=active
+ const frame=frames[index],gain=+$('#gain').value/100
+ const pose=frame?.pose??{gap:0,width:0,tilt:0,brow:0}
+ drawSource(video,frame)
+ renderer.transfer({gap:pose.gap*gain,width:neutral+pose.width*gain,
+  tilt:pose.tilt*gain,brow:pose.brow*gain})
+ seek.value=index
+ $('#clock').value='Bild '+(index+1)+' / '+frames.length+' · '+(index/fps).toFixed(2)+' s'
+ $('#values').value=frame?pose.gap.toFixed(1)+' px · normiert':'Kein Gesicht'
+ $('#amount').value=$('#gain').value+' %'
+}
+
+// Ein gemeinsames Video gibt Bild und Ton vor. Auch beim Spulen erst das dekodierte Bild zeigen.
+function connect(take){
+ const {video,frames}=take
+ const index=t=>clamp(Math.floor(t*fps+1e-4),0,frames.length-1)
+ const refresh=()=>{
+  if(active===take&&!video.seeking)paint(index(video.currentTime))
+ }
+ function jump(i){
+  video.pause()
+  video.currentTime=clamp(i,0,frames.length-1)/fps
+ }
+ let callback
+ function tick(_,info){
+  if(active!==take||video.paused)return
+  if(!video.seeking)paint(index(info?.mediaTime??video.currentTime))
+  schedule()
+ }
+ function schedule(){
+  callback=video.requestVideoFrameCallback?video.requestVideoFrameCallback(tick):requestAnimationFrame(tick)
+ }
+ video.onplay=()=>{
+  $('#play').textContent='Ⅱ Pause'
+  schedule()
+ }
+ video.onpause=()=>{
+  if(video.cancelVideoFrameCallback)video.cancelVideoFrameCallback(callback)
+  else cancelAnimationFrame(callback)
+  if(active===take)$('#play').textContent='▶ Start'
+ }
+ video.onseeked=refresh
+ video.onended=refresh
+ $('#play').onclick=()=>{
+  if(!video.paused)return video.pause()
+  video.play().catch(e=>{if(e.name!=='AbortError')notice.textContent=e.message})
+ }
+ $('#back').onclick=()=>jump(+seek.value-1)
+ $('#next').onclick=()=>jump(+seek.value+1)
+ seek.oninput=()=>jump(+seek.value)
+ $('#gain').oninput=()=>{if(!video.seeking)paint(+seek.value)}
+ $('#speed').onchange=()=>video.playbackRate=+$('#speed').value
+ video.playbackRate=+$('#speed').value
+ seek.max=frames.length-1
+ graph(frames)
+ paint(0)
+ $('fieldset').disabled=false
+}
+
+function wait(video,event,signal){
+ return new Promise((resolve,reject)=>{
+  const listeners=new AbortController()
+  const opts={signal:listeners.signal}
+  function finish(error){
+   listeners.abort()
+   if(error)reject(error)
+   else resolve()
+  }
+  signal.addEventListener('abort',()=>finish(signal.reason),opts)
+  video.addEventListener(event,()=>finish(),opts)
+  video.addEventListener('error',()=>finish(Error('Video nicht lesbar. Versuche MP4 mit H.264.')),opts)
+ })
+}
+
+async function load(file){
+ active?.controller.abort()
+ active?.video.pause()
+ if(active?.url)URL.revokeObjectURL(active.url)
+ const video=document.createElement('video')
+ video.playsInline=true
+ video.preload='auto'
+ const controller=new AbortController(),{signal}=controller
+ const take=active={video,controller,frames:[]}
+ const name=file?file.name:'Guten Morgen · LatentSync'
+ $('fieldset').disabled=true
+ $('#play').textContent='▶ Start'
+ $('#values').value=$('#clock').value=''
+ seek.value=0
+ graph([])
+ mesh.clearRect(0,0,512,512)
+ source.clearRect(0,0,512,512)
+ renderer?.transfer({gap:0,width:neutral})
+ delete notice.dataset.error
+ notice.textContent='Video und Gesichtsmodell werden geladen …'
+ try{
+  await (toolsReady??=setup().catch(e=>{
+   toolsReady=null
+   throw Error('Gesichtsmodell oder WebGL 2 nicht verfügbar. '+e.message)
+  }))
+  signal.throwIfAborted()
+  let src='../lehrer/morgen.mp4'
+  if(file||location.protocol!=='file:'){
+   const blob=file||await fetch(src,{signal}).then(r=>{
+    if(!r.ok)throw Error('Beispiel fehlt. Wähle ein eigenes Video.')
+    return r.blob()
+   })
+   signal.throwIfAborted()
+   src=take.url=URL.createObjectURL(blob)
+  }
+  video.src=src
+  await wait(video,'loadeddata',signal)
+  if(!video.videoWidth||!Number.isFinite(video.duration)||!video.duration)
+   throw Error('Bitte ein Video mit bekannter Länge wählen.')
+  const count=Math.ceil(video.duration*fps-1e-6)
+  const {frames}=take
+  async function go(t){
+   video.currentTime=t
+   await wait(video,'seeked',signal)
+  }
+  for(let i=0;i<count;i++){
+   if(i)await go(i/fps)
+   const frame=measure(tracker.detect(video),video.videoWidth,video.videoHeight)
+   frames.push(frame)
+   if(i%5===0){
+    drawSource(video,frame)
+    notice.textContent=name+' · Vermesse Bild '+(i+1)+' / '+count
+   }
+  }
+  const found=calibrate(frames)
+  await go(0)
+  connect(take)
+  notice.textContent=name+' · Gesicht in '+found+' von '+count+' Bildern erkannt'+
+   (found<count?' · Orange markiert Aussetzer mit ruhendem Mund.':'')
+ }catch(e){
+  if(signal.aborted)return
+  notice.dataset.error=''
+  notice.textContent=e.message
+ }
+}
+$('#demo').onclick=()=>load()
+$('#pick').onclick=()=>$('#file').click()
+$('#file').onchange=e=>{
+ const file=e.target.files[0]
+ if(file)load(file)
+ e.target.value=''
+}
+load()
+</script>
+</html>

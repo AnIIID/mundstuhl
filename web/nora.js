@@ -118,6 +118,11 @@ async function createNora(canvas,profile){
  // Nur eine Mundtextur je Bild. Keine Augenbewegung aus den Sprachfotos übernehmen.
  const rest=samples[0], wide=samples.reduce((a,b)=>a.gap>b.gap?a:b)
  const stops=[rest,shapes[profile.codes.indexOf('B')],shapes[profile.codes.indexOf('D')],wide]
+ // Nachmessung am gerenderten Porträt: Die Fotos bei 4–5 px landen nach
+ // der Verformung wieder im Verschluss. Die breiteren offenen Vorlagen
+ // erhalten den Spalt besser. Die tatsächliche Breite steuert das Netz.
+ const openPhotos=samples.filter(s=>s.gap>=8&&s.width>=rest.width)
+ openPhotos.push(wide)
  const unit=v=>Math.max(0,Math.min(1,v))
  speak.transfer=({gap,width,brow=0,tilt=0})=>{
   gap=Math.max(0,Math.min(wide.gap,gap))
@@ -125,8 +130,8 @@ async function createNora(canvas,profile){
   const next=stops.findIndex((s,i)=>i>0&&gap<=s.gap)
   const a=stops[next-1],b=stops[next],f=unit((gap-a.gap)/(b.gap-a.gap))
   const spread=width/(a.width+f*(b.width-a.width))-1
-  const score=s=>(gap-s.gap)**2+.12*(width-s.width)**2
-  const best=gap<1.6?rest:samples.reduce((p,q)=>score(p)<=score(q)?p:q)
+  const score=s=>Math.abs(gap-s.gap)
+  const best=gap<3?rest:openPhotos.reduce((p,q)=>score(p)<=score(q)?p:q)
   for(let i=0;i<target.length;i+=2){
    const x=rest.xy[i]-profile.center[0],y=rest.xy[i+1]-profile.center[1]
    const lower=unit((y+85)/50)

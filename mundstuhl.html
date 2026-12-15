@@ -167,6 +167,8 @@ body:has(#films[open]){overflow:hidden}
  #films header,#films footer{padding:6px;gap:4px}
  #films button{padding:6px 8px;font-size:13px}
 }
+.transferLink{color:#c5ed97;text-decoration:none;padding:7px 10px;font-size:14px}
+.transferLink:hover{text-decoration:underline}
 #openFilms{border-color:#c5ed97;color:#c5ed97}
 #openFilms:hover{color:#121416}
 #displayMode input[type=checkbox]{width:auto;margin:0 6px}
@@ -197,7 +199,7 @@ body{max-width:1240px}
 <button data-view="legacy" data-title="2D-Puppe · Foto 304">2D-Puppe</button>
 <button data-view="original" data-title="Originalvideo · unverändert">Original</button>
 </div>
-<button id="openFilms">▶ Filme &amp; Vergleich</button></header>
+<a class="transferLink" href="web/transfer.html">Video → Nora</a><button id="openFilms">▶ Filme &amp; Vergleich</button></header>
 <main><figure><div id="portrait"><canvas id="face" width="540" height="600"></canvas>
 <svg id="skeleton" viewBox="0 0 540 600" aria-hidden="true" fill="none" stroke-linejoin="round">
 <path id="skinLines" stroke="#adf8d7" stroke-opacity=".62" stroke-width=".58"/>
@@ -360,7 +362,7 @@ body{max-width:1240px}
 <dialog id="films" aria-label="Gerenderte Filme">
 <header><button id="libraryToggle" aria-controls="library">◧ Projekt</button>
 <strong>Mundstuhl</strong><output id="shotName"></output>
-<button id="closeFilms">Live-Studio</button><button id="inspectToggle" aria-controls="inspector">Details ◨</button></header>
+<a class="transferLink" href="web/transfer.html">Video → Nora</a><button id="closeFilms">Live-Studio</button><button id="inspectToggle" aria-controls="inspector">Details ◨</button></header>
 <div id="bench"><aside id="library"><small>01 / SZENE · NORA</small>
 <div id="noraTakes"><button data-take="profile-a">Gesichtsprofil · Morgen</button>
 <button data-take="profile-b">Gesichtsprofil · Wochenende</button>

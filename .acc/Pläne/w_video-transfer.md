@@ -1,7 +1,7 @@
 # Video auf Nora übertragen
 
 - [x] Noras WebGL-Netz aus normierten Mundmaßen steuern und Lippenkontakt sichern.
-- [ ] Video lokal mit MediaPipe vermessen und Vorlage, Netz, Porträt und Ergebnis zeitgleich im Studio zeigen.
+- [x] Video lokal mit MediaPipe vermessen und Vorlage, Netz, Porträt und Ergebnis zeitgleich im Studio zeigen.
 - [ ] Beispiel und Dateiauswahl, Spulen, erneutes Abspielen und die bestehende Nora-Ansicht im Browser prüfen.
 
 Vorgesehene Commits
