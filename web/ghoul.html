@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mundstuhl · Ghoul</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='8'%20fill='%23c0f582'/%3E%3Cpath%20fill='%23141716'%20d='M2%2014Q12%205%2016%2010Q20%205%2030%2014C24%2030%208%2030%202%2014Z'/%3E%3Cpath%20fill='%23fffbee'%20d='M7%2013L13%2012L11%2020ZM19%2012L25%2013L21%2020Z'/%3E%3Cpath%20fill='%23ff7868'%20d='M10%2022Q16%2017%2022%2022Q16%2026%2010%2022'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="studio.css?v=23">
+<link rel="stylesheet" href="studio.css?v=24">
 </head>
 <body>
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -63,13 +63,6 @@
     <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0 ↗</a>
    </details>
   </div>
-  <div id="recordings" class="block"><h2>Aufnahmen</h2>
-  <nav id="takes"></nav>
-  <button id="import"><svg><use href="#upload"/></svg>Video laden</button>
-  <input hidden type="file" id="file" accept="video/*">
-  <div id="preview"></div>
-  <small id="source"></small>
-  </div>
   <div id="voices" class="block"><h2><label for="voice">Stimme für neue Texte</label></h2>
   <select id="voice"><option value="">Stimmen laden …</option></select>
   <small id="voiceHint"></small>
@@ -82,11 +75,6 @@
    <label>Ohr links <output></output><input type="range" id="earLeft" min="-100" max="100" value="0"></label>
    <label>Ohr rechts <output></output><input type="range" id="earRight" min="-100" max="100" value="0"></label>
    <small>Ohren im Bild einzeln abstellen. Unter Rig → Gesicht kannst Du Ohrspitze und Läppchen ziehen.</small>
-  </div>
-  <div class="block" id="gazeControl">
-   <h2>Blick</h2>
-   <button id="trackEyes" aria-pressed="false">Mit Kamera folgen</button>
-   <small id="gazeState" role="status">Blick nach vorn. Die Kamera kann Deiner Augenposition lokal folgen. Kein Ton.</small>
   </div>
   <details id="eyeTuning" class="block">
    <summary>Augen feinjustieren</summary>
@@ -161,7 +149,11 @@
     <button id="detachNode">Verbindung trennen</button>
     <button id="deleteNode">Punkt entfernen</button>
    </div>
-   <span id="model">GHOUL</span><span id="hz">25 FPS</span>
+   <div id="gazeControl">
+   <button id="trackEyes" aria-pressed="false" aria-label="Blick mit Kamera" aria-describedby="gazeState" title="Kamera einschalten · lokale Blicksteuerung ohne Ton"><svg><use href="#film"/></svg></button>
+   <small id="gazeState" role="status">Blick nach vorn. Die Kamera kann Deiner Augenposition lokal folgen. Kein Ton.</small>
+  </div>
+   <span id="hz">25 FPS</span>
    <div id="viewTools" role="group" aria-label="Ansicht">
     <button id="photoView" aria-pressed="true">Porträt</button>
     <button id="depthView" aria-pressed="false" title="Netz räumlich untersuchen · zum Drehen ziehen">Relief</button>
@@ -175,6 +167,13 @@
    </div>
    <span id="viewHint">Mausrad zum Zoomen · Ziehen zum Verschieben</span>
   </div>
+  <div id="recordings" popover><h2>Aufnahmen</h2>
+  <nav id="takes"></nav>
+  <button id="import"><svg><use href="#upload"/></svg>Video laden</button>
+  <input hidden type="file" id="file" accept="video/*">
+  <div id="preview"></div>
+  <small id="source"></small>
+  </div>
   <div id="transport">
    <input type="range" id="seek" min="0" max="1" value="0" step=".001" aria-label="Abspielposition">
    <div class="row">
@@ -182,6 +181,7 @@
     <button id="back" title="Ein Bild zurück" aria-label="Ein Bild zurück"><svg class="flip"><use href="#step"/></svg></button>
     <button id="next" title="Ein Bild vor" aria-label="Ein Bild vor"><svg><use href="#step"/></svg></button>
     <output id="clock"></output>
+    <button id="playlist" popovertarget="recordings" aria-label="Aufnahmen" title="Aufnahmen und Video laden"><svg viewBox="0 0 24 24"><path d="M3 5h18M3 11h12M3 17h8m5-4v8l6-4z"/></svg><span>Aufnahmen</span></button>
     <button id="repeat" aria-label="Wiederholen" aria-pressed="false" title="Wiederholen"><svg><use href="#loop"/></svg></button>
     <select id="speed" aria-label="Tempo"><option value=".25">0,25×</option><option value=".5">0,5×</option><option value="1" selected>1×</option><option value="1.5">1,5×</option></select>
    </div>
@@ -302,6 +302,6 @@
 <script src="spur.js?v=19"></script>
 <script src="live.js"></script>
 <script src="qwen.js?v=20"></script>
-<script src="studio.js?v=25"></script>
+<script src="studio.js?v=26"></script>
 </body>
 </html>

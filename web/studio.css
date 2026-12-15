@@ -22,7 +22,7 @@ aside{background:var(--panel);width:clamp(225px,18vw,288px);padding:22px 18px 16
 #inspector{width:clamp(298px,23vw,370px);border-left:1px solid var(--line);padding-inline:20px}
 [hidden]{display:none!important}
 h1{font-size:17px;margin:0;font-weight:600;letter-spacing:-.4px}
-h2,#model,#hz{font:600 11px 'Segoe UI',sans-serif;color:var(--muted);letter-spacing:1.45px;text-transform:uppercase;margin:23px 0 12px}
+h2,#hz{font:600 11px 'Segoe UI',sans-serif;color:var(--muted);letter-spacing:1.45px;text-transform:uppercase;margin:23px 0 12px}
 h2:first-child{margin-top:0}
 h2 output{float:right;letter-spacing:.5px;color:var(--lime)}
 .avatars,#tabs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -46,8 +46,8 @@ section{min-width:0;flex:1;display:flex;flex-direction:column}
 .stage{background:radial-gradient(ellipse at center,#252b20a8,transparent 71%),radial-gradient(#30342f 0.8px,transparent 1px) center/18px 18px,#101211;flex:1;min-height:0;display:grid;place-items:center;position:relative;overflow:hidden}
 #portrait{position:absolute;inset:18px 20px}
 canvas{position:absolute;width:100%;height:100%;object-fit:contain}
-#model,#hz{position:absolute;margin:0;font:var(--mono);letter-spacing:1px;background:#131614d6;padding:6px 9px;border-radius:5px}
-#model{top:16px;left:16px}#hz{top:16px;right:16px}
+#hz{position:absolute;margin:0;font:var(--mono);letter-spacing:1px;background:#131614d6;padding:6px 9px;border-radius:5px}
+#hz{top:16px;right:16px}
 #transport,form{padding:0 clamp(16px,2.1vw,38px)}
 #transport{border-top:1px solid var(--line)}
 input[type=range]{appearance:none;display:block;background:transparent;width:100%;height:16px;margin:0;cursor:pointer}
@@ -100,7 +100,7 @@ summary{cursor:pointer}#pose,#current{font:var(--mono);color:var(--lime);line-he
  #inspector{left:auto;right:0}
 }
 @media(max-width:620px){
- .subtitle,.divider,#model,#hz{display:none}
+ .subtitle,.divider,#hz{display:none}
  header{gap:7px;padding:0 7px}strong{font-size:16px;gap:5px}strong svg{width:22px}
  #transport,form{padding-inline:10px}form{margin-bottom:10px;gap:6px}
  .primary{padding:10px;font-size:12px;flex-direction:column;gap:3px}
@@ -225,7 +225,17 @@ section{container-type:inline-size}
 .parameterGroup h2{margin-top:0;border:0;padding:0}
 #reposition{background:var(--fill);margin-top:8px}
 
-#trackEyes{width:100%;background:var(--fill);color:var(--lime)}
+#gazeControl{position:absolute;top:12px;left:12px;z-index:2}
+#trackEyes{background:#141816f0;border:1px solid #444d47;border-radius:10px;width:39px;height:39px}
+#gazeState{position:absolute;top:100%;left:0;background:var(--base);padding:9px;border-radius:7px;width:min(240px,80cqw);pointer-events:none}
+#gazeControl:not(:hover):not(:focus-within) #gazeState{opacity:0}
+@container(max-width:340px){#gazeControl{top:58px}}
+#playlist{anchor-name:--playlist;background:var(--fill);padding-inline:12px;border-radius:20px}
+#playlist:hover,body:has(#recordings:popover-open) #playlist{color:var(--lime)}
+@container(max-width:540px){#playlist span{display:none}}
+#recordings{position:fixed;inset:auto;margin:0;right:max(8px,anchor(--playlist right));bottom:calc(anchor(--playlist top) + 10px);width:min(330px,100vw - 16px);max-height:70vh;overflow:auto;background:var(--panel);color:inherit;border:1px solid #444d47;border-radius:13px;padding:14px;box-shadow:0 12px 40px #0008}
+#recordings h2{margin:2px 9px 10px}
+@supports not (right:anchor(--playlist right)){#recordings{inset:0;margin:auto;height:fit-content}}
 #trackEyes[aria-pressed=true]{color:var(--base);background:var(--lime)}
 #syncOption label{display:flex;align-items:flex-start;gap:6px;cursor:pointer}
 #audition{margin-top:8px;color:var(--lime);background:var(--fill);width:100%}
@@ -255,9 +265,9 @@ section{container-type:inline-size}
 #portrait{transform-origin:50% 50%}
 .stage{touch-action:none;user-select:none;cursor:grab}
 .stage.moving,.stage.moving #overlay{cursor:grabbing!important}
-#model,#hz{pointer-events:none}
+#hz{pointer-events:none}
 @container(max-width:580px){#viewHint{display:none}}
-@container(max-width:350px){#model,#hz{display:none}}
+@container(max-width:350px){#hz{display:none}}
 
 #labor select{width:100%;padding:10px}
 #driveSource{display:block;color:var(--muted);font-size:12px;margin-top:12px}

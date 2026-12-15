@@ -64,7 +64,7 @@ function selectAvatar(value){
  showActiveControls()
  if(changed)configureRig.end(true)
  pressed($('#ghoul'),!value);pressed($('#nora'),value)
- $('#model').textContent=value?'NORA':'GHOUL'
+ $('.stage').setAttribute('aria-label',value?'Nora':'Ghoul')
  $('.subtitle').textContent=value?'Archiv · Nora':'Ghoul'
  document.title='Mundstuhl · '+(value?'Nora':'Ghoul')
  $('#portrait').classList.toggle('nora',value)
@@ -531,6 +531,7 @@ function register(take,name){
   if(!take.media)await prepare(take,signal)
   signal.throwIfAborted()
   activate(take)
+  $('#recordings').hidePopover()
  })
  $('#takes').append(b)
  return b
@@ -894,7 +895,7 @@ function configureLayout(){
    grip.id=key
    $('main').append(grip)
   }else el[after?'after':'before'](grip)
-  const min=side?220:axis?({transport:112,form:54,bas:125,params:145,sequence:75,recordings:86}[key]||52):key==='library'?200:285
+  const min=side?220:axis?({transport:112,form:54,bas:125,params:145,sequence:75}[key]||52):key==='library'?200:285
   function limit(){
    if(side)return $('main').clientHeight-12
    if(!axis)return innerWidth<=1000?innerWidth-24:innerWidth*.5-(key==='library'?220:138)
@@ -1141,7 +1142,7 @@ function configureTracking(){
   }
   gazeTarget.x=gazeTarget.y=0
   pressed(button,false)
-  button.textContent='Mit Kamera folgen'
+  button.title='Kamera einschalten · lokale Blicksteuerung ohne Ton'
   info.textContent=message
   if(media?.paused)paint()
  }
@@ -1171,7 +1172,7 @@ function configureTracking(){
   video.muted=video.playsInline=true
   const current=session={video}
   pressed(button,true)
-  button.textContent='Kamera ausschalten'
+  button.title='Kamera ausschalten'
   info.textContent='Lokale Erkennung wird vorbereitet …'
   try{
    // Nur die lokale Installation verwenden, auch wenn der Videoimport
