@@ -38,6 +38,7 @@ async function createHead(canvas,overlay){
  uniform vec2 gaze;
  uniform vec4 eyeLeft,eyeRight,lids;
  uniform float chinDelta;
+ uniform vec2 neckMotion;
  uniform int plateCount;
  uniform bool nora;
  out vec4 color;
@@ -111,11 +112,43 @@ async function createHead(canvas,overlay){
   eye.rgb*=1.-.56*strength*(1.-smoothstep(.0,.15,abs(lid-p.y)));
   return eye;
  }
- // Geschätzte Kinnkante der beiden Vorlagen. Der Hals darunter bleibt im Bildraum.
+ // Unterkiefer der Lederjacken-Vorlage. Links liegt die beleuchtete
+ // Wangenkante deutlich näher am Hals als die rechte.
+ float jawEdge(float x){
+  float d=abs(x-553.)*(x<553.?1.045:.98);
+  return 682.-.00185*d*d-.36*max(0.,d-46.)-.30*max(0.,d-95.)
+   -.70*max(0.,d-134.)-1.6*max(0.,d-151.);
+ }
+ vec3 collar(vec2 screen,vec2 size){
+  // Die obere Halshaut folgt dem Halsglied, nicht dem Unterkiefer.
+  // Vor den Jackenaufschlägen und am Schal läuft der Zug auf null aus.
+  float w=(1.-smoothstep(635.,855.,screen.y))*
+   (1.-smoothstep(91.,147.,abs(screen.x-553.)+.18*max(0.,screen.y-666.)));
+  vec2 p=screen-w*neckMotion;
+  float edge=jawEdge(p.x)+4.;
+  float hidden=max(0.,edge-p.y);
+  // Hinter der Kinnkante liegt im Foto kein Hals. In einem weichen
+  // Streifen nach unten ausweichen und die freigelegte Haut abschatten.
+  vec2 skin=p;
+  skin.x-=sign(p.x-553.)*min(30.,hidden*.58)*smoothstep(70.,130.,abs(p.x-553.));
+  skin.y=max(p.y+hidden*1.3,jawEdge(skin.x)+4.+hidden*.35);
+  vec3 tissue=texture(bodyPlate,skin/size).rgb*(1.-.36*smoothstep(0.,22.,hidden));
+  // Neben dem Hals liegt der Kragen oder der Hintergrund. Hier darf
+  // beim Drehen kein zweiter Streifen der alten Wange stehen bleiben.
+  float side=abs(p.x-553.);
+  float outside=smoothstep(115.,135.,side+.1*(p.y-621.));
+  float reach=1.-smoothstep(159.,191.,side);
+  vec2 behind=p+vec2(sign(p.x-553.)*68.,-32.);
+  vec3 backdrop=texture(bodyPlate,behind/size).rgb;
+  vec3 jacket=texture(bodyPlate,vec2(p.x,615.+.65*(615.-p.y))/size).rgb;
+  vec3 fill=mix(backdrop,jacket,smoothstep(576.,599.,p.y+.15*(side-149.)));
+  float cover=reach*outside*(1.-smoothstep(593.,623.,p.y));
+  return mix(tissue,fill,cover);
+ }
+
  float contour(float x){
-  float d=abs(x-(nora?255.:558.));
-  if(nora)return 433.-.0052*d*d-.65*max(0.,d-54.);
-  return 682.-.00275*d*d-.44*max(0.,d-78.)-.7*max(0.,d-135.);
+  float d=abs(x-255.);
+  return 433.-.0052*d*d-.65*max(0.,d-54.);
  }
  void main(){
   if(inspect){
@@ -150,14 +183,23 @@ async function createHead(canvas,overlay){
     return;
    }
    vec2 q=uv*size;
-   float k=nora?.62:1.;
+   if(!nora){
+    float lower=smoothstep(498.,548.,q.y)*
+     (1.-smoothstep(164.,212.,abs(q.x-553.))*(1.-smoothstep(558.,592.,q.y)));
+    float under=smoothstep(-5.,6.,q.y-jawEdge(q.x));
+    float fixedPart=max(lower*under,smoothstep(682.,718.,q.y));
+    if(fixedPart>0.)moving.rgb=mix(moving.rgb,collar(screen,size),fixedPart);
+    color=vec4(moving.rgb,1.);
+    return;
+   }
+   float k=.62;
    float dist=contour(q.x)-q.y+chinDelta*(1.-smoothstep(28.,100.,abs(q.x-255.)));
-   float mask=1.-smoothstep(159.,201.,abs(q.x-(nora?255.:558.))/k);
-   mask*=smoothstep(470.,534.,nora?(q.y-363.)/.62+574.:q.y);
+   float mask=1.-smoothstep(159.,201.,abs(q.x-255.)/k);
+   mask*=smoothstep(470.,534.,(q.y-363.)/.62+574.);
    float stationary=mask*(1.-smoothstep(-6.,6.,dist/k));
    // Die Kinnkante gehört zur Haut. Ein Schnitt in Bildschirmhöhe
    // würde das Kinn beim Nicken oder Öffnen des Kiefers abschneiden.
-   stationary=max(stationary,smoothstep(nora?435.:686.,nora?454.:724.,nora?screen.y:q.y));
+   stationary=max(stationary,smoothstep(435.,454.,screen.y));
    // Bei leichtem Nicken rückt die Kontur nach oben. Den verdeckten Hals
    // aus einem schmalen Streifen direkt unter dem Kinn fortsetzen.
    if(stationary>0.){
@@ -214,7 +256,7 @@ async function createHead(canvas,overlay){
  noraBase.src=noraProfile.portrait
  await noraBase.decode()
  const portraitTexture=texture(noraBase)
- const uniforms=Object.fromEntries(['inspect','gaze','eyeLeft','eyeRight','lids','chinDelta','nora','bodyPlate','fringe','plateCount'].map(name=>[name,gl.getUniformLocation(program,name)]))
+ const uniforms=Object.fromEntries(['inspect','gaze','eyeLeft','eyeRight','lids','chinDelta','neckMotion','nora','bodyPlate','fringe','plateCount'].map(name=>[name,gl.getUniformLocation(program,name)]))
  gl.uniform1i(uniforms.bodyPlate,1)
  gl.uniform1i(uniforms.fringe,2)
  let plates=[]
@@ -513,6 +555,10 @@ async function createHead(canvas,overlay){
   const halfJaw=Math.abs(right-left)/2,jawOffset=(left+right-1133)/2
   const bones=isNora?null:skullRig(p,neckX,neckY,left,leftY,right,rightY)
   render.bones=bones
+  if(bones){
+   const mid=bones.neck[1]
+   gl.uniform2f(uniforms.neckMotion,mid[0]-neckX+64*sy,mid[1]-neckY+46*sp)
+  }
   render.cheekShift=bones?skin(p,bones,p.regulate):null
   const [px,py,pz]=bones?.pivot||[neckX,neckY,0]
   const [tx,ty,tz]=bones?.top||[px,py,pz]
