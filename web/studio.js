@@ -33,6 +33,7 @@ function updateSubmit(){
 const controls=[
  ['gap','Lippenöffnung'],['width','Breite'],['round','Rundung'],['tilt','Asymmetrie'],
  ['chin','Kiefer'],['cheek','Wangen'],['brow','Brauen'],
+ ['blink','Blinzeln'],['lookX','Blick ↔'],['lookY','Blick ↕'],
  ['yaw','Drehen'],['pitch','Nicken'],['roll','Neigen']
 ]
 function notice(message,error=false){
@@ -40,7 +41,9 @@ function notice(message,error=false){
  statusNode.classList.toggle('error',error)
 }
 function selectAvatar(value){
+ const changed=isNora!==value
  isNora=value
+ if(changed)configureRig.end(true)
  pressed($('#ghoul'),!value);pressed($('#nora'),value)
  $('#model').textContent=value?'NO / 02':'GH / 01'
  $('#portrait').classList.toggle('nora',value)
@@ -54,6 +57,8 @@ function configure(){
  const compact=matchMedia('(max-width:1000px)')
  function pane(button,panel,show){
   panel.hidden=!show
+  if(panel.id==='inspector'&&!show&&editing&&innerWidth>1000)configureRig.end()
+  if(show&&render)paint()
   button.setAttribute('aria-expanded',show)
  }
  const left=on=>pane($('#menu'),$('#library'),on)
@@ -63,7 +68,7 @@ function configure(){
  layout()
  $('#menu').onclick=()=>{if(compact.matches)right(false);left($('#library').hidden)}
  $('#config').onclick=()=>{if(compact.matches)left(false);right($('#inspector').hidden)}
- $('.stage').onclick=()=>{if(compact.matches)layout()}
+ $('.stage').onclick=()=>{if(compact.matches&&!editing)layout()}
  $('#zoom').onclick=()=>{
   pressed($('#zoom'),$('#portrait').classList.toggle('closeup'))
   selectAvatar(isNora)
@@ -71,29 +76,39 @@ function configure(){
  $('#ghoul').onclick=()=>selectAvatar(false)
  $('#nora').onclick=()=>selectAvatar(true)
  $('#nora img').src=noraProfile.portrait
- function tab(sound){
-  $('#rigPanel').hidden=sound
+ function tab(sound,edit=false){
+  $('#editPanel').hidden=!edit
+  $('#rigPanel').hidden=sound||edit
   $('#soundPanel').hidden=!sound
-  pressed($('#soundTab'),sound);pressed($('#rigTab'),!sound)
+  pressed($('#soundTab'),sound);pressed($('#rigTab'),!sound&&!edit);pressed($('#editTab'),edit)
+  configureRig.end()
   if(sound)$('#pairs [aria-pressed=true]')?.scrollIntoView({block:'nearest'})
  }
+ $('#editTab').onclick=()=>tab(false,true)
  $('#soundTab').onclick=()=>tab(true)
  $('#rigTab').onclick=()=>tab(false)
  for(const el of document.querySelectorAll('#layers input')){
   layers[el.id]=el.checked
   el.onchange=()=>{layers[el.id]=el.checked;paint()}
  }
+ let group=$('#controls')
  for(const [i,[key,label]] of controls.entries()){
-  if(i===7){
+  if(i===7||i===10){
    const h=document.createElement('h2')
-   h.textContent='Kopfachsen'
-   $('#controls').append(h)
+   h.textContent=i===7?'Augen · automatisch':'Kopfachsen'
+   group=document.createElement('div')
+   group.className='block parameterGroup'
+   group.id=i===7?'eyes':'axes'
+   group.append(h)
+   $('#rigPanel').insertBefore(group,$('#motion'))
   }
   const row=document.createElement('label')
   row.innerHTML=label+'<output></output><input type="range" min="0" max="100" step="1" value="100">'
-  $('#controls').append(row)
+  group.append(row)
   const input=sliders[key]=row.lastChild
   input.id=key
+  input.setAttribute('aria-label',label)
+  motionMeter(key,label,row)
   input.oninput=refresh
  }
  const presets=[...document.querySelectorAll('#presets button')]
@@ -138,12 +153,22 @@ function videoPose(data,t){
 }
 function paint(t=media?.currentTime||0){
  if(!render||!active)return
- const p=preview?{...preview}:active.frames?videoPose(active,t):speechPose(active,t)
+ const p=Object.assign(eyePose(t),preview|| (active.frames?videoPose(active,t):speechPose(active,t)))
+ if(editing){
+  for(const [key] of controls)p[key]=0
+  p.corner=0
+ }
  for(const [key] of controls)p[key]*=settings[key]
  p.corner*=settings.tilt
  p.gap=clamp(p.gap,0,24)
  p.width=clamp(p.width,-15,12)
+ p.jawAngle=clamp(p.gap*p.chin*.009,0,.39)
+ p.nodes=rigs[+isNora]
+ p.editing=editing
+ p.showRig=!$('#editPanel').hidden
+ p.chosen=chosen
  render(isNora,p,layers)
+ if(!$('#rigPanel').hidden&&!$('#inspector').hidden)for(const meter of Object.values(meters))meter(p)
  score(media.ended?Infinity:t,p.code,preview)
  $('#pose').value=['yaw','pitch','roll'].map((key,i)=>['Drehen','Nicken','Neigen'][i]+' '+(p[key]*180/Math.PI).toFixed(1)+'°').join(' · ')
  seek.value=t
@@ -166,6 +191,7 @@ function clock(t){
  return Math.floor(cs/6000)+':'+(cs%6000/100).toFixed(2).padStart(5,'0')
 }
 function jump(t){
+ if(editing)configureRig.end()
  if(!media)return
  media.pause()
  preview=null
@@ -181,6 +207,7 @@ function playing(on){
  },15)
 }
 play.onclick=()=>{
+ if(editing)configureRig.end()
  if(!media.paused)return media.pause()
  preview=null
  if(media.ended||media.currentTime>=media.duration)media.currentTime=0
@@ -206,6 +233,7 @@ document.addEventListener('keydown',e=>{
 })
 
 function activate(take){
+ if(editing)configureRig.end()
  if(media){
   media.pause()
   media.onplay=media.onpause=media.onended=media.onseeked=null
@@ -384,13 +412,274 @@ $('#align').onclick=()=>run(async signal=>{
 })
 async function init(){
  configure()
+ configureRig()
+ configureLayout()
  configureVoices()
  showCorpus()
  lautRig.loadProfiles()
  render=await createHead($('#face'),$('#overlay'))
+ configurePlates()
  register({...paarTest[0]},'Guten Morgen').click()
  register({...paarTest[1]},'Wir probieren')
  register({...paarTest[0],demo:true},'Video · Guten Morgen')
 }
+
+// Breiten und Höhen in CSS-Pixeln. Beim Verkleinern des Fensters nur die Anzeige begrenzen.
+function readLocal(key,fallback){
+ try{return JSON.parse(localStorage.getItem('mundstuhl.'+key))??fallback}catch{return fallback}
+}
+function saveLocal(key,value){
+ try{localStorage.setItem('mundstuhl.'+key,JSON.stringify(value))}
+ catch{notice('Speichern im Browser nicht möglich.',true)}
+}
+function configureLayout(){
+ const sizes=readLocal('panels',{})
+ const handles=[]
+ function handle(el,title,axis=1,sign=1,after=true){
+  const side=axis&&el.matches('aside')
+  const grip=document.createElement('div')
+  const prop=axis?'height':'width',coord=axis?'clientY':'clientX'
+  const key=side?el.id+'Height':el.id||'form'
+  const pair=key==='sequence'
+  grip.className='grip '+(axis?'across':'upright')
+  grip.setAttribute('role','separator')
+  grip.setAttribute('aria-label',title)
+  grip.setAttribute('aria-orientation',axis?'horizontal':'vertical')
+  grip.title=title+' · Ziehen oder Pfeiltasten · Doppelklick für Standard'
+  grip.tabIndex=0
+  if(side){
+   grip.id=key
+   $('main').append(grip)
+  }else el[after?'after':'before'](grip)
+  const min=side?220:axis?({transport:112,form:54,bas:125,params:145,sequence:75,recordings:86}[key]||52):key==='library'?200:285
+  function limit(){
+   if(side)return $('main').clientHeight-12
+   if(!axis)return innerWidth<=1000?innerWidth-24:innerWidth*.5-(key==='library'?220:138)
+   if(key==='transport'||key==='form')return Math.max(min,($('section').clientHeight-180)*.5)
+   return Math.max(min,innerHeight-180)
+  }
+  function apply(){
+   const value=typeof sizes[key]==='number'?clamp(sizes[key],min,limit()):null
+   el.style[prop]=value===null?'':value+'px'
+   if(side)grip.style.top=value===null?'calc(100% - 12px)':value+'px'
+   if(!axis)document.documentElement.style.setProperty(key==='library'?'--leftWidth':'--rightWidth',el.style.width)
+   grip.setAttribute('aria-valuemin',min)
+   grip.setAttribute('aria-valuemax',Math.round(limit()))
+   grip.setAttribute('aria-valuenow',Math.round(value??el.getBoundingClientRect()[prop]))
+  }
+  function reset(){
+   delete sizes[key]
+   if(pair)delete sizes.bas
+   update()
+  }
+  let drag
+  function start(e){
+   drag={at:e[coord]||0,size:el.getBoundingClientRect()[prop],bas:$('#bas').offsetHeight}
+  }
+  function change(delta){
+   const next=clamp(drag.size+delta*sign,min,limit())
+   sizes[key]=next
+   if(pair&&$('#bas').open)sizes.bas=Math.max(125,drag.bas+drag.size-next)
+   update()
+  }
+  grip.onpointerdown=e=>{
+   if(e.button)return
+   e.preventDefault()
+   start(e)
+   grip.setPointerCapture(e.pointerId)
+  }
+  grip.onpointermove=e=>{if(drag&&grip.hasPointerCapture(e.pointerId))change(e[coord]-drag.at)}
+  grip.onlostpointercapture=()=>{drag=null}
+  grip.ondblclick=reset
+  grip.onkeydown=e=>{
+   const d=(axis?{ArrowUp:-1,ArrowDown:1}:{ArrowLeft:-1,ArrowRight:1})[e.key]
+   if(e.key==='Home')reset()
+   if(!d)return
+   e.stopPropagation();e.preventDefault()
+   start(e);change(d*(e.shiftKey?40:10));drag=null
+  }
+  handles.push(apply)
+ }
+ function update(){
+  handles.forEach(fn=>fn())
+  saveLocal('panels',sizes)
+ }
+ handle($('#library'),'Breite der Bibliothek',0)
+ handle($('#inspector'),'Breite der Einstellungen',0,-1,false)
+ handle($('#library'),'Höhe der Bibliothek')
+ handle($('#inspector'),'Höhe der Einstellungen')
+ handle($('#transport'),'Höhe der Wiedergabe',1,-1,false)
+ handle($('form'),'Höhe der Texteingabe',1,-1,false)
+ for(const el of document.querySelectorAll('.block,#bas,#guide,#rigInfo')){
+  handle(el,el.querySelector('h2,summary').textContent.trim()+' anpassen')
+ }
+ $('#layoutReset').onclick=()=>{
+  for(const key of Object.keys(sizes))delete sizes[key]
+  update()
+ }
+ const resize=()=>handles.forEach(fn=>fn())
+ window.addEventListener('resize',resize)
+ resize()
+}
+
+const meters={}
+function motionMeter(key,label,row){
+ const live=document.createElement('span')
+ live.className='live'
+ live.title=label+' · momentaner Wert nach Anwendung der Stärke'
+ const bar=document.createElement('i')
+ bar.className='activity'
+ row.prepend(live)
+ row.append(bar)
+ const ranges={gap:24,width:15,round:1,tilt:4,chin:35,cheek:5,brow:7,yaw:12,pitch:12,roll:6,blink:1,lookX:1,lookY:1}
+ const angle=['yaw','pitch','roll'].includes(key)
+ const percent=['round','blink','lookX','lookY'].includes(key)
+ const signed=!['gap','round','chin','cheek','blink'].includes(key)
+ bar.classList.toggle('signed',signed)
+ meters[key]=p=>{
+  const v=angle?p[key]*180/Math.PI:key==='chin'?p.jawAngle*180/Math.PI:key==='cheek'?p.cheek*p.gap*.2:p[key]
+  const formatted=percent?Math.round(v*100)+' %':v.toFixed(1)+(angle||key==='chin'?'°':' px')
+  if(live.textContent!==formatted)live.textContent=formatted
+  const ratio=clamp(v/ranges[key],-1,1)
+  bar.style.setProperty('--pos',(signed?50+ratio*50:ratio*100)+'%')
+ }
+}
+
+// Blinzeln und Blick werden pro Bild aus der Medienzeit erzeugt, auch beim Rückwärtsspulen.
+function eyePose(t){
+ const phase=t%9.4
+ let blink=0
+ for(const time of [1.32,4.76,5.08,8.35]){
+  const d=phase-time
+  const s=clamp(1-Math.abs(d)/(d<0?.085:.15))
+  blink=Math.max(blink,s*s*(3-2*s))
+ }
+ const glance=(a,b)=>clamp((phase-a)*12)*clamp((b-phase)*10)
+ return {blink,lookX:.16*Math.sin(3*t)+.58*glance(.52,1.42)-.75*glance(3.21,4.82)+.48*glance(6.6,7.37),
+  lookY:.14*Math.sin(2*t)+.48*glance(1.33,1.94)-.38*glance(5.1,6.12)}
+}
+
+const rigs=[false,true].map(n=>readLocal(n?'noraRig':'ghoulRig',[]))
+let tool='',chosen=-1,editing=false
+function configureRig(){
+ const overlay=$('#overlay')
+ const list=$('#nodeList')
+ const tools=[...document.querySelectorAll('#rigTools button')]
+ const nodes=()=>rigs[+isNora]
+ function update(save=false){
+  const node=nodes()[chosen]
+  $('#nodeCount').value=nodes().length
+  list.replaceChildren(...nodes().map((n,i)=>new Option((n.kind==='pin'?'Fixpunkt ':'Gelenk ')+(i+1)+' · '+n.x+' / '+n.y,i)))
+  list.disabled=!nodes().length
+  list.selectedIndex=chosen
+  $('#nodeFields').hidden=!node
+  if(node){
+   $('#jointFields').hidden=node.kind==='pin'
+   for(const k of ['radius','driver','angle'])$('#'+k).value=node[k]
+   $('#radiusValue').value=node.radius+' px'
+   $('#angleValue').value=node.angle+'°'
+  }
+  $('#nodeHint').textContent=editing?'Ruhebild · Punkt ziehen oder neu setzen.':'Zum Verschieben einen Punkt in der Liste wählen.'
+  tools.forEach(b=>pressed(b,b.dataset.kind===tool))
+  overlay.classList.toggle('editing',editing)
+  $('#finishEdit').disabled=!editing
+  if(save)saveLocal(isNora?'noraRig':'ghoulRig',nodes())
+  paint()
+ }
+ function edit(kind=''){
+  media?.pause()
+  editing=true;tool=kind
+  update()
+  if(innerWidth<=1000){
+   $('#inspector').hidden=true
+   $('#config').setAttribute('aria-expanded','false')
+  }
+ }
+ configureRig.end=(reset=false)=>{
+  editing=false;tool=''
+  if(reset)chosen=nodes().length-1
+  update()
+ }
+ $('#finishEdit').onclick=()=>configureRig.end()
+ for(const b of tools)b.onclick=()=>edit(b.dataset.kind)
+ list.onchange=()=>{chosen=list.selectedIndex;edit()}
+ $('#reposition').onclick=()=>edit()
+ for(const k of ['radius','driver','angle'])$('#'+k).oninput=e=>{
+  nodes()[chosen][k]=k==='driver'?e.target.value:+e.target.value
+  update(true)
+ }
+ $('#removeNode').onclick=()=>{
+  nodes().splice(chosen,1)
+  chosen=nodes().length-1
+  update(true)
+ }
+ function position(e){
+  const r=overlay.getBoundingClientRect()
+  const scale=Math.min(r.width/overlay.width,r.height/overlay.height)
+  return {x:Math.round((e.clientX-r.left-r.width/2)/scale+overlay.width/2),
+   y:Math.round((e.clientY-r.top-r.height/2)/scale+overlay.height/2),scale}
+ }
+ const inside=({x,y})=>x>=0&&y>=0&&x<overlay.width&&y<overlay.height
+ overlay.onpointerdown=e=>{
+  if(!editing||e.button!==0)return
+  const p=position(e)
+  if(!inside(p))return
+  const hit=nodes().findLastIndex(n=>Math.hypot(n.x-p.x,n.y-p.y)*p.scale<9)
+  if(hit>=0)chosen=hit
+  else{
+   if(!tool)return
+   if(nodes().length>=32)return notice('Maximal 32 eigene Punkte pro Figur.',true)
+   chosen=nodes().push({kind:tool,x:p.x,y:p.y,driver:'chin',radius:isNora?52:90,angle:12})-1
+  }
+  overlay.setPointerCapture(e.pointerId)
+  update(true)
+ }
+ overlay.onpointermove=e=>{
+  if(!editing||!overlay.hasPointerCapture(e.pointerId))return
+  const p=position(e)
+  if(!inside(p))return
+  Object.assign(nodes()[chosen],{x:p.x,y:p.y})
+  update(true)
+ }
+ configureRig.end(true)
+}
+
+function configurePlates(){
+ const hint=$('#plateHint')
+ $('#applyPlates').onclick=async()=>{
+  const files=['basePlate','headPlate','hairPlate'].map(id=>$('#'+id).files[0])
+  if(!files[0]||!files[1])return hint.textContent='Bitte Körper und Kopf wählen.'
+  const bitmaps=[]
+  try{
+   for(const file of files.filter(Boolean)){
+    if(file.type!=='image/png')throw Error('PNG-Dateien verwenden.')
+    const bitmap=await createImageBitmap(file)
+    bitmaps.push(bitmap)
+    if(bitmap.width!==bitmaps[0].width||bitmap.height!==bitmaps[0].height||
+     Math.abs(bitmap.width/bitmap.height-.8)>.005||bitmap.height>4096)
+     throw Error('Gleiche Bildmaße in 4∶5 bis 4096 px Höhe erforderlich.')
+    const c=document.createElement('canvas')
+    c.width=c.height=128
+    const ctx=c.getContext('2d')
+    ctx.drawImage(bitmap,0,0,128,128)
+    const rgba=ctx.getImageData(0,0,128,128).data
+    let clear=false,solid=false
+    for(let i=3;i<rgba.length;i+=4){clear||=rgba[i]<8;solid||=rgba[i]>127}
+    if(!solid||(bitmaps.length===1?clear:!clear))throw Error('Körper deckend, Kopf und Haare mit echtem Alphakanal liefern.')
+   }
+   render.plates(bitmaps)
+   selectAvatar(false)
+   hint.textContent=bitmaps.length+' Ebenen aktiv · nur in diesem Tab'
+  }catch(e){hint.textContent=e.message}
+  finally{bitmaps.forEach(im=>im.close())}
+ }
+ $('#clearPlates').onclick=()=>{
+  render.plates([])
+  for(const el of document.querySelectorAll('#plates input'))el.value=''
+  hint.textContent='Original aktiv'
+  paint()
+ }
+}
+
 window.addEventListener('pagehide',()=>media?.pause())
 init().catch(e=>notice(e.message,true))

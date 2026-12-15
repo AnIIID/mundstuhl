@@ -22,26 +22,36 @@
 <header>
  <button id="menu" aria-label="Menü" aria-expanded="true" aria-controls="library"><svg><use href="#panel"/></svg></button>
  <strong><svg><use href="#bars"/></svg>Mundstuhl</strong><span class="divider"></span><span class="subtitle">Avatarstudio</span>
+ <button id="layoutReset" title="Größen der Bereiche zurücksetzen">Standardlayout</button>
  <span class="status" id="status" role="status">Porträt laden …</span>
  <button id="config" aria-label="Einstellungen" aria-expanded="true" aria-controls="inspector"><svg><use href="#settings"/></svg></button>
 </header>
 <main>
  <aside id="library">
-  <h2>Avatar</h2>
+  <div id="figures" class="block"><h2>Avatar</h2>
   <div class="avatars">
    <button id="ghoul" aria-pressed="true"><img src="../quelle/ghoul-lederjacke.png" alt="">Ghoul</button>
    <button id="nora" aria-pressed="false"><img alt="">Nora</button>
   </div>
-  <h2><label for="voice">Stimme für neue Texte</label></h2>
+  <details id="plates">
+   <summary>PNG-Ebenen · Ghoul</summary>
+   <p>Deckender Körper mit Hals und Hintergrund, freigestellter Kopf und optional vordere Haare. Alle Bilder gleich groß, im Ausschnitt des Ghouls (4∶5).</p>
+   <label>Körper<input type="file" id="basePlate" accept="image/png"></label>
+   <label>Kopf<input type="file" id="headPlate" accept="image/png"></label>
+   <label>Haare (optional)<input type="file" id="hairPlate" accept="image/png"></label>
+   <button id="applyPlates">Ebenen laden</button><button id="clearPlates">Original</button>
+   <small id="plateHint">Nur für diesen Tab. Augen und Mund müssen an der Originalposition liegen.</small>
+  </details></div>
+  <div id="voices" class="block"><h2><label for="voice">Stimme für neue Texte</label></h2>
   <select id="voice"><option value="">Stimmen laden …</option></select>
   <small id="voiceHint"></small>
-  <h2>Aufnahmen</h2>
+  </div><div id="recordings" class="block"><h2>Aufnahmen</h2>
   <nav id="takes"></nav>
   <button id="import"><svg><use href="#upload"/></svg>Video laden</button>
   <input hidden type="file" id="file" accept="video/*">
   <div id="preview"></div>
   <small id="source"></small>
-  <footer>
+  </div><footer>
    <a href="transfer.html">Nora im Vergleich <span>↗</span></a>
    <a href="../mundstuhl.html">Mundstuhl öffnen <span>↗</span></a>
   </footer>
@@ -72,32 +82,58 @@
  </section>
  <aside id="inspector">
   <div class="row"><h1>Einstellungen</h1><button id="reset" title="Alle Bewegungsregler zurücksetzen">Zurücksetzen</button></div>
-  <div id="tabs"><button id="rigTab" aria-pressed="true">Bewegung</button><button id="soundTab" aria-pressed="false">Laute &amp; Paare</button></div>
+  <div id="tabs"><button id="rigTab" aria-pressed="true">Bewegung</button><button id="editTab" aria-pressed="false">Rig</button><button id="soundTab" aria-pressed="false">Laute &amp; Paare</button></div>
   <div id="rigPanel">
-   <h2>Überlagerungen</h2>
+   <div class="block" id="overlays"><h2>Überlagerungen</h2>
    <div id="layers">
     <label><input id="rig" type="checkbox">Gelenke &amp; Achsen</label>
     <label><input id="points" type="checkbox">Gesichtspunkte</label>
     <label><input id="net" type="checkbox">Verformungsnetz</label>
     <label><input id="flow" type="checkbox">Verschiebungen</label>
    </div>
-   <h2>Parameter <output id="activeCount"></output></h2>
-   <div id="presets"><button data-limit="10">Alle</button><button data-limit="7">Gesicht</button><button data-limit="2">Lippen</button><button data-limit="1">Öffnung</button></div>
-   <div id="controls"></div>
+   </div><div class="block" id="params"><h2>Parameter <output id="activeCount"></output></h2>
+   <div id="presets"><button data-limit="13">Alle</button><button data-limit="10">Gesicht</button><button data-limit="2">Lippen</button><button data-limit="1">Öffnung</button></div>
+   <div class="meterKey">Stärke <span>● Bewegung live</span></div>
+   <div id="controls"></div></div>
    <small id="motion"></small>
-   <details><summary>Messpunkte &amp; Gelenke</summary>
+   <details id="guide"><summary>Messpunkte &amp; Gelenke</summary>
     <p>Beim Video messen 13 / 14 die Lippenöffnung, 61 / 291 Breite und Schräglage, 33 / 263 Augenabstand und Neigung. Die Rundung folgt „mouthPucker“. Die Brauen folgen „browInnerUp“. Die 3D-Kopfpose liefert Drehung und Nicken.</p>
     <p>Grün markiert 14 Stellen auf dem Avatar. Türkis zeigt das verformte Raster, gelbe Linien die Verschiebung gegenüber dem Ruhebild. Die Schulterpunkte sind fest.</p>
     <output id="pose"></output>
    </details>
   </div>
+  <div id="editPanel" hidden>
+   <div class="block" id="tools">
+    <h2>Am Ruhebild setzen</h2>
+    <div id="rigTools"><button data-kind="pin">+ Fixpunkt</button><button data-kind="joint">+ Gelenk</button></div>
+    <p>Werkzeug wählen, dann ins Bild klicken. Ziehen verschiebt den Punkt. Fixpunkte halten das Netz fest. Gelenke drehen ihren Bereich um den gesetzten Punkt.</p>
+    <button id="finishEdit">Bewegung ansehen</button>
+   </div>
+   <div class="block" id="nodes">
+    <h2>Eigene Punkte <output id="nodeCount"></output></h2>
+    <select id="nodeList" aria-label="Punkt auswählen"></select>
+    <div id="nodeFields" hidden>
+     <button id="reposition">Punkt verschieben</button>
+     <label>Radius <output id="radiusValue"></output><input id="radius" type="range" min="20" max="200"></label>
+     <div id="jointFields">
+      <label>Antrieb <select id="driver"><option value="chin">Kiefer</option><option value="roll">Neigen</option><option value="yaw">Drehen</option><option value="pitch">Nicken</option><option value="blink">Blinzeln</option></select></label>
+      <label>Drehwinkel <output id="angleValue"></output><input id="angle" type="range" min="-30" max="30"></label>
+     </div>
+     <button id="removeNode">Ausgewählten Punkt entfernen</button>
+    </div>
+    <small id="nodeHint"></small>
+   </div>
+   <details id="rigInfo"><summary>Kiefer &amp; Hals</summary>
+    <p>Gold markiert die beiden Kiefergelenke und das Kinn. Die Kontur trennt den bewegten Unterkiefer vom festen Hals. Eigene Punkte werden je Avatar in diesem Browser gespeichert.</p>
+   </details>
+  </div>
   <div id="soundPanel" hidden>
-   <h2>Aktuelle Stelle</h2><output id="current"></output>
-   <h2>Mundformen</h2><div id="sounds"></div>
+   <div class="block" id="position"><h2>Aktuelle Stelle</h2><output id="current"></output>
+   </div><div class="block" id="shapes"><h2>Mundformen</h2><div id="sounds"></div>
    <small id="legend"></small>
-   <h2 id="pairTitle">Lautpaare</h2>
+   </div><div class="block" id="sequence"><h2 id="pairTitle">Lautpaare</h2>
    <div id="pairs"></div>
-   <details><summary>Alle Lautpaare im BAS-Korpus</summary>
+   </div><details id="bas"><summary>Alle Lautpaare im BAS-Korpus</summary>
     <input id="filter" type="search" placeholder="Laut suchen …" aria-label="Laut suchen">
     <div id="corpus"></div>
    </details>

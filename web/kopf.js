@@ -27,9 +27,87 @@ async function createHead(canvas,overlay){
  in vec2 uv,oral;
  uniform sampler2D face;
  uniform float gap;
+ uniform sampler2D bodyPlate,fringe;
+ uniform vec3 eyes;
+ uniform float chinDelta;
+ uniform int plateCount;
+ uniform bool nora;
  out vec4 color;
+
+ // Iris und Oberlid in lokalen Bildkoordinaten, vor der Projektion des Kopfes.
+ vec4 skinAt(vec2 size){
+  vec4 original=texture(face,uv);
+  vec2 q=uv*size;
+  bool left=q.x<size.x*.5;
+  vec2 center=nora?(left?vec2(202.,249.):vec2(308.,249.)):
+                    (left?vec2(476.,396.):vec2(647.,396.));
+  vec2 local=q-center;
+  vec2 scale=nora?vec2(26.,10.):vec2(39.,14.);
+  vec2 p=local/scale;
+  if(abs(p.x)>1.1||abs(p.y)>1.8)return original;
+  float arch=max(0.,1.-p.x*p.x);
+  float slope=(left?.10:-.10)*p.x;
+  float top=.39+slope-1.42*arch, bottom=.39+slope+.60*arch;
+  float aperture=smoothstep(-.09,.12,min(p.y-top,bottom-p.y))*smoothstep(0.,.17,arch);
+  vec2 shift=eyes.yz*vec2(.19,.28)*scale;
+  vec4 iris=texture(face,uv-shift/size);
+  vec4 eye=mix(original,iris,aperture);
+  float closing=eyes.x*arch;
+  float lid=top+closing*1.76;
+  float lower=bottom-closing*.26;
+  float upperWeight=smoothstep(top-.65,top-.12,p.y)*(1.-smoothstep(lid-.09,lid+.04,p.y));
+  float lowerWeight=smoothstep(lower-.07,lower+.06,p.y)*(1.-smoothstep(bottom+.12,bottom+.54,p.y));
+  float fold=clamp((p.y-top+.7)/(.7+closing*1.76),0.,1.);
+  vec2 above=vec2(q.x,center.y+scale.y*(top-.76+.64*fold));
+  vec2 below=vec2(q.x,center.y+scale.y*(bottom+.12+max(0.,p.y-lower)*.6));
+  vec4 skin=texture(face,above/size);
+  skin.rgb*=1.08-.36*smoothstep(.74,1.,fold);
+  float strength=smoothstep(0.,.17,eyes.x)*smoothstep(0.,.18,arch);
+  eye=mix(eye,texture(face,below/size),lowerWeight*strength);
+  eye=mix(eye,skin,upperWeight*strength);
+  eye.rgb*=1.-.56*strength*(1.-smoothstep(.0,.15,abs(lid-p.y)));
+  return eye;
+ }
+ // Geschätzte Kinnkante der beiden Vorlagen. Der Hals darunter bleibt im Bildraum.
+ float contour(float x){
+  float d=abs(x-(nora?255.:558.));
+  if(nora)return 433.-.0052*d*d-.65*max(0.,d-54.);
+  return 682.-.00275*d*d-.44*max(0.,d-78.)-.7*max(0.,d-135.);
+ }
  void main(){
-  if(oral.y<0.){color=texture(face,uv);return;}
+  if(oral.y<0.){
+   vec2 size=nora?vec2(512.):vec2(1122.,1402.);
+   vec2 screen=vec2(gl_FragCoord.x,size.y-gl_FragCoord.y);
+   vec4 moving=skinAt(size);
+   if(plateCount>0){
+    vec4 hair=texture(fringe,uv);
+    vec3 base=texture(bodyPlate,screen/size).rgb;
+    vec3 result=mix(base,moving.rgb,moving.a);
+    if(plateCount==3)result=mix(result,hair.rgb,hair.a);
+    color=vec4(result,1.);
+    return;
+   }
+   vec2 q=uv*size;
+   float k=nora?.62:1.;
+   float dist=contour(q.x)-q.y+chinDelta*(1.-smoothstep(28.,100.,abs(q.x-255.)));
+   float mask=1.-smoothstep(159.,201.,abs(q.x-(nora?255.:558.))/k);
+   mask*=smoothstep(470.,534.,nora?(q.y-363.)/.62+574.:q.y);
+   float stationary=mask*(1.-smoothstep(-6.,6.,dist/k));
+   stationary=max(stationary,smoothstep(nora?435.:686.,nora?454.:724.,screen.y));
+   // Bei leichtem Nicken rückt die Kontur nach oben. Den verdeckten Hals
+   // aus einem schmalen Streifen direkt unter dem Kinn fortsetzen.
+   if(stationary>0.){
+    float edgeY=contour(screen.x);
+    vec2 sampleAt=screen;
+    float extend=max(0.,edgeY+3.*k-screen.y);
+    sampleAt.y+=extend*1.32;
+    sampleAt.x+=sign(screen.x-size.x*.5)*extend*.35;
+    vec3 base=texture(bodyPlate,sampleAt/size).rgb;
+    moving.rgb=mix(moving.rgb,base,stationary);
+   }
+   color=vec4(moving.rgb,1.);
+   return;
+  }
   // Oberkiefer bleibt oben, der untere Zahnbogen und die Zunge folgen dem Kinn.
   float x=oral.x, d=abs(x), y=oral.y;
   float space=gap*max(0.,1.-d*d);
@@ -68,6 +146,23 @@ async function createHead(canvas,overlay){
   return handle
  }
  const ghoulTexture=texture(image), noraTexture=texture(photo)
+ const noraBase=new Image()
+ noraBase.src=noraProfile.portrait
+ await noraBase.decode()
+ const portraitTexture=texture(noraBase)
+ const uniforms=Object.fromEntries(['eyes','chinDelta','nora','bodyPlate','fringe','plateCount'].map(name=>[name,gl.getUniformLocation(program,name)]))
+ gl.uniform1i(uniforms.bodyPlate,1)
+ gl.uniform1i(uniforms.fringe,2)
+ let plates=[]
+ render.plates=images=>{
+  const next=images.map(texture)
+  if(gl.getError()!==gl.NO_ERROR){
+   next.forEach(t=>gl.deleteTexture(t))
+   throw Error('Ebenen passen nicht in den Grafikspeicher.')
+  }
+  plates.forEach(t=>gl.deleteTexture(t))
+  plates=next
+ }
  const unit=t=>clamp(t,0,1)
  function smooth(t){const u=unit(t);return u*u*(3-2*u)}
  const bell=(x,y)=>Math.exp(-x*x-y*y)
@@ -78,7 +173,7 @@ async function createHead(canvas,overlay){
   return (edge[i]+(edge[i+1]-edge[i])*(f-i)-574)*smooth((103-Math.abs(x-562))/27)
  }
  const fixed=[[260,815],[862,815],[561,866]]
- const neck=[561,691], skull=[561,416]
+ const hinges=[[393,452],[740,452]],skull=[561,416]
  const anchors=[[393,452],[476,395],[644,395],[740,452],[568,481],[462,350],[660,350],
   [444,532],[684,532],[561,674],[488,574],[636,574],[562,574,-1],[562,574,1]]
  const axis=(n,a,b,step)=>{
@@ -101,8 +196,11 @@ async function createHead(canvas,overlay){
    const u=(x-ox)/k,v=(y-oy)/k
    const sy=v+(isNora?0:seam(u)*smooth(1-Math.abs(v-574)/62))
    const dx=u-561,dy=sy-408
-   const mask=smooth((1.36-Math.hypot(dx/273,dy/342))/.49)*
-    smooth((v-(isNora?4:40))/115)*smooth((765-v)/137)*smooth((812-v-Math.abs(dx)*.54)/105)
+   // Das Haar bis über die Silhouette hinaus mitnehmen. Bewegung im
+   // Hintergrund auslaufen lassen, bevor Rahmen oder Kragen anfangen.
+   const hair=smooth((1.66-Math.hypot(dx/291,dy/383))/.56)
+   const top=smooth((y-(isNora?0:48))/(isNora?46:50))
+   const mask=hair*top*smooth((815-v)/126)*smooth((855-v-Math.abs(dx)*.81)/130)
    const z=smooth((691-v)/150)*(75+124*bell(dx/192,dy/234)+57*bell(dx/63,(sy-480)/79))
    vertices.push({u,v:sy,localY:v-574,side,mask,z,s: x/w,t:(sy*k+oy)/h,oral})
   }
@@ -148,26 +246,40 @@ async function createHead(canvas,overlay){
   }
   const {w,h,k,ox,oy}=m
   const {roll,yaw,pitch,gap,width,tilt,brow,chin,cheek,corner,round}=p
+  const stack=isNora?[]:plates
+  gl.uniform3f(uniforms.eyes,p.blink,p.lookX,p.lookY)
+  gl.uniform1i(uniforms.nora,+isNora)
+  gl.uniform1i(uniforms.plateCount,stack.length)
+  gl.activeTexture(gl.TEXTURE2)
+  gl.bindTexture(gl.TEXTURE_2D,stack[2]||ghoulTexture)
+  gl.activeTexture(gl.TEXTURE1)
+  gl.bindTexture(gl.TEXTURE_2D,isNora?portraitTexture:stack[0]||ghoulTexture)
+  gl.activeTexture(gl.TEXTURE0)
   if(isNora){
    nora.transfer({gap,width:noraProfile.samples[0][1]+width,tilt,brow,chin,cheek,corner,round})
    gl.bindTexture(gl.TEXTURE_2D,noraTexture)
    gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,photo)
-  }else gl.bindTexture(gl.TEXTURE_2D,ghoulTexture)
+  }else gl.bindTexture(gl.TEXTURE_2D,stack[1]||ghoulTexture)
+  gl.uniform1f(uniforms.chinDelta,isNora?nora.point(255,433)[1]-433:0)
   const ca=Math.cos(roll),sa=Math.sin(roll),cy=Math.cos(yaw),sy=Math.sin(yaw)
   const cp=Math.cos(pitch),sp=Math.sin(pitch)
   const opening=gap*1.72
-  // Die Lippen werden an der Naht getrennt. Wangen und Kiefer fallen weich zum Hals ab.
+  // Rotation um die Querachse durch beide Gelenke. Die Tiefe des
+  // Unterkiefers nimmt zur Kinnspitze zu. Dahinter liegt der feste Hals.
+  const sinJaw=Math.sin(p.jawAngle),cosJaw=Math.cos(p.jawAngle)
+  const halfJaw=(hinges[1][0]-hinges[0][0])/2
   function project(v){
    const x=v.u-562,y=v.localY
    if(!isNora&&Math.abs(x)<235&&Math.abs(y)<310){
     const lips=smooth((1.55-Math.hypot(x/86,y/58))/.74)
     const aperture=Math.max(0,1-(x/74)**2)
     const lower=y>0||y===0&&v.side>0
-    const jaw=smooth((y+6)/65)*smooth((207-y)/112)*smooth((183-Math.abs(x))/95)
+    const jaw=smooth((y+5)/66)*smooth((218-y)/112)*smooth((halfJaw-Math.abs(x))/90)
+    const jawShift=124*sinJaw+(v.v-hinges[0][1])*(cosJaw-1)
     const cheekArea=bell((Math.abs(x)-111)/53,(y+23)/68)
     v.tx+=x*(width/88-.085*round)*lips+Math.sign(x)*cheek*cheekArea*gap*.20
     v.ty+=opening*aperture*(lower ? .78 : -.22)*smooth(1-Math.abs(y)/(lower?109:50))+
-     jaw*chin*opening*.51+cheekArea*cheek*gap*.16+
+     jaw*jawShift+cheekArea*cheek*gap*.16+
      lips*(tilt*x/46-corner*1.4*Math.abs(x)/74)-brow*1.9*bell((Math.abs(x)-94)/67,(y+224)/34)
    }
    const dx=v.tx-561,dy=v.ty-691
@@ -176,10 +288,46 @@ async function createHead(canvas,overlay){
    v.x=(v.tx+v.mask*(ca*a-sa*b-dx))*k+ox
    v.y=(v.ty+v.mask*(sa*a+ca*b-dy))*k+oy
   }
-  let i=0
+  // Nur bei Änderung des Rigs die Nachbarschaft der Werkzeuge neu suchen.
+  const signature=JSON.stringify(p.nodes)
+  if(m.signature!==signature){
+   m.signature=signature
+   m.effects=p.nodes.map(node=>{
+    const nearby=[]
+    for(const v of m.vertices){
+     const x=v.s*w-node.x,y=v.t*h-node.y,d=Math.hypot(x,y)
+     if(d<node.radius)nearby.push({v,x,y,weight:smooth(1-d/node.radius)})
+    }
+    return nearby
+   })
+  }
+  const drivers={chin:p.jawAngle/.39,roll:roll/.105,yaw:yaw/.21,pitch:pitch/.21,blink:p.blink}
+  function applyTools(){
+   p.nodes.forEach(({kind,driver,angle},index)=>{
+    if(kind==='pin')return
+    const a=drivers[driver]*angle*Math.PI/180
+    if(!a)return
+    const c=Math.cos(a)-1,s=Math.sin(a)
+    for(const {v,x,y,weight} of m.effects[index]){
+     v.x+=weight*(c*x-s*y)
+     v.y+=weight*(s*x+c*y)
+    }
+   })
+   p.nodes.forEach(({kind},index)=>{
+    if(kind!=='pin')return
+    for(const {v,weight} of m.effects[index]){
+     v.x+=weight*(v.s*w-v.x)
+     v.y+=weight*(v.t*h-v.y)
+    }
+   })
+  }
   for(const v of m.vertices){
    v.tx=v.u;v.ty=v.v
    project(v)
+  }
+  applyTools()
+  let i=0
+  for(const v of m.vertices){
    stream[i++]=v.x/w;stream[i++]=v.y/h
    stream[i++]=v.s;stream[i++]=v.t
    stream[i++]=(v.u-562)/74;stream[i++]=v.oral
@@ -188,7 +336,7 @@ async function createHead(canvas,overlay){
   gl.uniform1f(aperture,opening)
   gl.drawElements(gl.TRIANGLES,m.indices.length,gl.UNSIGNED_SHORT,0)
   pen.clearRect(0,0,w,h)
-  if(!Object.values(layers).some(Boolean))return
+  if(!p.showRig&&!Object.values(layers).some(Boolean))return
   // Für Nora zuerst die realen Positionen aus ihrem eigenen 65×65-Netz abfragen.
   function at([u,v,side]){
    let x=u*k+ox,y=v*k+oy
@@ -235,7 +383,10 @@ async function createHead(canvas,overlay){
     rows.push(row)
    }
   }
-  if(layers.rig){
+  if(layers.rig||p.showRig){
+   const jaw=[at(hinges[0]),at([441,603]),at([561,674]),at([682,603]),at(hinges[1])]
+   path(jaw,'#ffb24a',4)
+   for(const j of [0,2,4])dot(jaw[j],'#ffb24a',10)
    const root=fixed.map(([x,y])=>[x*k+ox,y*k+oy])
    const head=at(skull),pivot=[561*k+ox,691*k+oy]
    path([root[0],root[2],root[1]],'#fbe5b9',4)
@@ -244,6 +395,22 @@ async function createHead(canvas,overlay){
    path([head,at([568,481])],'#ff966b',5)
    for(const q of [...root,head,pivot])dot(q,'#ffce67',10)
   }
+  if(layers.rig||p.showRig||layers.points)p.nodes.forEach((node,index)=>{
+   const center=p.editing?[node.x,node.y]:at([(node.x-ox)/k,(node.y-oy)/k])
+   const [x,y]=center
+   const c=node.kind==='pin'?'#ff8b89':'#70daff'
+   if(index===p.chosen&&p.showRig){
+    pen.beginPath();pen.arc(x,y,node.radius,0,Math.PI*2)
+    pen.strokeStyle=c;pen.lineWidth=2*k;pen.stroke()
+   }
+   if(node.kind==='joint'){
+    const a=drivers[node.driver]*node.angle*Math.PI/180
+    path([center,[x+.75*node.radius*Math.cos(a),y+.75*node.radius*Math.sin(a)]],c,4)
+   }
+   dot(center,c,12)
+   pen.fillStyle='#101311';pen.font='bold '+(15*k)+'px sans-serif'
+   pen.textAlign='center';pen.textBaseline='middle';pen.fillText(index+1,x,y)
+  })
   if(layers.points)for(const a of anchors)dot(at(a),'#acff81',7)
  }
  return render

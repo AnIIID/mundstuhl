@@ -70,7 +70,7 @@ function check(){
  $('[data-limit="1"]').click()
  const same=head()
  jump(.15)
- report.one=!diff(same,head())&&$('#activeCount').value==='1 / 10'
+ report.one=!diff(same,head())&&$('#activeCount').value==='1 / 13'
  $('#reset').click()
  jump(0)
  return report
