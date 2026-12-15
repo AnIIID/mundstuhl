@@ -1,8 +1,8 @@
 // Die beiden Serena-Sätze enthalten kuratierte Lautpaare mit Buchstabenzeiten.
 // Andere Texte haben bestenfalls CTC-Anker, deshalb getrennt ausweisen.
 const ipa = {
-  'ɡ':'T', 'uː':'U', t:'T', 'ə':'E', n:'T', m:'M', 'ɔ':'O', 'ʁ':'T',
-  h:'H', 'ɔʏ':'OI', p:'P', o:'O', b:'B', 'iː':'I', 'ɐ':'A',
+  'ɡ':'T', 'uː':'U', t:'T', 'ə':'ə', n:'T', m:'M', 'ɔ':'O', 'ʁ':'T',
+  h:'H', 'ɔʏ':'OI', p:'P', o:'O', b:'B', 'iː':'I', 'ɐ':'ɐ',
   v:'F', a:'A', s:'S', 'aʊ':'AU'
 }
 const clamp = (x,lo=0,hi=1) => Math.min(hi,Math.max(lo,x))
@@ -58,6 +58,11 @@ function anchors(phones,duration) {
 }
 
 function shape(code,rig) {
+  // Abgeschwächte Ziele für unbetonte Silben, z. B. das Ende von „probieren“.
+  if (code==='ə' || code==='ɐ') {
+    const vowel=shape(code==='ə'?'E':'A',rig)
+    return interpolate(shape('X',rig),vowel,code==='ə' ? .61 : .46,Object.keys(vowel))
+  }
   const [open,width,round,corner,chin,tilt,,pressure]=rig.profile(code)
   const gap=stop(code)?0:open*.215
   return {gap,width:clamp((width-98)*.68,-15,12),round:round/100,corner,tilt,
@@ -119,7 +124,7 @@ export function targets(score,duration,rig,frames=[]) {
     const contact=stop(a.code) && (stop(b.code) || t===a.time)
     // In den letzten 35 ms vor dem Kontakt darf der Restspalt nur
     // kontinuierlich schrumpfen. Kein Geschwindigkeitsrest nach der Freigabe.
-    const limit=contact?0:stop(b.code)?24*smooth(clamp((b.time-t)/.035)):24
+    const limit=contact?0:stop(b.code)?Math.max(p.gap,24*smooth(clamp((b.time-t)/.035))):24
     rows.push({t,p,limit,contact,code:contact?a.code:f<.5?a.code:b.code})
   }
   return rows

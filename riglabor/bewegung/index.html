@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Schädellabor · Mundstuhl</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="labor.css">
+</head>
+<body>
+<svg hidden xmlns="http://www.w3.org/2000/svg">
+  <symbol id="prev" viewBox="0 0 24 24"><path d="M5 5v14M19 5 9 12l10 7z"/></symbol>
+  <symbol id="start" viewBox="0 0 24 24"><path d="M6 4v16l13-8Z" fill="currentColor"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></symbol>
+  <symbol id="repeat" viewBox="0 0 24 24"><path d="M4 10V8a3 3 0 0 1 3-3h13l-3-3m3 3-3 3m3 6v2a3 3 0 0 1-3 3H4l3 3m-3-3 3-3"/></symbol>
+  <symbol id="reset" viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8.5 8.5 0 1 1 .8 6"/></symbol>
+  <symbol id="zoom" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M10 7v6M7 10h6"/></symbol>
+  <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/></symbol>
+</svg>
+<header>
+  <strong><svg viewBox="0 0 36 30" aria-hidden="true"><path d="M2 13v4m5-9v14m5-20v26m5-18v10m5-14v18m5-14v10m5-7v4"/></svg>Mundstuhl</strong>
+  <h1>Schädellabor</h1>
+  <div class="sources">
+    <select id="take" aria-label="Aufnahme wählen" disabled><option>Aufnahmen laden …</option></select>
+    <button id="custom">Eigener Text</button>
+    <button id="info" aria-label="Hinweise und Quellen" title="Hinweise und Quellen"><svg><use href="#help"/></svg></button>
+  </div>
+</header>
+<main>
+  <section class="stage" aria-label="Ghul mit beweglichem Gesichtsnetz">
+    <div id="portrait"><canvas id="face" width="1122" height="1402"></canvas><canvas id="overlay"></canvas></div>
+    <div class="toolbar">
+      <div class="switch" aria-label="Ansicht" role="group">
+        <button id="photo" aria-pressed="true">Porträt</button>
+        <button id="depth" aria-pressed="false">Relief</button>
+      </div>
+      <button id="closeup" aria-pressed="false"><svg><use href="#zoom"/></svg>Mund</button>
+    </div>
+    <div id="layers">
+      <label><input id="rig" type="checkbox"> Skelett</label>
+      <label><input id="net" type="checkbox"> Netz</label>
+      <label><input id="flow" type="checkbox"> Hautzug</label>
+    </div>
+    <div id="caption"><span id="word"></span><b id="pair"></b><span id="seal" hidden>Geschlossen</span></div>
+    <div id="status" role="status">Porträt wird geladen …</div>
+  </section>
+  <aside>
+    <div class="switch modes" role="group" aria-label="Bewegung">
+      <button id="direct" aria-pressed="false">Direkt</button>
+      <button id="inertia" aria-pressed="true">Mit Trägheit</button>
+    </div>
+    <div class="metrics">
+      <div class="meterHead"><h2>Bewegung</h2><span class="goal">Ziel</span><span class="actual">Ist</span></div>
+      <div id="meters"></div>
+    </div>
+    <div class="settings">
+      <div class="title"><h2>Reaktion</h2><button id="defaults"><svg><use href="#reset"/></svg>Zurücksetzen</button></div>
+      <div id="parameters"></div>
+      <p id="hint">Lippen führen, Wangen folgen. Bei M, B und P schließen sich die Lippen zur Lautmarke.</p>
+    </div>
+  </aside>
+  <section class="timeline" aria-label="Wiedergabe">
+    <div class="transport">
+      <button id="play" aria-label="Abspielen" disabled><svg><use href="#start"/></svg></button>
+      <button id="back" aria-label="Ein Bild zurück" title="Ein Bild zurück"><svg><use href="#prev"/></svg></button>
+      <button id="next" aria-label="Ein Bild vor" title="Ein Bild vor"><svg><use href="#prev"/></svg></button>
+      <output id="clock"></output>
+      <button id="loop" title="Wiederholen" aria-label="Wiederholen" aria-pressed="false"><svg><use href="#repeat"/></svg></button>
+      <select id="speed" aria-label="Tempo">
+        <option value=".25">0,25×</option><option value=".5">0,5×</option><option value="1" selected>1×</option><option value="1.5">1,5×</option>
+      </select>
+      <div id="channel"><span class="goal">Ziel</span><span class="actual">Ist</span><select id="metric" aria-label="Messgröße für den Verlauf"></select></div>
+    </div>
+    <div class="plot">
+      <svg id="chart" viewBox="0 0 1200 100" preserveAspectRatio="none" aria-hidden="true">
+        <path class="grid" d="M0 25H1200M0 50H1200M0 75H1200"/>
+        <path id="contacts"/><path id="targetLine"/><path id="motionLine"/>
+      </svg>
+      <div id="cursor"></div>
+      <input id="seek" type="range" min="0" max="1" step=".0001" value="0" aria-label="Abspielposition">
+    </div>
+    <div id="words" aria-label="Zum Wort springen"></div>
+    <div id="pairs" aria-label="Zum Lautpaar springen"></div>
+  </section>
+</main>
+<dialog id="phrase">
+  <form method="dialog">
+    <h2>Eigener Text</h2>
+    <textarea id="sentence" rows="3" maxlength="180" aria-label="Sprechtext" required>Mama probiert Paprika und Blaubeeren.</textarea>
+    <select id="voice" aria-label="Lokale Stimme"></select>
+    <p>Die Mundformen und Zeiten werden aus den Buchstaben geschätzt. Die lokale Stimme setzt nach einem Sprung am Wortanfang ein.</p>
+    <div class="actions"><button value="cancel" formnovalidate>Abbrechen</button><button id="loadText" value="load">Text laden</button></div>
+  </form>
+</dialog>
+<dialog id="about">
+  <form method="dialog">
+    <h2>Schädellabor</h2>
+    <p>Wähle ein Wort oder ein Lautpaar und vergleiche „Direkt“ mit „Mit Trägheit“. Die Tonposition bleibt gleich. Klicke auf einen Messwert, um seine Kurve zu sehen.</p>
+    <p>Blau ist das Ziel, Grün der erreichte Wert. Die Werte steuern das Modell. Die Breite zeigt die Änderung zur Ruhelage, die Wange den Zug am stärker bewegten der beiden Wangenpunkte. Schattierte Bänder markieren den Lippenschluss.</p>
+    <p>Die Zeiten geben an, wann bei 100 % Dämpfung 90 % eines festen Ziels erreicht sind. Unter 100 % kann die Bewegung überschwingen. Nachbarzug koppelt Lippen, Kiefer und Wangen.</p>
+    <p>Die Studio-Sätze haben kuratierte Lautpaare mit Buchstabenzeiten. Bei anderen Aufnahmen sind die Formen geschätzt oder folgen der Tonspur ohne Text. Mit den Pfeiltasten springst Du um 40 ms, mit der Leertaste startest und pausierst Du.</p>
+    <p>Ausschnitte und abgeleitete Bewegungen von
+      <a href="https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Diego_speaking_Portuguese,_English,_Spanish,_French,_Italian,_and_German.webm">Diego Martins</a>,
+      <a href="https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Gereon_speaking_German.webm">Gereon</a> und
+      <a href="https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Carolin_speaking_Bavarian.webm">Carolin Wunderlich</a> über Wikitongues,
+      <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
+    <button>Schließen</button>
+  </form>
+</dialog>
+<script>const clamp=(v,min=0,max=1)=>Math.min(max,Math.max(min,v))</script>
+<script src="/daten/nora.js"></script>
+<script src="/daten/lautabgleich.js"></script>
+<script src="/daten/lautdaten.js"></script>
+<script src="/web/nora.js"></script>
+<script src="/web/laute.js"></script>
+<script src="/web/schaedel.js"></script>
+<script src="/web/kopf.js"></script>
+<script src="/web/live.js"></script>
+<script type="module" src="labor.mjs"></script>
+</body>
+</html>

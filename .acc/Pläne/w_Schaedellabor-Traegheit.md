@@ -1,8 +1,8 @@
 # Schädellabor mit zeitversetzter Artikulation
 
-- [ ] Eigene lokale Variante mit vorhandenen Aufnahmen und Ghoul-Renderer neben dem unveränderten Studio bereitstellen.
+- [x] Eigene lokale Variante mit vorhandenen Aufnahmen und Ghoul-Renderer neben dem unveränderten Studio bereitstellen.
 - [x] Lautpaare als Ziele für Lippen und Kiefer verwenden, Wangen mit Nachbarzug nachführen und den Lippenschluss sichern.
-- [ ] Direkte und träge Bewegung zur selben Tonzeit mit einstellbaren Reaktionszeiten, Kurven und Einzelbildern vergleichen.
+- [x] Direkte und träge Bewegung zur selben Tonzeit mit einstellbaren Reaktionszeiten, Kurven und Einzelbildern vergleichen.
 - [ ] Verschlüsse, Bildwirkung, Zeitachse und Trennung vom laufenden Studio prüfen.
 
 Commits
