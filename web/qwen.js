@@ -202,11 +202,11 @@ async function alignQwen(take,signal){
  Object.assign(take,{marks,cues,aligned:true,fallback:null,gestures:null})
 }
 
-async function speakQwen(text,id,audition=false,sent=null){
+async function speakQwen(text,id,audition=false,sent=null,originalText=text){
  const sync=sent==null&&!audition&&$('#syncVoice').checked
  const name=qwenVoices.find(v=>qwenId(v)===id)
  const form=germanSpeech(text),spoken=form?.spoken??text
- const take={...liveTrack(spoken,{name:'Qwen · '+name}),text,form}
+ const take={...liveTrack(spoken,{name:'Qwen · '+name}),text,form,originalText}
  const estimate=take.media.duration
  audioEngine??=new AudioContext()
  const ready=audioEngine.resume()
@@ -224,7 +224,7 @@ async function speakQwen(text,id,audition=false,sent=null){
    if(active!==take){
     const draft=words.value
     activate(take)
-    if(audition||draft.trim()!==text){
+    if(audition||draft.trim()!==originalText){
      words.value=draft
      learner.coverage()
     }

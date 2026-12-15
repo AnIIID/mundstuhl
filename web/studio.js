@@ -499,7 +499,7 @@ function activate(take){
  $('#preview').replaceChildren(...(take.frames?[media]:[]))
  for(const b of $('#takes').children)pressed(b,b===take.button)
  score=buildScore(take)
- words.value=take.text||''
+ words.value=take.originalText??take.text??''
  learner.sync()
  showTiming(take)
  play.disabled=false
@@ -622,15 +622,42 @@ words.onkeydown=e=>{
   if(!e.repeat&&!$('#generate').disabled)$('form').requestSubmit()
  }
 }
+// Nur im Labor laden. Die Stimme und die Mundspur bekommen denselben Text.
+let normalizeGerman
+const normalizeDE=$('#normalizeDE'),normalizeStatus=$('#normalizeStatus')
+normalizeDE.onchange=async()=>{
+ normalizeStatus.textContent=''
+ if(!normalizeDE.checked||normalizeGerman)return
+ normalizeDE.disabled=true
+ normalizeStatus.textContent='Aussprache wird geladen …'
+ try{
+  const lib=await import('./nrmlz.js')
+  await lib.default()
+  lib.normalize('de','Hallo.')
+  normalizeGerman=text=>lib.normalize('de',text)
+  normalizeStatus.textContent='Bereit'
+ }catch{
+  normalizeDE.checked=false
+  normalizeStatus.textContent='nrmlz nicht verfügbar. Studio neu starten und Seite neu laden.'
+ }finally{normalizeDE.disabled=false}
+}
 $('form').onsubmit=e=>{
  e.preventDefault()
- const text=words.value.trim()
- if(!text)return words.focus()
+ const originalText=words.value.trim()
+ if(!originalText)return words.focus()
+ let text=originalText
  if(!render)return
  const sent=skinLabActive?performance.now():null
+ if(skinLabActive&&normalizeDE.checked){
+  if(!normalizeGerman)return notice('Aussprache lädt noch. Bitte gleich erneut starten.')
+  try{text=normalizeGerman(originalText).trim()}
+  catch{return notice('Aussprache fehlgeschlagen. nrmlz deaktivieren und erneut starten.',true)}
+  normalizeStatus.textContent=text
+  if(!text||text.length>500)return notice('Sprechform muss 1 bis 500 Zeichen lang sein.',true)
+ }
  if(sent!=null)$('#speechLive').textContent='Warte auf Sprachstart …'
  if(voiceSelect.value.startsWith('qwen:')){
-  speakQwen(text,voiceSelect.value,false,sent).catch(e=>notice(e.message,true))
+  speakQwen(text,voiceSelect.value,false,sent,originalText).catch(e=>notice(e.message,true))
   return
  }
  cancelStream()
@@ -639,6 +666,7 @@ $('form').onsubmit=e=>{
   if(!voice)return notice('Keine lokale deutsche Stimme. Bitte eine deutsche Systemstimme installieren.',true)
   try{
    const take=liveTrack(text,voice)
+   take.originalText=originalText
    take.sent=sent
    // Der neue Text hat Vorrang vor noch ladenden Videos oder Aufnahmen.
    busy?.abort()
@@ -962,6 +990,7 @@ function configureLayout(){
   if(on)standardVoice=voiceSelect.value
   else labVoice=voiceSelect.value
   skinLabActive=on
+  $('#normalizeOption').hidden=!on
   voiceSelect.value=on?(labVoice||standardVoice):standardVoice
   if(!voiceSelect.value||on&&voiceSelect.value==='serena')
    voiceSelect.value=localVoices()[0]?.voiceURI||qwenId(qwenVoices[0])
