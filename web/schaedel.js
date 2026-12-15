@@ -94,7 +94,8 @@ const schaedel=(()=>{
   $('#labInfo').textContent=!library?'Lokale Labordaten fehlen. Die Grundbewegung bleibt verfügbar.':
    compare?({B:'Kopf und Mund aus der Aufnahme.',C:'Kopf aus Video, Mund und Kiefer aus Ton.',D:'Mund und Gesten aus Ton · '+encoder})[$('#driverMode').value]:
    lab?'Mund und Gesten aus Ton · '+encoder:
-   active?.frames?'Gesichtsbewegung aus dem geladenen Video.':'Textzeiten geschätzt · Gesten aus der Kalibrierung.'
+   active?.frames?'Gesichtsbewegung aus dem geladenen Video.':
+   active?.aligned?'Text am Ton ausgerichtet · Gesten aus der Kalibrierung.':'Textzeiten geschätzt · Gesten aus der Kalibrierung.'
  }
  async function load(){
   const select=$('#reference')

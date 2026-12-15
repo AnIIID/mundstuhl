@@ -19,7 +19,7 @@ function buildScore(take){
    node.textContent=char
    word.append(node)
    // Das deutsche CTC-Modell expandiert ß zu ss.
-   const count=!take.voice&&char.toLowerCase()==='ß'?2:1
+   const count=(!take.voice||take.aligned)&&char.toLowerCase()==='ß'?2:1
    for(let j=0;j<count;j++)letters.push({word,node})
   }
   word.onclick=e=>jump(+(e.target.dataset.time??word.dataset.time))
@@ -65,7 +65,7 @@ function buildScore(take){
   rows.push({start,end,button})
  }
  $('#pairTitle').textContent=(take.pairs?'Lautpaare':'Formpaare')+' · '+rows.length
- $('#legend').textContent=(take.frames?'Video steuert den Mund. ':take.voice?'Live · Buchstabenzeiten geschätzt. ':'')+
+ $('#legend').textContent=(take.frames?'Video steuert den Mund. ':take.aligned?'Buchstaben am Ton ausgerichtet. ':take.voice?'Live · Buchstabenzeiten geschätzt. ':'')+
   (take.pairs?'Lautschrift der Sprechprobe. ':marks.length?'Formen aus Buchstaben abgeleitet. Keine gemessenen Phoneme. ':'')+
   'Helle Formen springen zur ersten Textstelle. Gedimmte Formen zeigen ein Standbild.'
  function follow(box,node){

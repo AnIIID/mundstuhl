@@ -29,6 +29,7 @@ export default async ({cdp,goto,eval:ev,sleep,select,click,fill})=>{
  assert.equal(await ev('words.value'),'Dieser Entwurf bleibt stehen.')
  const first=await ev('log[0]')
  await select('#voice','qwen:vivian')
+ await click('#syncVoice')
  await fill('#words','Guten Morgen, wie geht es dir heute?')
  await ev('window.t0=performance.now();$("#generate").click();void 0')
  await until('active.voice?.name.includes("Vivian")&&!media.paused&&media.currentTime>.05&&$(".spoken")')

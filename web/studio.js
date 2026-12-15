@@ -10,6 +10,7 @@ function configureVoices(){
   updateSubmit()
   const neural=voiceSelect.value.startsWith('qwen:')
   $('#audition').hidden=!neural
+  $('#syncOption').hidden=!neural
   if(neural)return prepareQwen()
   $('#voiceHint').textContent=voiceSelect.value==='serena'?'Aufnahme mit Zeitmarken. Dauert länger und benötigt den Studio-Server.':
    voiceSelect.value?'Live im Browser · Enter zum Abschicken':'Keine lokale deutsche Stimme gefunden.'
@@ -29,6 +30,7 @@ function configureVoices(){
   describe()
  }
  voiceSelect.onchange=describe
+ $('#syncVoice').onchange=describe
  $('#audition').onclick=()=>speakQwen('Hallo André. So klingt meine Stimme. Wie gefällt sie dir?',voiceSelect.value,true).catch(e=>notice(e.message,true))
  window.speechSynthesis?.addEventListener('voiceschanged',refresh)
  refresh()
@@ -454,9 +456,11 @@ function activate(take){
  words.value=take.text||''
  $('#align').hidden=!take.file
  $('#source').textContent=take.lab?.B?take.label+' · Originalton':take.frames?take.found+' / '+take.frames.length+' Bilder erkannt · Originalton':
+  take.aligned?take.voice.name+' · Text am Ton ausgerichtet':
   take.voice?take.voice.name+' · Live · Zeitangaben geschätzt':'Serena · Deutsch · '+clock(media.duration)
  $('#motion').textContent=take.lab?'Die Kalibrierung steuert das Gesicht. Skelett zeigt Schädel, Hals, Kiefer und Zahnanker.':take.frames?'Kopf und Mimik aus dem Video. Bei Lücken bleibt die Kopfpose erhalten.':
- take.qwen?'Qwen3-TTS · Zeitmarken geschätzt. Springen ist bis zum geladenen Ton möglich.':
+ take.aligned?'Qwen3-TTS · Lokaler Tonabgleich. Mundformen aus Buchstaben.':
+ take.qwen?take.fallback||'Qwen3-TTS · Zeitmarken geschätzt. Springen ist bis zum geladenen Ton möglich.':
  take.voice?'Beim Fortsetzen oder Ändern des Tempos setzt die Stimme am Wortanfang ein.':
  take.gestures?'Kiefer und Kopf folgen ähnlichen Bewegungen aus der Kalibrierung.':'Kopf und Brauen folgen einem synthetischen Rhythmus.'
  play.disabled=false
@@ -596,6 +600,14 @@ $('form').onsubmit=e=>{
   else notice('Neue Aufnahme links verfügbar')
  })
 }
+function alignSamples(text,samples,signal){
+ const pcm=new Int16Array(samples.length)
+ for(let i=0;i<pcm.length;i++)pcm[i]=32767*clamp(samples[i],-1,1)
+ let binary=''
+ const bytes=new Uint8Array(pcm.buffer)
+ for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384))
+ return request('/align',{text,pcm:btoa(binary)},signal)
+}
 $('#align').onclick=()=>run(async signal=>{
  const text=words.value.trim()
  if(!text){words.focus();throw Error('Wortlaut eingeben.')}
@@ -604,13 +616,7 @@ $('#align').onclick=()=>run(async signal=>{
  const ctx=new OfflineAudioContext(1,1,16000)
  const buffer=await ctx.decodeAudioData(await active.file.arrayBuffer())
  signal.throwIfAborted()
- const samples=buffer.getChannelData(0)
- const pcm=new Int16Array(buffer.length)
- for(let i=0;i<pcm.length;i++)pcm[i]=32767*clamp(samples[i],-1,1)
- let binary=''
- const bytes=new Uint8Array(pcm.buffer)
- for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384))
- const timing=await request('/align',{text,pcm:btoa(binary)},signal)
+ const timing=await alignSamples(text,buffer.getChannelData(0),signal)
  signal.throwIfAborted()
  Object.assign(active,{text},timing)
  activate(active)

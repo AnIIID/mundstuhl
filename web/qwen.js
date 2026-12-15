@@ -34,7 +34,7 @@ async function qwenRequest(id,text,signal,receive){
 function prepareQwen(){
  const id=voiceSelect.value,hint=$('#voiceHint')
  if(!id.startsWith('qwen:'))return
- const ready='Qwen3-TTS · lokal bereit · Buchstabenzeiten geschätzt'
+ const ready='Qwen3-TTS · lokal bereit · '+($('#syncVoice').checked?'Tonabgleich braucht Vorlauf':'Sofortstart mit geschätzten Zeiten')
  if(performance.now()<warmUntil){hint.textContent=ready;return}
  hint.textContent='Qwen3-TTS · Modell wird vorbereitet. Du kannst schon abschicken.'
  warming??=qwenRequest(id,'',AbortSignal.timeout(60000)).finally(()=>{warming=null})
@@ -128,10 +128,22 @@ function pcmPlayer(ctx,estimate){
    blocks.push(block)
    if(playing){
     const late=ctx.currentTime-origin-(length-position)/rate
-    if(late>0)origin+=late+.012
+    // Bei Unterlauf bis zum Neustart am letzten Sample stehen bleiben.
+    if(late>0){position=length;origin=ctx.currentTime+.012}
     schedule(block)
    }
    length+=buffer.duration
+  },
+  async samples16k(){
+   // Exakt dieselben Blöcke und derselbe gekürzte Vorlauf wie bei play().
+   const offline=new OfflineAudioContext(1,Math.ceil(length*16000),16000)
+   for(const {at,buffer} of blocks){
+    const src=offline.createBufferSource()
+    src.buffer=buffer
+    src.connect(offline.destination)
+    src.start(at)
+   }
+   return (await offline.startRendering()).getChannelData(0)
   },
   seal(){complete=true;finish()}
  }
@@ -143,7 +155,38 @@ function cancelStream(){
  streamRequest=null
 }
 
+// Nur zusammenhängende leise Abschnitte schließen. Kurze Konsonanten
+// und Plosive bleiben der Lautspur überlassen.
+function speechPauses(samples){
+ const quiet=[]
+ let start=0
+ for(let i=0;i<samples.length;i+=160){
+  const end=Math.min(samples.length,i+160)
+  let power=0
+  for(let j=i;j<end;j++)power+=samples[j]*samples[j]
+  if(power>0.003**2*(end-i)){
+   if(i-start>=3200)quiet.push([start/16000,i/16000])
+   start=end
+  }
+ }
+ if(samples.length-start>=1600)quiet.push([start/16000,samples.length/16000+.1])
+ return quiet
+}
+
+async function alignQwen(take,signal){
+ const player=take.media
+ if(player.duration<.1||player.duration>90||!/^[a-zäöüß .,!?;:…„“”"'()–—\-\s]+$/i.test(take.text))
+  throw Error('Tonabgleich nur für deutsche Texte ohne Ziffern bis 90 Sekunden.')
+ const samples=await player.samples16k()
+ signal.throwIfAborted()
+ const {marks,cues}=await alignSamples(take.text,samples,signal)
+ signal.throwIfAborted()
+ if(!marks?.length||!cues?.length)throw Error('Keine Zeitmarken erhalten.')
+ Object.assign(take,{marks,cues,aligned:true,quiet:speechPauses(samples)})
+}
+
 async function speakQwen(text,id,audition=false){
+ const sync=!audition&&$('#syncVoice').checked
  const name=qwenVoices.find(v=>qwenId(v)===id)
  const take=liveTrack(text,{name:'Qwen · '+name})
  const estimate=take.media.duration
@@ -152,7 +195,7 @@ async function speakQwen(text,id,audition=false){
  cancelStream()
  busy?.abort()
  media?.pause()
- const request=streamRequest=new AbortController()
+ const stream=streamRequest=new AbortController()
  const player=take.media=pcmPlayer(audioEngine,estimate)
  take.qwen=true
  notice('Qwen · '+name+' lädt …')
@@ -167,31 +210,45 @@ async function speakQwen(text,id,audition=false){
    }
    seek.max=player.duration
   }
-  await qwenRequest(id,text,request.signal,msg=>{
+  await qwenRequest(id,text,stream.signal,msg=>{
    warmUntil=performance.now()+270000
    player.append(msg)
-   if(player.bufferedTime>=.18)start()
+   if(!sync&&player.bufferedTime>=.18)start()
+   if(sync)notice(name+' · '+clock(player.bufferedTime)+' Ton erzeugt …')
   })
-  request.signal.throwIfAborted()
+  stream.signal.throwIfAborted()
   if(!player.bufferedTime)throw Error('Qwen hat keinen Ton geliefert.')
-  start()
   player.seal()
-  // Vorläufige Zeichenanker auf die endgültige Audiolänge skalieren.
-  take.marks=take.marks.map(([t,c])=>[t*(player.speechEnd||player.duration)/(estimate-.22),c])
-  take.cues=[[player.duration,'X']]
-  schaedel.match(take)
+  if(sync){
+   notice('Lippen am Ton ausrichten …')
+   // Der Studio-Server gibt das Sprachmodell für den CTC-Lauf frei.
+   warmUntil=0
+   if(voiceSelect.value===id)$('#voiceHint').textContent='Qwen3-TTS · Modell lädt beim nächsten Text neu'
+   try{await alignQwen(take,stream.signal)}
+   catch(error){
+    stream.signal.throwIfAborted()
+    take.fallback=error.message+' Zeitangaben geschätzt.'
+   }
+  }
+  if(!take.aligned){
+   take.marks=take.marks.map(([t,c])=>[t*(player.speechEnd||player.duration)/(estimate-.22),c])
+   take.cues=[[player.duration,'X']]
+  }
+  // Keine neue Kopfspur mitten im Satz einsetzen.
+  if(active!==take)start()
+  if(take.fallback)notice(take.fallback)
   register(take,name+' · '+text)
   if(active===take){
    pressed(take.button,true)
-   score=buildScore(take)
+   if(!sync)score=buildScore(take)
    seek.max=player.duration
    paint()
   }
  }catch(e){
   player.pause()
   if(player.bufferedTime)player.seal()
-  if(!request.signal.aborted)notice(e.message,true)
+  if(!stream.signal.aborted)notice(e.message,true)
  }finally{
-  if(streamRequest===request)streamRequest=null
+  if(streamRequest===stream)streamRequest=null
  }
 }
