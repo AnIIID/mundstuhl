@@ -17,7 +17,7 @@
  <symbol id="start" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4v16l13-8z"/></symbol>
  <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 4v16M16 4v16"/></symbol>
  <symbol id="loop" viewBox="0 0 24 24"><path d="M3 11V8a2 2 0 0 1 2-2h15l-4-4m5 11v3a2 2 0 0 1-2 2H4l4 4"/></symbol>
- <symbol id="spark" viewBox="0 0 24 24"><path d="m10 4 2.5 7 6.5 2-6.5 2.3L10 22l-2.5-6.7L1 13l6.5-2zM19 2v6m-3-3h6"/></symbol>
+ <symbol id="send" viewBox="0 0 24 24"><path stroke-linejoin="round" d="M3 4l18 8-18 8 3-8zM6 12h15"/></symbol>
 </svg>
 <header>
  <button id="menu" aria-label="Menü" aria-expanded="true" aria-controls="library"><svg><use href="#panel"/></svg></button>
@@ -32,6 +32,9 @@
    <button id="ghoul" aria-pressed="true"><img src="../quelle/ghoul-lederjacke.png" alt="">Ghoul</button>
    <button id="nora" aria-pressed="false"><img alt="">Nora</button>
   </div>
+  <h2><label for="voice">Stimme für neue Texte</label></h2>
+  <select id="voice"><option value="">Stimmen laden …</option></select>
+  <small id="voiceHint"></small>
   <h2>Aufnahmen</h2>
   <nav id="takes"></nav>
   <button id="import"><svg><use href="#upload"/></svg>Video laden</button>
@@ -64,7 +67,7 @@
   <form>
    <textarea id="words" maxlength="500" rows="2" required aria-label="Sprechtext" placeholder="Was soll der Avatar sagen?"></textarea>
    <button type="button" id="align" hidden title="Eingegebenen Text am Videoton ausrichten">Text zuordnen</button>
-   <button id="generate" class="primary"><svg><use href="#spark"/></svg><span>Generieren</span></button>
+   <button id="generate" class="primary" type="submit" disabled title="Enter zum Abschicken, Umschalt + Enter für eine neue Zeile"><svg><use href="#send"/></svg><span>Abschicken</span></button>
   </form>
  </section>
  <aside id="inspector">
@@ -108,6 +111,7 @@
 <script src="laute.js"></script>
 <script src="kopf.js"></script>
 <script src="spur.js"></script>
+<script src="live.js"></script>
 <script src="studio.js"></script>
 </body>
 </html>

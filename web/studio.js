@@ -4,6 +4,26 @@ const clamp=(v,min=0,max=1)=>Math.min(max,Math.max(min,v))
 const pressed=(button,on)=>button?.setAttribute('aria-pressed',String(on))
 const seek=$('#seek'), words=$('#words'), play=$('#play'), statusNode=$('#status')
 const sliders={}, layers={},settings={}
+const voiceSelect=$('#voice')
+function configureVoices(){
+ const describe=()=>{
+  $('#voiceHint').textContent=voiceSelect.value==='serena'?'Aufnahme mit Zeitmarken. Dauert länger und benötigt den Studio-Server.':
+   voiceSelect.value?'Live im Browser · Enter zum Abschicken':'Keine lokale deutsche Stimme gefunden.'
+ }
+ function refresh(){
+  const last=voiceSelect.value
+  const voices=localVoices()
+  voiceSelect.replaceChildren()
+  if(!voices.length)voiceSelect.add(new Option('Keine Live-Stimme',''))
+  for(const v of voices)voiceSelect.add(new Option('Live · '+v.name.split(' - ')[0],v.voiceURI))
+  voiceSelect.add(new Option('Aufnahme · Serena','serena'))
+  if(last&&[...voiceSelect.options].some(o=>o.value===last))voiceSelect.value=last
+  describe()
+ }
+ voiceSelect.onchange=describe
+ window.speechSynthesis?.addEventListener('voiceschanged',refresh)
+ refresh()
+}
 let render,active,media,score,trackerReady,timer,preview,lastFrame=-1
 let isNora=false,busy=false
 const controls=[
@@ -124,7 +144,7 @@ function paint(t=media?.currentTime||0){
  $('#pose').value=['yaw','pitch','roll'].map((key,i)=>['Drehen','Nicken','Neigen'][i]+' '+(p[key]*180/Math.PI).toFixed(1)+'°').join(' · ')
  seek.value=t
  progress(seek)
- $('#clock').value=clock(t)+' / '+clock(media.duration)
+ $('#clock').value=(active.voice?'≈ ':'')+clock(t)+' / '+clock(media.duration)
  lastFrame=Math.floor(t*25+.00001)
 }
 function previewSound(code){
@@ -190,8 +210,17 @@ function activate(take){
  preview=null
  media=take.media
  playing(false)
- media.onplay=()=>{if(!media.paused){playing(true);paint()}}
- media.onpause=()=>{playing(false);paint()}
+ media.onplay=()=>{
+  if(media.paused)return
+  if(take.voice)notice('Live · '+take.voice.name.split(' - ')[0])
+  playing(true)
+  paint()
+ }
+ media.onpause=()=>{
+  if(take.voice)notice(media.ended?'Bereit':'Pause')
+  playing(false)
+  paint()
+ }
  media.onended=media.onseeked=()=>paint()
  media.loop=$('#repeat').getAttribute('aria-pressed')==='true'
  media.playbackRate=+$('#speed').value
@@ -203,8 +232,9 @@ function activate(take){
  words.value=take.text||''
  $('#align').hidden=!take.file
  $('#source').textContent=take.frames?take.found+' / '+take.frames.length+' Bilder erkannt · Originalton':
-  'Serena · Deutsch · '+clock(media.duration)
+  take.voice?take.voice.name+' · Live · Zeitangaben geschätzt':'Serena · Deutsch · '+clock(media.duration)
  $('#motion').textContent=take.frames?'Kopf und Mimik aus dem Video. Bei Lücken bleibt die Kopfpose erhalten.':
+ take.voice?'Beim Fortsetzen oder Ändern des Tempos setzt die Stimme am Wortanfang ein.':
  'Kopf und Brauen folgen einem synthetischen Rhythmus. „Gesicht“ schaltet die drei Kopfachsen aus.'
  play.disabled=false
  paint()
@@ -284,13 +314,32 @@ $('#file').onchange=e=>{
 }
 async function request(path,data){
  const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+  .catch(()=>{throw Error('Studio-Server nicht erreichbar. Für neue Texte links eine Live-Stimme wählen.')})
  if(!response.ok)throw Error(({400:'Deutschen Text ohne Ziffern eingeben.',409:'Studio rechnet bereits.',422:'Text und Ton prüfen.'})[response.status]||'Studiofehler '+response.status)
  return response.json()
+}
+words.onkeydown=e=>{
+ if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){
+  e.preventDefault()
+  if(!e.repeat&&!$('#generate').disabled)$('form').requestSubmit()
+ }
 }
 $('form').onsubmit=e=>{
  e.preventDefault()
  const text=words.value.trim()
  if(!text)return words.focus()
+ if(busy||!render)return
+ if(voiceSelect.value!=='serena'){
+  const voice=localVoices().find(v=>v.voiceURI===voiceSelect.value)
+  if(!voice)return notice('Keine lokale deutsche Stimme. Bitte eine deutsche Systemstimme installieren.',true)
+  try{
+   const take=liveTrack(text,voice)
+   register(take,text)
+   activate(take)
+   play.click()
+  }catch(e){notice(e.message,true)}
+  return
+ }
  run(async()=>{
   notice('Serena erzeugt Sprache und Zeitmarken …')
   const take={text,...await request('/serena',text)}
@@ -319,6 +368,7 @@ $('#align').onclick=()=>run(async()=>{
 })
 async function init(){
  configure()
+ configureVoices()
  showCorpus()
  lautRig.loadProfiles()
  render=await createHead($('#face'),$('#overlay'))
@@ -326,4 +376,5 @@ async function init(){
  register({...paarTest[1]},'Wir probieren')
  register({...paarTest[0],demo:true},'Video · Guten Morgen')
 }
+window.addEventListener('pagehide',()=>media?.pause())
 init().catch(e=>notice(e.message,true))

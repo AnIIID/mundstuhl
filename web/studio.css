@@ -29,6 +29,8 @@ h2 output{float:right;letter-spacing:.5px;color:var(--lime)}
 .avatars button{padding:0;flex-direction:column;gap:6px;font-weight:500;font-size:13px}
 .avatars img{display:block;width:100%;aspect-ratio:1.05;object-fit:cover;object-position:50% 25%;border-radius:9px;border:2px solid transparent;background:var(--base)}
 .avatars [aria-pressed=true] img{border-color:var(--lime)}
+#voice{width:100%;flex:none;padding:10px}
+#voiceHint{margin:6px 0 0}
 nav,footer{display:grid;gap:5px}
 nav button,footer a,#pairs button{justify-content:flex-start;text-align:left;width:100%;padding:11px 9px;gap:11px}
 nav button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

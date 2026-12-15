@@ -8,8 +8,9 @@ function buildScore(take){
  const letters=[],anchors=[],rows=[],buttons={}
  let active,activeRow,activeCode
  let index=0
- for(const part of text.split(/([a-zäöüß]+)/i)){
-  if(!/^[a-zäöüß]+$/i.test(part)){track.append(part);continue}
+ const parts=take.voice?text.split(/([\p{L}\p{M}\p{N}]+)/u):text.split(/([a-zäöüß]+)/i)
+ for(const [i,part] of parts.entries()){
+  if(i%2===0){track.append(part);continue}
   const word=document.createElement('button')
   word.title='Zu „'+part+'“ springen'
   track.append(word)
@@ -18,7 +19,7 @@ function buildScore(take){
    node.textContent=char
    word.append(node)
    // Das deutsche CTC-Modell expandiert ß zu ss.
-   const count=char.toLowerCase()==='ß'?2:1
+   const count=!take.voice&&char.toLowerCase()==='ß'?2:1
    for(let j=0;j<count;j++)letters.push({word,node})
   }
   word.onclick=e=>jump(+(e.target.dataset.time??word.dataset.time))
@@ -30,7 +31,8 @@ function buildScore(take){
    entry.word.dataset.time??=time
   }
   const prev=marks[i-1]?.[0]??time-.15
-  anchors.push({time,start:Math.max(time-.11,(prev+time)/2),entry})
+  const first=take.voice&&marks[i-1]?.[1]==='|'
+  anchors.push({time,start:first?prev:Math.max(time-.11,(prev+time)/2),entry})
  }
  if(!marks.length)track.textContent='Video ohne Textspur'
  const phones=lautRig.phonemes(marks)
@@ -63,7 +65,7 @@ function buildScore(take){
   rows.push({start,end,button})
  }
  $('#pairTitle').textContent=(take.pairs?'Lautpaare':'Formpaare')+' · '+rows.length
- $('#legend').textContent=(take.frames?'Video steuert den Mund. ':'')+
+ $('#legend').textContent=(take.frames?'Video steuert den Mund. ':take.voice?'Live · Buchstabenzeiten geschätzt. ':'')+
   (take.pairs?'Lautschrift der Sprechprobe. ':marks.length?'Formen aus Buchstaben abgeleitet. Keine gemessenen Phoneme. ':'')+
   'Helle Formen springen zur ersten Textstelle. Gedimmte Formen zeigen ein Standbild.'
  function follow(box,node){
