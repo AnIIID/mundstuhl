@@ -205,3 +205,5 @@ section{container-type:inline-size}
 #library,#inspector{height:calc(100% - 12px)}
 .parameterGroup h2{margin-top:0;border:0;padding:0}
 #reposition{background:var(--fill);margin-top:8px}
+
+#audition{margin-top:8px;color:var(--lime);background:var(--fill);width:100%}

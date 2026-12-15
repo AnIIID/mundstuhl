@@ -13,3 +13,5 @@
 - studio.js speichert Griffgrößen und eigene Rig-Punkte pro Browser. Punkte liegen in Porträtpixeln. Nur außerhalb der Wiedergabe darf die separate Augenuhr laufen.
 - kopf.js nutzt gemeinsame Griffe für Anzeige und Trefferprüfung. Korrekturen speichern je Punkt dx/dy in Porträtpixeln für das Ruhebild und zusätzlich für die volle Mundöffnung.
 - Die Lippennaht hat einen gemeinsamen Griff für beide Kanten. Die Halsachse ändert die Rotation, die Schultermarken bleiben fest.
+
+- qwen.js verwendet die Web-Audio-Uhr und gepufferte PCM-Blöcke. Geschätzte Buchstabenanker nach Stream-Ende auf den hörbaren Abschnitt skalieren.

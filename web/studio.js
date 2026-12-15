@@ -8,6 +8,9 @@ const voiceSelect=$('#voice')
 function configureVoices(){
  const describe=()=>{
   updateSubmit()
+  const neural=voiceSelect.value.startsWith('qwen:')
+  $('#audition').hidden=!neural
+  if(neural)return prepareQwen()
   $('#voiceHint').textContent=voiceSelect.value==='serena'?'Aufnahme mit Zeitmarken. Dauert länger und benötigt den Studio-Server.':
    voiceSelect.value?'Live im Browser · Enter zum Abschicken':'Keine lokale deutsche Stimme gefunden.'
  }
@@ -17,11 +20,16 @@ function configureVoices(){
   voiceSelect.replaceChildren()
   if(!voices.length)voiceSelect.add(new Option('Keine Live-Stimme',''))
   for(const v of voices)voiceSelect.add(new Option('Live · '+v.name.split(' - ')[0],v.voiceURI))
+  const group=document.createElement('optgroup')
+  group.label='Qwen3-TTS · 0,6B · lokal'
+  for(const name of qwenVoices)group.append(new Option('Qwen · '+name,qwenId(name)))
+  voiceSelect.append(group)
   voiceSelect.add(new Option('Aufnahme · Serena','serena'))
   if(last&&[...voiceSelect.options].some(o=>o.value===last))voiceSelect.value=last
   describe()
  }
  voiceSelect.onchange=describe
+ $('#audition').onclick=()=>speakQwen('Hallo André. So klingt meine Stimme. Wie gefällt sie dir?',voiceSelect.value,true).catch(e=>notice(e.message,true))
  window.speechSynthesis?.addEventListener('voiceschanged',refresh)
  refresh()
 }
@@ -182,7 +190,7 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  $('#pose').value=['yaw','pitch','roll'].map((key,i)=>['Drehen','Nicken','Neigen'][i]+' '+(p[key]*180/Math.PI).toFixed(1)+'°').join(' · ')
  seek.value=t
  progress(seek)
- $('#clock').value=(active.voice?'≈ ':'')+clock(t)+' / '+clock(media.duration)
+ $('#clock').value=(active.voice&&!media.completed?'≈ ':'')+clock(t)+' / '+clock(media.duration)
  lastFrame=Math.floor(t*25+.00001)
 }
 function previewSound(code){
@@ -278,6 +286,7 @@ function activate(take){
  $('#source').textContent=take.frames?take.found+' / '+take.frames.length+' Bilder erkannt · Originalton':
   take.voice?take.voice.name+' · Live · Zeitangaben geschätzt':'Serena · Deutsch · '+clock(media.duration)
  $('#motion').textContent=take.frames?'Kopf und Mimik aus dem Video. Bei Lücken bleibt die Kopfpose erhalten.':
+ take.qwen?'Qwen3-TTS · Zeitmarken geschätzt. Springen ist bis zum geladenen Ton möglich.':
  take.voice?'Beim Fortsetzen oder Ändern des Tempos setzt die Stimme am Wortanfang ein.':
  'Kopf und Brauen folgen einem synthetischen Rhythmus. „Gesicht“ schaltet die drei Kopfachsen aus.'
  play.disabled=false
@@ -300,6 +309,7 @@ function register(take,name){
 }
 async function run(fn){
  if(busy)return
+ cancelStream()
  const controller=busy=new AbortController()
  media?.pause()
  const locked=document.querySelectorAll('#import,#align,#takes button')
@@ -381,6 +391,11 @@ $('form').onsubmit=e=>{
  const text=words.value.trim()
  if(!text)return words.focus()
  if(!render)return
+ if(voiceSelect.value.startsWith('qwen:')){
+  speakQwen(text,voiceSelect.value).catch(e=>notice(e.message,true))
+  return
+ }
+ cancelStream()
  if(voiceSelect.value!=='serena'){
   const voice=localVoices().find(v=>v.voiceURI===voiceSelect.value)
   if(!voice)return notice('Keine lokale deutsche Stimme. Bitte eine deutsche Systemstimme installieren.',true)
@@ -851,5 +866,5 @@ function configurePlates(){
  }
 }
 
-window.addEventListener('pagehide',()=>{stopIdle();media?.pause()})
+window.addEventListener('pagehide',()=>{cancelStream();stopIdle();media?.pause()})
 init().catch(e=>notice(e.message,true))

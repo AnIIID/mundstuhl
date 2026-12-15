@@ -1,5 +1,7 @@
-"""Lokale Serena-Synthese, getrennte GPU-Prozesse geben VRAM nach jedem Schritt frei."""
+"""Lokales Avatarstudio mit Qwen-Streaming und getrennten Prozessen für Aufnahmen."""
 import base64
+import gc
+from concurrent.futures import ThreadPoolExecutor
 import http.client
 import json
 import os
@@ -77,8 +79,63 @@ def align_video(text, pcm):
                     cues=[[c["start"], c["value"]] for c in data["mouthCues"]])
 
 
+# Alle CUDA-Graphen auf demselben Thread erstellen und wiederverwenden.
+worker = ThreadPoolExecutor(max_workers=1)
+speakers = ("serena", "ryan", "vivian", "aiden", "dylan", "eric", "ono_anna", "sohee", "uncle_fu")
+model = None
+last_stream = 0
+
+
+def release_voice():
+    global model, last_stream
+    last_stream = 0
+    if model is not None:
+        import torch
+        model = None
+        gc.collect()
+        torch.cuda.empty_cache()
+
+
+def stream_voice(handler, speaker, text):
+    global model, last_stream
+    import numpy as np
+    from faster_qwen3_tts import FasterQwen3TTS
+
+    def send(**item):
+        handler.wfile.write(json.dumps(item).encode() + b"\n")
+
+    handler.send_response(200)
+    handler.send_header("Content-Type", "application/x-ndjson")
+    handler.send_header("Cache-Control", "no-store")
+    handler.end_headers()
+    try:
+        if model is None:
+            send(loading=True)
+            model = FasterQwen3TTS.from_pretrained(
+                "Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice", local_files_only=True)
+        # Beim Auswählen mit einer kurzen Probe auch die CUDA-Graphen vorbereiten.
+        # Bei direktem Abschicken ist der erste Satz selbst die Aufwärmphase.
+        if text or not last_stream:
+            for audio, rate, _ in model.generate_custom_voice_streaming(
+                    text=text or "Hallo.", language="German", speaker=speaker,
+                    chunk_size=4, max_new_tokens=min(1800, 60 + len(text) * 4)):
+                if text and audio.size:
+                    pcm = (np.clip(audio, -1, 1) * 32767).astype("<i2")
+                    send(pcm=base64.b64encode(pcm.tobytes()).decode(), rate=int(rate))
+        send(done=True)
+    except ConnectionError:
+        # Der Tab hat zu einer anderen Aufnahme gewechselt.
+        return
+    except Exception:
+        traceback.print_exc()
+        release_voice()
+        send(error=True)
+    finally:
+        last_stream = time.monotonic() if model is not None else 0
+
+
 class Studio(SimpleHTTPRequestHandler):
-    server_version = "Mundstuhl/12"
+    server_version = "Mundstuhl/13"
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map,
                       ".mjs": "text/javascript", ".wasm": "application/wasm"}
 
@@ -90,7 +147,7 @@ class Studio(SimpleHTTPRequestHandler):
         return super().send_head()
 
     def do_POST(self):
-        if (self.path not in ("/serena", "/align", "/film", "/film-vace") or self.headers.get("Host") != HOST
+        if (self.path not in ("/qwen", "/serena", "/align", "/film", "/film-vace") or self.headers.get("Host") != HOST
                 or self.headers.get("Origin") != URL
                 or self.headers.get_content_type() != "application/json"):
             return self.send_error(403)
@@ -100,6 +157,24 @@ class Studio(SimpleHTTPRequestHandler):
             if not 0 < size <= (4_000_000 if align else 4096):
                 raise ValueError()
             text = json.loads(self.rfile.read(size))
+            if self.path == "/qwen":
+                if not isinstance(text, dict) or text.get("speaker") not in speakers:
+                    raise ValueError()
+                speaker, phrase = text["speaker"], text.get("text")
+                if not isinstance(phrase, str) or len(phrase) > 500 or (phrase and not any(c.isalnum() for c in phrase)):
+                    raise ValueError()
+                if not busy.acquire(timeout=30):
+                    return self.send_error(409)
+                try:
+                    worker.submit(stream_voice, self, speaker, phrase).result()
+                except ConnectionError:
+                    pass
+                except Exception:
+                    traceback.print_exc()
+                    return self.send_error(503)
+                finally:
+                    busy.release()
+                return
             if align:
                 if not isinstance(text, dict) or not isinstance(text.get("pcm"), str):
                     raise ValueError()
@@ -114,6 +189,7 @@ class Studio(SimpleHTTPRequestHandler):
         if not busy.acquire(False):
             return self.send_error(409)
         try:
+            worker.submit(release_voice).result()
             movie = self.path in ("/film", "/film-vace")
             vace = self.path == "/film-vace"
             if vace:
@@ -146,6 +222,13 @@ class StudioServer(ThreadingHTTPServer):
     # Windows permits duplicate listeners with SO_REUSEADDR.
     allow_reuse_address = False
 
+    def service_actions(self):
+        if last_stream and time.monotonic() - last_stream > 300 and busy.acquire(False):
+            try:
+                worker.submit(release_voice).result()
+            finally:
+                busy.release()
+
     def server_bind(self):
         if os.name == "nt":
             self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
@@ -165,7 +248,7 @@ def ready(port):
     try:
         conn.request("HEAD", "/mundstuhl.html")
         response = conn.getresponse()
-        return response.status == 200 and response.getheader("Server", "").startswith("Mundstuhl/12 ")
+        return response.status == 200 and response.getheader("Server", "").startswith("Mundstuhl/13 ")
     except (OSError, http.client.HTTPException):
         return False
     finally:

@@ -10,3 +10,5 @@
 - client.py ist auf den Clip 8814493 und dessen Fenstergröße abgestimmt. Optional Varianten v4 bis v7 als Argumente übergeben. check_de.py akzeptiert dieselben Versionsnamen.
 - paarprobe.py misst lehrer/morgen.mp4 gegen den Quellclip und ergänzt daten/lautabgleich.js um beide Satzproben aus _tools (morgen und transfer, jeweils WAV und v3.json).
 - Training und Modellgeneratoren liegen unter export/.
+
+- Qwen3-TTS 0,6B CustomVoice nutzt einen CUDA-Thread. /qwen liefert bei leerem Text nur das Vorwärmen, sonst PCM16-Blöcke als NDJSON. Vor anderen GPU-Aufträgen und nach fünf Minuten Pause freigeben.
