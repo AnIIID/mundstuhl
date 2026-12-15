@@ -149,7 +149,26 @@ details:not([open]){height:auto!important}
 .activity:before{left:var(--pos,0%);width:5px;height:5px;top:-1px;border-radius:50%;transform:translateX(-50%)}
 .meterKey{font-size:11px;color:var(--lime)}
 .meterKey span{float:right;color:#82dece}
-#rigTools{display:flex;gap:6px}
+#rigTools{display:flex;gap:5px;flex-wrap:wrap}
+#rigTools button{flex:auto;cursor:grab;padding:8px 5px;gap:5px}
+[data-kind=pin],[data-type=pin]{--point:#ff8b89}
+[data-kind=joint],[data-type=joint]{--point:#70daff}
+[data-kind=follow],[data-type=follow]{--point:#c0f582}
+#rigTools button:before,#nodeKinds button:before{content:'';width:9px;height:9px;border-radius:50%;background:var(--point)}
+#rigTools button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--point);color:var(--point)}
+#rigTools button:hover{background:#393f3b}
+#nodes .warpActions{margin-top:7px}
+#nodeLink{color:#c0cbc4}
+#linkGrip{position:absolute;width:24px;height:24px;padding:0;border-radius:50%;background:var(--lime);border:2px solid #131614;color:#141716;font:600 19px/1 system-ui;cursor:crosshair;touch-action:none;box-shadow:0 1px 5px #0008}
+#linkGrip:hover,#linkGrip:focus-visible{background:white}
+#rigMenu{position:fixed;inset:auto;margin:0;padding:5px;color:inherit;background:var(--panel);border:1px solid #48524c;border-radius:11px;width:210px;max-width:96vw;max-height:96dvh;box-shadow:0 10px 32px #0009;font-size:13px}
+#rigMenu strong{font:600 12px 'Segoe UI',sans-serif;letter-spacing:.3px;color:var(--muted);padding:7px 10px}
+#rigMenu button{width:100%;justify-content:flex-start;padding:8px 10px;gap:9px}
+#rigMenu button[aria-pressed=true]{background:var(--fill);color:#fff}
+#rigMenu button[aria-pressed=true]:after{content:'✓';margin-left:auto;color:var(--lime)}
+#nodeKinds{border-block:1px solid var(--line);margin-bottom:4px;padding-block:4px}
+#deleteNode{color:#ffb798}
+#viewHint.linking{color:var(--lime);border:1px solid #566e40}
 #rigTools button,#finishEdit,#removeNode,#plates button{background:var(--fill);font-size:13px}
 #finishEdit,#nodeList,#driver{width:100%}
 #nodeFields output{float:right;font:var(--mono);color:var(--lime)}

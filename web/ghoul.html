@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mundstuhl · Ghoul</title>
-<link rel="stylesheet" href="studio.css?v=17">
+<link rel="stylesheet" href="studio.css?v=20">
 </head>
 <body>
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -113,6 +113,18 @@
  <section>
   <div class="stage">
    <div id="portrait"><canvas id="face" width="1122" height="1402"></canvas><canvas id="overlay"></canvas></div>
+   <button id="linkGrip" hidden aria-label="Punkt verbinden" title="Auf einen Punkt ziehen oder im Bild einen Folgepunkt anlegen">+</button>
+   <div id="rigMenu" popover aria-label="Rig-Punkt bearbeiten" role="group">
+    <strong id="rigTitle"></strong>
+    <div id="nodeKinds">
+     <button data-type="pin">Ankerpunkt</button>
+     <button data-type="joint">Gelenk</button>
+     <button data-type="follow">Folgepunkt</button>
+    </div>
+    <button id="startLink">Verbinden …</button>
+    <button id="detachNode">Verbindung trennen</button>
+    <button id="deleteNode">Punkt entfernen</button>
+   </div>
    <span id="model">GHOUL</span><span id="hz">25 FPS</span>
    <div id="viewTools" role="group" aria-label="Ansicht">
     <button id="photoView" aria-pressed="true">Porträt</button>
@@ -206,14 +218,19 @@
    </div>
    <div class="block" id="addTools">
     <h2>Eigene Punkte setzen</h2>
-    <div id="rigTools"><button data-kind="pin">+ Fixpunkt</button><button data-kind="joint">+ Gelenk</button></div>
-    <p>Ins Bild klicken und ziehen. Ein Fixpunkt hält die Haut fest. Ein Gelenk dreht sie um den gesetzten Punkt.</p>
+    <div id="rigTools">
+     <button data-kind="pin" draggable="true">Ankerpunkt</button>
+     <button data-kind="joint" draggable="true">Gelenk</button>
+     <button data-kind="follow" draggable="true">Folgepunkt</button>
+    </div>
+    <small>Ins Bild ziehen oder auswählen und klicken. Anker halten die Haut fest. Gelenke drehen sich. Folgepunkte übernehmen die Bewegung.</small>
    </div>
    <div class="block" id="nodes">
     <h2>Eigene Punkte <output id="nodeCount"></output></h2>
     <select id="nodeList" aria-label="Punkt auswählen"></select>
+    <div class="warpActions"><button id="nodeOptions">Punkt bearbeiten …</button><button id="undoNode" title="Strg + Z">Zurück</button></div>
     <div id="nodeFields" hidden>
-     <button id="reposition">Punkt verschieben</button>
+     <small id="nodeLink"></small>
      <label>Radius <output id="radiusValue"></output><input id="radius" type="range" min="20" max="200"></label>
      <div id="jointFields">
       <label>Antrieb <select id="driver"><option value="chin">Kiefer</option><option value="roll">Neigen</option><option value="yaw">Drehen</option><option value="pitch">Nicken</option><option value="blink">Blinzeln</option></select></label>
@@ -245,10 +262,10 @@
 <script src="nora.js"></script>
 <script src="laute.js"></script>
 <script src="schaedel.js?v=1"></script>
-<script src="kopf.js?v=19"></script>
+<script src="kopf.js?v=20"></script>
 <script src="spur.js?v=17"></script>
 <script src="live.js"></script>
 <script src="qwen.js?v=17"></script>
-<script src="studio.js?v=19"></script>
+<script src="studio.js?v=20"></script>
 </body>
 </html>

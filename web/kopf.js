@@ -361,6 +361,40 @@ async function createHead(canvas,overlay){
    d[key]*(tx+ty-1)+b[key]*(1-ty)+c[key]*(1-tx)
   return [mix('x'),mix('y')]
  }
+ // Jeder Drehpunkt wirkt einmal auf seinen ganzen Ast. Überlappende
+ // Segmente zählen mit dem stärksten Gewicht. Ein Anker beendet den Ast.
+ function rigWeights({vertices,w,h},nodes){
+  const branches=nodes.map(()=>[])
+  nodes.forEach((node,i)=>{
+   if(node.parent!=null)branches[node.parent].push(i)
+  })
+  return nodes.map((node,index)=>{
+   if(node.kind==='follow')return []
+   const segments=[]
+   function visit(i){
+    const a=nodes[i]
+    if(a.kind==='pin')return
+    for(const child of branches[i]){
+     const b=nodes[child],dx=b.x-a.x,dy=b.y-a.y
+     segments.push({a,b,dx,dy,len2:dx*dx+dy*dy||1})
+     visit(child)
+    }
+   }
+   visit(index)
+   const nearby=[]
+   for(const v of vertices){
+    const px=v.s*w,py=v.t*h,x=px-node.x,y=py-node.y
+    let d2=(x*x+y*y)/(node.radius*node.radius)
+    for(const {a,b,dx,dy,len2} of segments){
+     const u=px-a.x,t=py-a.y,f=unit((u*dx+t*dy)/len2)
+     const r=a.radius+f*(b.radius-a.radius)
+     d2=Math.min(d2,((u-f*dx)**2+(t-f*dy)**2)/(r*r))
+    }
+    if(d2<1)nearby.push({v,x,y,weight:smooth(1-Math.sqrt(d2))})
+   }
+   return nearby
+  })
+ }
  function render(isNora,p,layers){
   const m=models[+isNora]
   if(model!==m){
@@ -464,22 +498,23 @@ async function createHead(canvas,overlay){
   const signature=JSON.stringify(p.nodes)
   if(m.signature!==signature){
    m.signature=signature
-   m.effects=p.nodes.map(node=>{
-    const nearby=[]
-    for(const v of m.vertices){
-     const x=v.s*w-node.x,y=v.t*h-node.y,d=Math.hypot(x,y)
-     if(d<node.radius)nearby.push({v,x,y,weight:smooth(1-d/node.radius)})
-    }
-    return nearby
-   })
+   m.effects=rigWeights(m,p.nodes)
   }
   const drivers={chin:p.jawAngle/.39,roll:roll/.105,yaw:yaw/.21,pitch:pitch/.21,blink:p.blink}
+  const angles=[]
+  function rotation(i){
+   if(i==null||p.nodes[i].kind==='pin')return 0
+   const {kind,driver,angle,parent}=p.nodes[i]
+   return angles[i]??=rotation(parent)+(kind==='joint'?drivers[driver]*angle*Math.PI/180:0)
+  }
   function applyTools(){
-   p.nodes.forEach(({kind,driver,angle},index)=>{
-    if(kind==='pin')return
-    const a=drivers[driver]*angle*Math.PI/180
-    if(!a)return
-    const c=Math.cos(a)-1,s=Math.sin(a)
+   p.nodes.forEach(({kind,parent},index)=>{
+    if(kind!=='joint')return
+    // Der Vorgänger hat das Segment bereits gedreht. Nur die zusätzliche
+    // Drehung im mitbewegten Koordinatensystem auf die Haut addieren.
+    const a=rotation(index),base=rotation(parent)
+    if(a===base)return
+    const c=Math.cos(a)-Math.cos(base),s=Math.sin(a)-Math.sin(base)
     for(const {v,x,y,weight} of m.effects[index]){
      v.x+=weight*(c*x-s*y)
      v.y+=weight*(s*x+c*y)
@@ -530,6 +565,7 @@ async function createHead(canvas,overlay){
   gl.drawElements(gl.TRIANGLES,m.indices.length,gl.UNSIGNED_SHORT,0)
   pen.clearRect(0,0,w,h)
   render.targets=[]
+  render.radiusGrip=null
   if(!p.showRig&&!Object.values(layers).some(Boolean))return
   // Für Nora zuerst die realen Positionen aus ihrem eigenen 65×65-Netz abfragen.
   function at([u,v,side]){
@@ -626,7 +662,7 @@ async function createHead(canvas,overlay){
    path([jaw[2],teeth[1]],gold,4)
    for(const pt of jaw)dot(pt,gold,7)
    dot(teeth[0],mint,6);dot(teeth[1],gold,6)
-  }else if(layers.rig||p.showRig&&!gridEdit){
+  }else if(layers.rig||faceEdit){
    const jaw=[grip('f0',hinges[0]),at([441,603]),grip('f9',[561,674]),at([682,603]),grip('f3',hinges[1])]
    path(jaw,'#ffb24a',4)
    for(const j of [0,2,4])dot(jaw[j],'#ffb24a',10)
@@ -638,23 +674,50 @@ async function createHead(canvas,overlay){
    path([head,grip('f4',[568,481])],'#ff966b',5)
    for(const q of [...(depth?[]:root),head,pivot])dot(q,'#ffce67',10)
   }
-  if(layers.rig||p.showRig||layers.points)p.nodes.forEach((node,index)=>{
-   const center=p.editing&&!depth?[node.x,node.y]:at([(node.x-ox)/k,(node.y-oy)/k])
-   if(!p.showRig||p.mode!=='grid')render.targets.push({index,x:center[0],y:center[1]})
-   const [x,y]=center
-   const c=node.kind==='pin'?'#ff8b89':'#70daff'
-   if(index===p.chosen&&p.showRig){
-    pen.beginPath();pen.arc(x,y,node.radius,0,Math.PI*2)
-    pen.strokeStyle=c;pen.lineWidth=2*k;pen.stroke()
+  if(layers.rig||p.showRig||layers.points){
+   const centers=p.nodes.map(node=>p.editing&&!depth?[node.x,node.y]:at([(node.x-ox)/k,(node.y-oy)/k]))
+   const custom=p.showRig&&p.mode==='custom'&&!depth
+   const link=p.link
+   function bone(a,b,color){
+    path([a,b],'#101614d9',9)
+    path([a,b],color,4)
+    const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)
+    if(len<54*k)return
+    const ux=dx/len*12*k,uy=dy/len*12*k
+    const x=a[0]+.58*dx,y=a[1]+.58*dy
+    path([[x-ux-.65*uy,y-uy+.65*ux],[x,y],[x-ux+.65*uy,y-uy-.65*ux]],color,4)
    }
-   if(node.kind==='joint'){
-    const a=drivers[node.driver]*node.angle*Math.PI/180
-    path([center,[x+.75*node.radius*Math.cos(a),y+.75*node.radius*Math.sin(a)]],c,4)
+   p.nodes.forEach(({parent},i)=>{
+    if(parent!=null)bone(centers[parent],centers[i],custom&&[i,parent].includes(p.chosen)?'#c0f582':'#daeee9')
+   })
+   if(link){
+    pen.setLineDash([12*k,8*k])
+    bone(centers[link.from],centers[link.to]||[link.x,link.y],link.error?'#ff8b89':'#c0f582')
+    pen.setLineDash([])
    }
-   dot(center,c,12)
-   pen.fillStyle='#101311';pen.font='bold '+(15*k)+'px sans-serif'
-   pen.textAlign='center';pen.textBaseline='middle';pen.fillText(index+1,x,y)
-  })
+   p.nodes.forEach((node,index)=>{
+    const center=centers[index],[x,y]=center
+    if(!p.showRig||p.mode!=='grid')render.targets.push({index,x,y})
+    const c=node.kind==='pin'?'#ff8b89':node.kind==='joint'?'#70daff':'#c0f582'
+    if(index===p.chosen&&p.showRig){
+     pen.beginPath();pen.arc(x,y,node.radius,0,Math.PI*2)
+     pen.strokeStyle=c;pen.lineWidth=2*k;pen.stroke()
+     if(custom&&p.editing){
+      const yGrip=y+(y+node.radius+10*k<h?node.radius:-node.radius)
+      render.radiusGrip={x,y:yGrip}
+      dot([x,yGrip],c,10)
+     }
+    }
+    if(node.kind==='joint'&&!custom){
+     const a=rotation(index)
+     path([center,[x+.75*node.radius*Math.cos(a),y+.75*node.radius*Math.sin(a)]],c,4)
+    }
+    if(custom&&(index===p.chosen||index===link?.to))dot(center,link?.error&&index===link.to?'#ff8b89':'white',23)
+    dot(center,c,custom?18:12)
+    pen.fillStyle='#101311';pen.font='bold '+((custom?21:15)*k)+'px sans-serif'
+    pen.textAlign='center';pen.textBaseline='middle';pen.fillText(index+1,x,y)
+   })
+  }
   const earPoints=isNora?noraEars:ears
   if(faceEdit||layers.points){
    for(const i of [0,2])path([grip('f'+(14+i),earPoints[i]),grip('f'+(15+i),earPoints[i+1])],'#78d8ff',2.4)

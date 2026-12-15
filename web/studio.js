@@ -94,6 +94,7 @@ function configureView(){
   view.y=clamp(view.y,-my,my)
   portrait.style.transform='translate('+view.x+'px,'+view.y+'px) scale('+z+')'
   zoom.textContent=Number(z.toFixed(2)).toLocaleString('de-DE')+'×'
+  configureRig.positionGrip?.()
   pressed(zoom,z!==1)
   $('#smaller').disabled=z<=1
   $('#bigger').disabled=z>=8
@@ -125,7 +126,7 @@ function configureView(){
   pressed($('#photoView'),!depth);pressed($('#depthView'),depth)
   $('#camera').hidden=!depth
   $('#viewHint').textContent=depth?'Ziehen zum Drehen · Umschalt + Ziehen zum Verschieben':'Mausrad zum Zoomen · Ziehen zum Verschieben'
-  if(depth&&tool)configureRig.end()
+  if(depth&&mode==='custom')configureRig.end()
   camera()
  }
  $('#photoView').onclick=()=>switchMode(false)
@@ -341,6 +342,7 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  p.editing=editing
  p.showRig=!$('#editPanel').hidden&&(editing||!$('#inspector').hidden)
  p.chosen=chosen
+ p.link=link
  render(isNora,p,layers)
  if(eyeTime!==t){
   if(!$('#rigPanel').hidden&&!$('#inspector').hidden){
@@ -863,7 +865,23 @@ function eyePose(t){
   lookY:.14*Math.sin(2*t)+.48*glance(1.33,1.94)-.38*glance(5.1,6.12)}
 }
 
-const rigs=[false,true].map(n=>readLocal(n?'noraRig':'ghoulRig',[]))
+const nodeNames={pin:'Ankerpunkt',joint:'Gelenk',follow:'Folgepunkt'}
+function canConnect(nodes,from,to){
+ for(let i=from;i!=null;i=nodes[i].parent)if(i===to)return false
+ return true
+}
+const rigs=['ghoulRig','noraRig'].map(key=>{
+ const saved=readLocal(key,[])
+ if(!Array.isArray(saved))return []
+ // Alte Einzelpunkte bleiben gültig. Nur geprüfte Kanten wieder einsetzen.
+ const nodes=saved.map(n=>({...n}))
+ nodes.forEach(n=>delete n.parent)
+ saved.forEach(({parent},i)=>{
+  if(Number.isInteger(parent)&&nodes[parent]&&canConnect(nodes,parent,i))nodes[i].parent=parent
+ })
+ return nodes
+})
+let link=null
 let tool='',chosen=-1,editing=false
 // Die vier Werte je Griff sind dx/dy im Ruhebild und zusätzlich bei 18 px Öffnung.
 const corrections=['ghoul','nora'].map(name=>{
@@ -887,6 +905,9 @@ function configureRig(){
  anchors.onchange=()=>{selected=anchors.value;update()}
  const tools=[...document.querySelectorAll('#rigTools button')]
  const modes=[...document.querySelectorAll('#rigModes button')]
+ const menu=$('#rigMenu'),grip=$('#linkGrip'),hint=$('#viewHint')
+ const histories=[[],[]]
+ const history=()=>histories[+isNora]
  const nodes=()=>rigs[+isNora]
  const state=()=>corrections[+isNora]
  let drag
@@ -902,15 +923,44 @@ function configureRig(){
   $('#resetWarp').disabled=placing?!state().bindings[selected]:!d[i]&&!d[i+1]
   $('#resetWarp').textContent=placing?'Anker zurücksetzen':'Punkt zurücksetzen'
  }
+ function custom(){
+  return editing&&mode==='custom'&&!view.depth
+ }
+ function showGesture(){
+  hint.classList.toggle('linking',!!link)
+  hint.textContent=link?.error||(link?link.to!=null?'Mit Punkt '+(link.to+1)+' verbinden':'Ziel wählen oder Folgepunkt setzen · Esc bricht ab':
+   custom()?'Rechtsklick für Optionen · Umschalt + Ziehen verschiebt das Bild':
+   view.depth?'Ziehen zum Drehen · Umschalt + Ziehen zum Verschieben':'Mausrad zum Zoomen · Ziehen zum Verschieben')
+ }
+ configureRig.positionGrip=()=>{
+  grip.hidden=true
+  if(!custom()||drag||link||!nodes()[chosen])return
+  const node=nodes()[chosen],r=overlay.getBoundingClientRect(),stage=$('.stage').getBoundingClientRect()
+  const scale=Math.min(r.width/overlay.width,r.height/overlay.height)
+  const x=r.left-stage.left+r.width/2+(node.x-overlay.width/2)*scale
+  const y=r.top-stage.top+r.height/2+(node.y-overlay.height/2)*scale
+  if(x<0||x>stage.width||y<0||y>stage.height)return
+  const offset=Math.max(24,22*scale*(isNora?.62:1)+12)
+  grip.style.left=x+(x+offset+12<stage.width?offset:-offset)-12+'px'
+  grip.style.top=y+(y<35?16:-16)-12+'px'
+  grip.hidden=false
+ }
  function update(save=false){
   const node=nodes()[chosen]
   $('#nodeCount').value=nodes().length
-  list.replaceChildren(...nodes().map((n,i)=>new Option((n.kind==='pin'?'Fixpunkt ':'Gelenk ')+(i+1)+' · '+n.x+' / '+n.y,i)))
+  list.replaceChildren(...nodes().map((n,i)=>new Option(nodeNames[n.kind]+' '+(i+1)+' · '+n.x+' / '+n.y,i)))
   list.disabled=!nodes().length
   list.selectedIndex=chosen
   $('#nodeFields').hidden=!node
+  $('#nodeOptions').disabled=!node
+  $('#undoNode').disabled=!history().length
   if(node){
-   $('#jointFields').hidden=node.kind==='pin'
+   $('#jointFields').hidden=node.kind!=='joint'
+   const children=nodes().flatMap((n,i)=>n.parent===chosen?[i+1]:[])
+   const links=[]
+   if(node.parent!=null)links.push('Von Punkt '+(node.parent+1))
+   if(children.length)links.push('Zu '+(children.length===1?'Punkt ':'Punkten ')+children.join(', '))
+   $('#nodeLink').textContent=links.join(' · ')||'Noch nicht verbunden'
    for(const k of ['radius','driver','angle'])$('#'+k).value=node[k]
    $('#radiusValue').value=node.radius+' px'
    $('#angleValue').value=node.angle+'°'
@@ -918,7 +968,7 @@ function configureRig(){
   $('#editState').value=editing?'Bearbeiten':'Vorschau'
   $('#nodeHint').textContent=placing?'Anker an die neue Stelle ziehen oder auswählen und ins Bild klicken. Umschalt + Ziehen verschiebt die Ansicht.':mode==='grid'?'Türkise Kreuzungen ziehen. Die Haut folgt weich im Umkreis. Für Details ins Bild zoomen.':
    mode==='face'?'Grüne Gesichtspunkte und goldene Gelenke ziehen. Schultern bleiben fest.':
-   tool?'Im Bild klicken, um einen Punkt zu setzen.':'Blaue und rote Punkte direkt im Bild verschieben.'
+   (tool?nodeNames[tool]+' ins Bild setzen. ':'Klick ins Bild setzt ein Gelenk. ')+'Punkt auf Punkt ziehen zum Verbinden. Am Plus einen Folgepunkt herausziehen. Am Kreis den Radius ändern.'
   $('#deform').hidden=mode==='custom'
   pressed($('#placeAnchor'),placing)
   pressed($('#pullSkin'),!placing)
@@ -937,13 +987,18 @@ function configureRig(){
   modes.forEach(b=>pressed(b,b.dataset.mode===mode))
   tools.forEach(b=>pressed(b,b.dataset.kind===tool))
   overlay.classList.toggle('editing',!$('#editPanel').hidden)
-  if(!drag)overlay.style.cursor=''
+  if(!drag)overlay.style.cursor=link?'crosshair':''
+  showGesture()
+  configureRig.positionGrip()
   $('#finishEdit').disabled=!editing
   if(save)saveLocal(isNora?'noraRig':'ghoulRig',nodes())
   paint()
   info()
  }
  function edit(next,kind='',hide=true){
+  if(drag)finish(true)
+  closeMenu()
+  link=null
   if(mode!==next)selected=''
   if(next==='custom')placing=false
   if(next==='custom'&&view.depth)$('#photoView').click()
@@ -959,6 +1014,8 @@ function configureRig(){
  }
  configureRig.end=(reset=false)=>{
   if(drag)finish(true)
+  closeMenu()
+  link=null
   editing=false;tool='';placing=false
   if(reset){chosen=nodes().length-1;selected=''}
   update()
@@ -971,15 +1028,126 @@ function configureRig(){
  $('#pullSkin').onclick=()=>{placing=false;edit(mode)}
  $('#driven').onchange=e=>{driven=e.target.checked;edit(mode)}
  list.onchange=()=>{chosen=list.selectedIndex;edit('custom')}
- $('#reposition').onclick=()=>edit('custom')
- for(const k of ['radius','driver','angle'])$('#'+k).oninput=e=>{
-  nodes()[chosen][k]=k==='driver'?e.target.value:+e.target.value
+ function snapshot(){
+  return {nodes:nodes().map(n=>({...n})),chosen}
+ }
+ function record(before){
+  if(JSON.stringify(before.nodes)===JSON.stringify(nodes()))return update()
+  history().push(before)
+  if(history().length>60)history().shift()
   update(true)
  }
- $('#removeNode').onclick=()=>{
+ function changeNode(change){
+  if(drag||!nodes()[chosen])return
+  const before=snapshot()
+  change(nodes()[chosen])
+  link=null
+  closeMenu()
+  record(before)
+ }
+ function addNode(kind,p){
+  if(nodes().length>=32){
+   notice('Maximal 32 eigene Punkte pro Figur.',true)
+   return false
+  }
+  chosen=nodes().push({kind,x:p.x,y:p.y,driver:'chin',radius:isNora?52:90,angle:12})-1
+  return true
+ }
+ $('#undoNode').onclick=()=>{
+  if(drag||!history().length)return
+  const last=history().pop()
+  rigs[+isNora]=last.nodes
+  chosen=last.chosen
+  edit('custom','',false)
+  saveLocal(isNora?'noraRig':'ghoulRig',nodes())
+ }
+ for(const k of ['radius','driver','angle']){
+  const input=$('#'+k)
+  let before
+  input.oninput=e=>{
+   if(drag||!nodes()[chosen])return
+   before??=snapshot()
+   nodes()[chosen][k]=k==='driver'?e.target.value:+e.target.value
+   update(true)
+  }
+  input.onchange=()=>{
+   if(before)record(before)
+   before=null
+  }
+ }
+ $('#removeNode').onclick=$('#deleteNode').onclick=()=>changeNode(()=>{
   nodes().splice(chosen,1)
-  chosen=nodes().length-1
-  update(true)
+  for(const n of nodes()){
+   if(n.parent===chosen)delete n.parent
+   else if(n.parent>chosen)n.parent--
+  }
+  chosen=Math.min(chosen,nodes().length-1)
+ })
+ function closeMenu(){
+  if(menu.matches(':popover-open'))menu.hidePopover()
+ }
+ function openMenu(i,x,y){
+  if(drag||!nodes()[i])return
+  chosen=i
+  if($('#editPanel').hidden)$('#editTab').click()
+  edit('custom',tool,false)
+  const node=nodes()[i]
+  $('#rigTitle').textContent='Punkt '+(i+1)
+  for(const b of menu.querySelectorAll('[data-type]'))pressed(b,node.kind===b.dataset.type)
+  $('#detachNode').hidden=node.parent==null
+  if(node.parent!=null)$('#detachNode').textContent='Von Punkt '+(node.parent+1)+' trennen'
+  menu.showPopover()
+  menu.style.left=clamp(x+12,6,innerWidth-menu.offsetWidth-6)+'px'
+  menu.style.top=clamp(y-12,6,innerHeight-menu.offsetHeight-6)+'px'
+  menu.querySelector('[aria-pressed=true]').focus({preventScroll:true})
+ }
+ $('#nodeOptions').onclick=e=>{
+  const r=e.currentTarget.getBoundingClientRect()
+  openMenu(chosen,r.left,r.bottom)
+ }
+ for(const b of menu.querySelectorAll('[data-type]'))b.onclick=()=>changeNode(node=>{node.kind=b.dataset.type})
+ $('#detachNode').onclick=()=>changeNode(node=>{delete node.parent})
+ function startLink(){
+  closeMenu()
+  const {x,y}=nodes()[chosen]
+  link={from:chosen,x,y}
+  update()
+ }
+ $('#startLink').onclick=startLink
+ grip.onclick=e=>{if(!e.detail&&custom())startLink()}
+ function aim(p,to){
+  const from=chosen
+  const error=to!=null&&!canConnect(nodes(),from,to)?'Nicht möglich · Die Verbindung würde einen Kreis bilden.':''
+  link={from,x:p.x,y:p.y,to,error}
+  showGesture()
+ }
+ function connect(){
+  const {from,to,x,y,error}=link
+  link=null
+  if(error)return notice(error,true)
+  if(to!=null)chosen=to
+  else if(!inside({x,y})||!addNode('follow',{x,y}))return
+  nodes()[chosen].parent=from
+ }
+ // Die Werkzeugleiste unterstützt sowohl Klicks als auch natives Drag & Drop.
+ const mime='application/x-mundstuhl-point'
+ for(const b of tools)b.ondragstart=e=>{
+  e.dataTransfer.setData(mime,b.dataset.kind)
+  e.dataTransfer.effectAllowed='copy'
+ }
+ overlay.ondragover=e=>{
+  if(!drag&&!view.depth&&inside(position(e))&&e.dataTransfer.types.includes(mime)){
+   e.preventDefault()
+   e.dataTransfer.dropEffect='copy'
+  }
+ }
+ overlay.ondrop=e=>{
+  const kind=e.dataTransfer.getData(mime),p=position(e)
+  if(drag||view.depth||!inside(p)||!Object.hasOwn(nodeNames,kind))return
+  e.preventDefault()
+  const before=snapshot()
+  edit('custom',kind)
+  if(addNode(kind,p))record(before)
  }
  function set(id,d){
   if(d.some(Boolean))state().changes[id]=d
@@ -1036,45 +1204,75 @@ function configureRig(){
   return {x:Math.round((e.clientX-r.left-r.width/2)/scale+overlay.width/2),
    y:Math.round((e.clientY-r.top-r.height/2)/scale+overlay.height/2),scale}
  }
- function hit(p,tolerance){
+ function onRadius(p){
+  const g=render.radiusGrip
+  return g&&Math.hypot(g.x-p.x,g.y-p.y)*p.scale<10
+ }
+ function inside(p){
+  return p.x>=0&&p.y>=0&&p.x<overlay.width&&p.y<overlay.height
+ }
+ function hit(p,tolerance,except){
   let best
   for(const t of render.targets){
+   if(except!=null&&t.index===except)continue
    const distance=Math.hypot(t.x-p.x,t.y-p.y)*p.scale+(t.id?.startsWith('g')&&$('#editPanel').hidden?2:0)
    if(distance<tolerance){tolerance=distance;best=t}
   }
   return best
  }
- overlay.onpointerdown=e=>{
-  if(!render?.targets||e.button!==0||drag||e.shiftKey)return
-  const p=position(e)
-  if(p.x<0||p.y<0||p.x>=overlay.width||p.y>=overlay.height)return
-  const t=hit(p,e.pointerType==='touch'?18:10)
-  const drop=placing&&!t&&selected
-  if(placing&&t?.index!==undefined)return
-  if((!t&&!tool&&!drop)||(view.depth&&t?.index!==undefined))return
-  if($('#editPanel').hidden){
-   const next=t.index!==undefined?'custom':t.id.startsWith('g')?'grid':'face'
-   $('#editTab').click()
-   if(mode!==next)edit(next,'',false)
-  }else if(!editing)edit(mode,'',false)
-  if(t?.id||drop){
-   selected=t?.id||selected
-   drag={id:selected,before:state().changes[selected]||[0,0,0,0],origin:state().bindings[selected]||null}
-  }else{
-   if(t)chosen=t.index
-   else{
-    if(nodes().length>=32)return notice('Maximal 32 eigene Punkte pro Figur.',true)
-    chosen=nodes().push({kind:tool,x:p.x,y:p.y,driver:'chin',radius:isNora?52:90,angle:12})-1
-   }
-   const n=nodes()[chosen]
-   drag={node:n,added:!t,before:[n.x,n.y]}
-   selected=''
-  }
+ overlay.oncontextmenu=e=>{
+  if(!render?.targets||view.depth||e.shiftKey)return
+  const p=position(e),t=hit(p,14)
+  if(t?.index==null)return
+  e.preventDefault()
+  openMenu(t.index,e.clientX,e.clientY)
+ }
+ function capture(e,p){
   Object.assign(drag,{p,pointer:e.pointerId})
   e.stopPropagation()
   overlay.setPointerCapture(e.pointerId)
   overlay.style.cursor=''
   overlay.classList.add('dragging')
+ }
+ grip.onpointerdown=e=>{
+  if(e.button!==0||drag||!custom())return
+  drag={connect:true,grip:true,before:snapshot()}
+  capture(e,position(e))
+  startLink()
+ }
+ overlay.onpointerdown=e=>{
+  if(!render?.targets||e.button!==0||drag||e.shiftKey)return
+  const p=position(e)
+  if(!inside(p))return
+  const t=hit(p,e.pointerType==='touch'?18:12)
+  const drop=placing&&!t&&selected
+  if(placing&&t?.index!==undefined)return
+  if((!t&&!custom()&&!drop)||(view.depth&&t?.index!==undefined))return
+  if($('#editPanel').hidden){
+   const next=t.index!==undefined?'custom':t.id.startsWith('g')?'grid':'face'
+   $('#editTab').click()
+   if(mode!==next)edit(next,'',false)
+  }else if(t?.index!=null&&!custom())edit('custom','',false)
+  else if(!editing)edit(mode,'',false)
+  if(t?.id||drop){
+   selected=t?.id||selected
+   drag={id:selected,before:state().changes[selected]||[0,0,0,0],origin:state().bindings[selected]||null}
+  }else{
+   const before=snapshot()
+   if(link){
+    aim(p,t?.index)
+    drag={connect:true,before}
+   }else if(!t&&onRadius(p)){
+    drag={radius:true,node:nodes()[chosen],before}
+   }else{
+    if(t)chosen=t.index
+    else if(!addNode(tool||'joint',p))return
+    const node=nodes()[chosen]
+    drag={node,added:!t,before,x:node.x,y:node.y}
+   }
+   selected=''
+  }
+  capture(e,p)
   if(drop)relocate(p)
   update()
  }
@@ -1094,18 +1292,38 @@ function configureRig(){
   if(!render?.targets)return
   const p=position(e)
   if(!drag){
-   overlay.style.cursor=hit(p,10)?'grab':''
+   const t=hit(p,12)
+   overlay.style.cursor=e.shiftKey?'grab':link?'crosshair':t?'grab':onRadius(p)?'ns-resize':''
+   if(link){
+    aim(p,t?.index)
+    paint()
+   }
    return
   }
   if(e.pointerId!==drag.pointer)return
   const dx=p.x-drag.p.x,dy=p.y-drag.p.y
   const {node,id,before}=drag
-  if(placing){
+  if(drag.connect){
+   if(Math.hypot(dx,dy)*p.scale>3)drag.moved=true
+   aim(p,hit(p,16)?.index)
+  }else if(placing){
    if(!drag.moved&&Math.hypot(dx,dy)*p.scale<2)return
    relocate(p)
+  }else if(drag.radius){
+   node.radius=clamp(Math.round(Math.hypot(node.x-p.x,node.y-p.y)),20,200)
+   $('#radius').value=node.radius
+   $('#radiusValue').value=node.radius+' px'
   }else if(node){
-   node.x=clamp(before[0]+dx,0,overlay.width-1)
-   node.y=clamp(before[1]+dy,0,overlay.height-1)
+   const target=!drag.added&&Math.hypot(dx,dy)*p.scale>3&&hit(p,14,chosen)
+   if(target){
+    // Beim Einrasten bleibt der Startpunkt an seiner ursprünglichen Stelle.
+    node.x=drag.x;node.y=drag.y
+    aim(p,target.index)
+   }else{
+    if(link){link=null;showGesture()}
+    node.x=clamp(drag.x+dx,0,overlay.width-1)
+    node.y=clamp(drag.y+dy,0,overlay.height-1)
+   }
   }else{
    const i=driven?2:0,d=before.slice()
    const yaw=view.depth?view.yaw*Math.PI/180:0,pitch=view.depth?view.pitch*Math.PI/180:0
@@ -1122,28 +1340,38 @@ function configureRig(){
   info()
  }
  function finish(cancel){
-  const {id,before,node,added,origin}=drag
+  const {id,before,origin,grip,moved,pointer}=drag
   drag=null
   overlay.classList.remove('dragging')
+  if(overlay.hasPointerCapture(pointer))overlay.releasePointerCapture(pointer)
   if(id){
    if(cancel){set(id,before);bind(id,origin)}
    else commit(id,before,origin)
-  }else if(cancel){
-   if(added){nodes().pop();chosen=nodes().length-1}
-   else [node.x,node.y]=before
+   return update()
   }
-  update(!id&&!cancel)
+  if(cancel){
+   rigs[+isNora]=before.nodes
+   chosen=before.chosen
+   link=null
+  }else if(link&&(!grip||moved))connect()
+  record(before)
  }
  document.addEventListener('keydown',e=>{
-  if($('#editPanel').hidden||e.target.matches('input,textarea'))return
-  if(e.key==='Escape'&&drag)finish(true)
-  else if(e.key==='Escape'&&placing)$('#pullSkin').click()
-  else if(!drag&&mode!=='custom'&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){
+  if($('#editPanel').hidden)return
+  if(e.key==='Escape'&&drag)return finish(true)
+  if(e.key==='Escape'&&link){link=null;return update()}
+  if(e.target.matches('input,textarea'))return
+  if(e.key==='Escape'&&placing)$('#pullSkin').click()
+  else if(!drag&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){
    e.preventDefault()
-   $('#undoWarp').click()
+   $(mode==='custom'?'#undoNode':'#undoWarp').click()
   }
  })
- overlay.onpointerup=e=>{if(drag?.pointer===e.pointerId)finish(false)}
+ overlay.onpointerup=e=>{
+  if(drag?.pointer!==e.pointerId)return
+  if(drag.connect||drag.node)overlay.onpointermove(e)
+  finish(false)
+ }
  overlay.onlostpointercapture=overlay.onpointercancel=e=>{if(drag?.pointer===e.pointerId)finish(true)}
  configureRig.end(true)
 }
