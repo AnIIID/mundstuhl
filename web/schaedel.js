@@ -1,5 +1,42 @@
 'use strict'
 
+// Symmetrisch auf der Quellspur filtern. Keine laufende Feder im Renderer,
+// damit Spulen, Einzelbild und verschiedene Tempi dieselbe Pose ergeben.
+const sampleHead=(()=>{
+ const cache=new WeakMap()
+ const axes=['pitch','yaw','roll']
+ function prepare(rows,lab){
+  const at=i=>rows[clamp(i,0,rows.length-1)]
+  return axes.map((key,axis)=>{
+   const limit=[.15,.18,.105][axis]
+   const read=i=>{
+    const row=at(i)
+    return lab?clamp(row[16+axis]*(axis===1?-1:1),-limit,limit):(row.pose||row.head||row)[key]||0
+   }
+   const median=rows.map((_,i)=>{
+    const a=read(i-1),b=read(i+1)
+    return clamp(read(i),Math.min(a,b),Math.max(a,b))
+   })
+   const value=i=>median[clamp(i,0,median.length-1)]
+   return median.map((v,i)=>{
+    let sum=5*v
+    for(let d=1;d<=4;d++)sum+=(5-d)*(value(i-d)+value(i+d))
+    return sum/25
+   })
+  })
+ }
+ return (pose,rows,t,lab=false)=>{
+  if(!cache.has(rows))cache.set(rows,prepare(rows,lab))
+  const track=cache.get(rows),pos=clamp(t*25,0,rows.length-1)
+  const i=Math.floor(pos),next=Math.min(i+1,rows.length-1)
+  for(let k=0;k<3;k++){
+   const a=track[k]
+   pose[axes[k]]=a[i]+(a[next]-a[i])*(pos-i)
+  }
+  return pose
+ }
+})()
+
 // Kanäle aus riglabor/rig.py, bezogen auf den Abstand der äußeren Augenwinkel.
 // Im Porträt zeigt +z zur Kamera, im Labor von der Kamera weg.
 const schaedel=(()=>{
@@ -29,7 +66,7 @@ const schaedel=(()=>{
   const head=mode==='D'?clip.D[i]:clip.B[i]
   const p=transfer(mode==='B'?clip.B[i]:clip.D[i],head,clip.mean)
   if(take.marks)p.code=lautRig.target(take,t).code
-  return p
+  return sampleHead(p,mode==='D'?clip.D:clip.B,t,true)
  }
 
  // Ohne Tonpuffer (Browserstimme) ähnliche gemessene Bewegungsabschnitte
@@ -183,12 +220,20 @@ function skullRig(p,neckX,neckY,left,leftY,right,rightY){
  const c=Math.cos(jawAngle),s=Math.sin(jawAngle)
  const slideX=p.jawSide,slideY=242*.25*(1-c),slideZ=p.jawForward+242*.75*(1-c)
  const hingeZ=48,axisY=(leftY+rightY)/2
- function mandible([x,y,z]){
+ // Haut und Knochen benutzen dieselbe Gelenkachse und Translation.
+ // Am Kinn folgt das Gewebe der Knochenfläche unter der Porträttextur.
+ function jawMotion(y,z,out){
   const dy=y-axisY,dz=z-hingeZ
-  return [x+slideX,y+slideY+(c-1)*dy+s*dz,z+slideZ-s*dy+(c-1)*dz]
+  out[0]=slideX
+  out[1]=slideY+(c-1)*dy+s*dz
+  out[2]=slideZ-s*dy+(c-1)*dz
+  return out
+ }
+ function mandible([x,y,z]){
+  return add([x,y,z],jawMotion(y,z,[]))
  }
  const jaw=[[left,leftY,hingeZ],[left+27,575,68],[561,662,172],
   [right-27,575,68],[right,rightY,hingeZ]].map(mandible)
  const teeth=[[561,573,183],mandible([561,579,180])]
- return {pivot,top,neck:[root,mid,top],head,jaw,teeth,slideX,slideY,slideZ,hingeZ}
+ return {pivot,top,neck:[root,mid,top],head,jaw,teeth,jawMotion,slideX,slideY,slideZ,hingeZ}
 }

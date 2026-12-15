@@ -120,7 +120,9 @@ async function createHead(canvas,overlay){
    float mask=1.-smoothstep(159.,201.,abs(q.x-(nora?255.:558.))/k);
    mask*=smoothstep(470.,534.,nora?(q.y-363.)/.62+574.:q.y);
    float stationary=mask*(1.-smoothstep(-6.,6.,dist/k));
-   stationary=max(stationary,smoothstep(nora?435.:686.,nora?454.:724.,screen.y));
+   // Die Kinnkante gehört zur Haut. Ein Schnitt in Bildschirmhöhe
+   // würde das Kinn beim Nicken oder Öffnen des Kiefers abschneiden.
+   stationary=max(stationary,smoothstep(nora?435.:686.,nora?454.:724.,nora?screen.y:q.y));
    // Bei leichtem Nicken rückt die Kontur nach oben. Den verdeckten Hals
    // aus einem schmalen Streifen direkt unter dem Kinn fortsetzen.
    if(stationary>0.){
@@ -467,7 +469,7 @@ async function createHead(canvas,overlay){
   const opening=gap*1.72
   // Rotation um die Querachse durch beide Gelenke. Die Tiefe des
   // Unterkiefers nimmt zur Kinnspitze zu. Dahinter liegt der feste Hals.
-  const sinJaw=Math.sin(p.jawAngle),cosJaw=Math.cos(p.jawAngle)
+  const jawDelta=[0,0,0]
   const l=bindings.f0||hinges[0],r=bindings.f3||hinges[1]
   const left=l[0]+shift('f0',0)/k,right=r[0]+shift('f3',0)/k
   const leftY=l[1]+shift('f0',1)/k,rightY=r[1]+shift('f3',1)/k
@@ -484,15 +486,16 @@ async function createHead(canvas,overlay){
     const lips=smooth((1.55-Math.hypot(x/86,y/58))/.74)
     const aperture=Math.max(0,1-(x/74)**2)
     const lower=y>0||y===0&&v.side>0
-    const jaw=smooth((y+5)/66)*smooth((218-y)/112)*smooth((halfJaw-Math.abs(x-jawOffset))/90)
-    const axisY=leftY+(rightY-leftY)*unit((v.u-left)/(right-left||1))
-    const radius=v.z-bones.hingeZ
-    const jawShift=radius*sinJaw+(v.v-axisY)*(cosJaw-1)+bones.slideY
-    dz=jaw*(bones.slideZ-(v.v-axisY)*sinJaw+radius*(cosJaw-1))+round*lips*9
+    const lateral=Math.abs(x-jawOffset)
+    const jaw=smooth((y+5)/66)*smooth((232-y)/114)*smooth((halfJaw-lateral)/90)
+    const chinWeight=smooth((y-28)/48)*smooth((134-lateral)/84)
+    const bindZ=v.z+chinWeight*(172-v.z)
+    bones.jawMotion(v.v,bindZ,jawDelta)
+    dz=jaw*jawDelta[2]+round*lips*9
     dz+=v.skinZ
-    v.tx+=x*(width/88-.085*round)*lips+v.skinX+jaw*bones.slideX
+    v.tx+=x*(width/88-.085*round)*lips+v.skinX+jaw*jawDelta[0]
     v.ty+=opening*aperture*(lower ? .78 : -.22)*smooth(1-Math.abs(y)/(lower?109:50))+
-     jaw*jawShift+v.skinY+
+     jaw*jawDelta[1]+v.skinY+
      lips*(tilt*x/46-corner*1.4*Math.abs(x)/74)-brow*1.9*bell((Math.abs(x)-94)/67,(y+224)/34)
    }
    const spread=v.auricle*(v.left?earLeft:earRight)/100

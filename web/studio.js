@@ -317,6 +317,7 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  if(!preview&&!isNora&&active.gestures){
   const i=clamp(Math.floor(t*25+.00001),0,active.gestures.length-1)
   Object.assign(p,active.gestures[i])
+  sampleHead(p,active.gestures,t)
  }
  if(eyeTime!==t)Object.assign(p,eyePose(eyeTime))
  if(editing){
@@ -387,12 +388,18 @@ function jump(t){
 }
 function playing(on){
  if(on){endLidTest();stopIdle()}
- clearInterval(timer)
+ cancelAnimationFrame(timer)
  play.setAttribute('aria-label',on?'Pause':'Abspielen')
  $('#play use').setAttribute('href',on?'#pause':'#start')
- if(on)timer=setInterval(()=>{
-  if(!media.seeking&&lastFrame!==Math.floor(media.currentTime*25+.00001))paint()
- },15)
+ let shown=-1
+ function tick(){
+  const time=media.currentTime
+  // Die 25-Hz-Messwerte bleiben einzeln anwählbar. Dazwischen die
+  // Kopfdrehung zur tatsächlichen Medienzeit darstellen.
+  if(!media.seeking&&time!==shown){paint(time);shown=time}
+  timer=requestAnimationFrame(tick)
+ }
+ if(on)timer=requestAnimationFrame(tick)
 }
 play.onclick=()=>{
  if(editing)configureRig.end()

@@ -60,6 +60,20 @@ if(process.argv.includes('--clips')){
  const data=JSON.parse(read('_tools/riglabor/ghoul/motion.json'))
  const clips=Object.values(data.speakers).flatMap(s=>s.clips.map(c=>({...c,mean:s.mean})))
  for(const sentence of data.sentences)clips.push({...sentence,mean:data.speakers.Diego.mean})
+ // 40-ms-Schritte der begrenzten Gierwinkel aus dem Diego-Clip.
+ const lab={...data.speakers.Diego.clips[1],mean:data.speakers.Diego.mean}
+ const raw=lab.B.map(u=>clamp(-u[17],-.18,.18))
+ const yaw=i=>schaedel.frame({lab},i/25).yaw
+ const filtered=raw.map((_,i)=>yaw(i))
+ const jump=a=>Math.max(...a.slice(1).map((v,i)=>Math.abs(v-a[i])))
+ const degrees=a=>180*jump(a)/Math.PI
+ console.log({yawBefore:degrees(raw),yawAfter:degrees(filtered)})
+ assert.ok(jump(filtered)<.6*jump(raw))
+ assert.ok(Math.abs(yaw(660.5)-(yaw(660)+yaw(661))/2)<1e-10)
+ assert.equal(yaw(661),filtered[661])
+ const rig=skullRig({...neutral,jawAngle:.35,jawSide:7,jawForward:2},561,691,393,452,740,452)
+ const anchor=[561,662,172],shift=rig.jawMotion(662,172,[])
+ assert.deepEqual(anchor.map((v,i)=>v+shift[i]),[...rig.jaw[2]])
  // Orientierung aller betroffenen Dreiecke allein unter dem Hautzug.
  const triangles=[]
  for(let i=0;i<indices.length;i+=3){
