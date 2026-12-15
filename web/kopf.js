@@ -18,6 +18,8 @@ async function createHead(canvas,overlay){
  layout(location=2) in vec2 inside;
  layout(location=3) in vec2 relief;
  layout(location=4) in vec2 rigOffset;
+ layout(location=5) in float neckFreedom;
+ out float mobility;
  out vec2 bodyOffset;
  out vec2 surface;
  out vec2 uv,oral;
@@ -25,12 +27,14 @@ async function createHead(canvas,overlay){
   gl_Position=vec4((target-0.5)*vec2(2.,-2.),-relief.x/1024.,1.);
   surface=relief;
   bodyOffset=rigOffset;
+  mobility=neckFreedom;
   uv=skin;
   oral=inside;
  }`)
  attach(gl.FRAGMENT_SHADER,`
  precision highp float;
  in vec2 uv,oral,surface,bodyOffset;
+ in float mobility;
  uniform bool inspect;
  uniform sampler2D face;
  uniform float gap;
@@ -124,7 +128,7 @@ async function createHead(canvas,overlay){
   // Vor den Jackenaufschlägen und am Schal läuft der Zug auf null aus.
   float w=(1.-smoothstep(635.,855.,screen.y))*
    (1.-smoothstep(91.,147.,abs(screen.x-553.)+.18*max(0.,screen.y-666.)));
-  vec2 p=screen-w*neckMotion;
+  vec2 p=screen-w*mobility*neckMotion;
   float edge=jawEdge(p.x)+4.;
   float hidden=max(0.,edge-p.y);
   // Hinter der Kinnkante liegt im Foto kein Hals. In einem weichen
@@ -394,10 +398,10 @@ async function createHead(canvas,overlay){
  const buffer=gl.createBuffer()
  gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer())
- const attributes=5
- for(let i=0;i<attributes;i++){
+ const stride=11
+ for(let i=0;i<6;i++){
   gl.enableVertexAttribArray(i)
-  gl.vertexAttribPointer(i,2,gl.FLOAT,false,attributes*8,i*8)
+  gl.vertexAttribPointer(i,i===5?1:2,gl.FLOAT,false,stride*4,i*8)
  }
  let model,stream
  function nearest(values,x){
@@ -493,7 +497,7 @@ async function createHead(canvas,overlay){
    overlay.height=canvas.height=m.h
    gl.viewport(0,0,m.w,m.h)
    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,m.indices,gl.STATIC_DRAW)
-   stream=new Float32Array(m.vertices.length*attributes*2)
+   stream=new Float32Array(m.vertices.length*stride)
   }
   const {w,h,k,ox,oy}=m
   const {depth,yaw:orbit,pitch:elevation}=p.view
@@ -588,6 +592,7 @@ async function createHead(canvas,overlay){
    const a=dx*cy+(z-pz)*sy,d=(z-pz)*cy-dx*sy
    const b=dy*cp+d*sp
    v.rigX=v.rigY=0
+   v.neckFreedom=1
    v.depth=depth?z+v.mask*(tz+d*cp-dy*sp-z):0
    v.x=(v.tx+v.mask*(tx+ca*a-sa*b-v.tx))*k+ox
    v.y=(v.ty+v.mask*(ty+sa*a+ca*b-v.ty))*k+oy
@@ -621,6 +626,7 @@ async function createHead(canvas,overlay){
    p.nodes.forEach(({kind},index)=>{
     if(kind!=='pin')return
     for(const {v,weight} of m.effects(index)){
+     v.neckFreedom*=1-weight
      v.rigX*=1-weight
      v.rigY*=1-weight
      v.x+=weight*(v.s*w-v.x)
@@ -666,6 +672,7 @@ async function createHead(canvas,overlay){
    stream[i++]=(v.u-562)/74;stream[i++]=v.oral
    stream[i++]=v.depth;stream[i++]=v.edge
    stream[i++]=v.rigX;stream[i++]=v.rigY
+   stream[i++]=v.neckFreedom
   }
   gl.bufferData(gl.ARRAY_BUFFER,stream,gl.DYNAMIC_DRAW)
   gl.uniform1f(aperture,opening)
