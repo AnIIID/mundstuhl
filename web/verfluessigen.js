@@ -11,12 +11,31 @@ const liquidRig=(()=>{
  const limit=(v,lo,hi)=>Math.max(lo,Math.min(hi,v))
  const loc={}, profiles=lipProfile.map(p=>new Float32Array(p.slice(2)))
  const cache=new WeakMap()
+ const bones=$('#jawMode'), pins=$('#jawPins'), axis=$('#axis'), tip=$('#tip')
+ const adjust={width:0,top:0,bottom:0}
+ let ready=false
+ // Orthografische Projektion einer Drehung um die Verbindung der Gelenke.
+ // y nach unten, Tiefe nach vorn. Maße in normalisierten Gesichtspixeln.
+ function rotateY(y,z,angle){
+  const origin=+axis.value
+  return origin+(y-origin)*Math.cos(angle)+z*Math.sin(angle)
+ }
+ function articulation(height,hinge){
+  const angle=limit((height-4)*.41*hinge/100/125,0,.24)
+  return {angle,teeth:rotateY(34,125,angle),chin:rotateY(92,116,angle)}
+ }
  const field=`
  precision highp float;
 
  uniform vec4 skull, shape;
  uniform vec2 edge[41];
  uniform float chin;
+ uniform vec4 rig; // Stärke, Öffnung, untere Zahnkante, Zungenhub
+ uniform float lipShift;
+ float aperture(float r,float span){
+   float mask=max(0.,1.-r*r);
+   return mix(max(0.,span*(1.+shape.w)),rig.y*mask,rig.x);
+ }
  uniform vec4 lips, faceMove;
 
  float spot(vec2 d,float r){
@@ -48,17 +67,19 @@ const liquidRig=(()=>{
    // Mundwinkel und Neigung bewegen beide Lippen gemeinsam.
    float side=smoothstep(.15,1.,r)*(1.-smoothstep(1.,2.3,r));
    float corner=side*(lips.x+sign(x)*lips.y)+lips.z*(1.-smoothstep(0.,1.,r));
-   float delta=shape.w*span;
+   float gap=aperture(r,span);
+   float delta=gap-span;
    // Mischpixel am Zahnrand bei Kontakt ebenfalls verdecken.
    // Am Winkel endet das gemessene Profil oft schon im Mundschatten.
    // Den Sicherheitsrand über die letzte Messspalte hinaus auslaufen lassen.
-   float closing=smoothstep(.35,1.,-shape.w);
+   float closing=mix(smoothstep(.35,1.,-shape.w),1.,rig.x);
    float guard=smoothstep(0.,3.,max(span,edge[20].y));
    float pad=closing*guard*(1.65+2.3*smoothstep(.4,.72,r))*(1.-smoothstep(.78,1.14,r));
    float pivot=lip.x+.15*delta+corner;
-   float gap=max(0.,span+delta);
+   float center=1.-smoothstep(.2,1.,r);
+   pivot+=rig.x*center*(30.+.24*rig.y+lipShift-lip.x-.15*delta);
    float hi=pivot-.5*gap, lo=pivot+.5*gap;
-   if(r<1.2)distanceToLip=abs(abs(y-pivot)-.5*gap);
+   if(r<1.2)distanceToLip=abs(y-pivot)-.5*gap;
    float pull=chin*(1.-smoothstep(40.,115.,abs(x)));
    float dy;
    if(y<hi){
@@ -85,6 +106,26 @@ const liquidRig=(()=>{
  const fragment=field+`
  uniform highp sampler2D video;
  uniform vec2 correction;
+ uniform highp sampler2D dental;
+ // Getrennte Freistellungen aus Atlasbild 291, in lokalen Schädelkoordinaten.
+ vec3 mouth(vec2 q){
+   float x=q.x, side=abs(x)/38.;
+   float upper=33.-4.*side*side;
+   float lower=rig.z-2.*side*side;
+   float u=82.+x;
+   vec3 c=vec3(.19,.065,.052)*(.65+.35*smoothstep(upper,upper+8.,q.y));
+   float front=1.-smoothstep(.72,1.,side);
+   float tongue=lower-2.-rig.w+7.*side*side;
+   float muscle=smoothstep(tongue-1.6,tongue+1.6,q.y)*front;
+   c=mix(c,vec3(.49,.21,.205)*(.8+.2*smoothstep(0.,5.,abs(x))),muscle);
+   float v=q.y-lower;
+   vec3 bottom=textureLod(dental,vec2(u,70.+v-2.*side*side)/vec2(176.,112.),0.).rgb;
+   c=mix(c,bottom*.85,front*smoothstep(-.7,.7,v)*(1.-smoothstep(4.,7.,v)));
+   v=q.y-upper;
+   vec3 top=textureLod(dental,vec2(u,64.+v-4.*side*side)/vec2(176.,112.),0.).rgb;
+   c=mix(c,top,front*(1.-smoothstep(-.6,.6,v))*smoothstep(-14.,-10.,v));
+   return c*(1.-.52*side*side);
+ }
  out vec4 color;
  void main(){
    vec2 pix=vec2(gl_FragCoord.x,600.-gl_FragCoord.y);
@@ -99,7 +140,7 @@ const liquidRig=(()=>{
    vec2 base=pix+vec2(0.,60.)-offsetPose;
    // Nur an der Kontaktlinie und den beiden Innenkanten die Pixelabdeckung
    // integrieren. Jede Teilprobe entscheidet separat, welche Lippe sichtbar ist.
-   if(dist*length(a)<1.5 && shape.w!=0.){
+   if(abs(dist)*length(a)<1.5 && shape.w!=0.){
      vec4 sum=vec4(0.);
      for(int j=0;j<4;j++)for(int i=0;i<4;i++){
        vec2 offset=(vec2(i,j)-1.5)*.25;
@@ -111,6 +152,10 @@ const liquidRig=(()=>{
    }else{
      vec2 uv=(base+shift.x*a+shift.y*b)/size;
      color=all(equal(offsetPose,vec2(0.))) && all(equal(shift,vec2(0.))) ? texelFetch(video,ivec2(base),0) : textureLod(video,uv,0.);
+   }
+   if(rig.x>0. && dist<0.){
+     float cover=smoothstep(0.,1.15,-dist);
+     color.rgb=mix(color.rgb,mouth(q)*(.52+.48*smoothstep(0.,4.,-dist)),cover*rig.x);
    }
  }`
 
@@ -128,8 +173,9 @@ const liquidRig=(()=>{
     int n=gl_VertexID-3, j=n/9, i=n%9;
     float u=float(i-4)*.25;
     vec2 p=edge[i*5];
-    float gap=p.y*(1.+shape.w);
+    float gap=aperture(abs(u),p.y);
     vec2 q=vec2(shape.x+u*shape.y,p.x+.15*shape.w*p.y);
+    q.y+=rig.x*(1.-smoothstep(.2,1.,abs(u)))*(30.+.24*rig.y+lipShift-q.y);
     if(j<2)q.y+=(j==0?-1.:1.)*(gap*.5+3.);
     else if(j==2)q=vec2(u*88.,29.);
     else if(j==3)q=vec2(u*94.,64.);
@@ -150,7 +196,13 @@ const liquidRig=(()=>{
   gl.linkProgram(program)
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
   gl.useProgram(program)
-  for(const key of ['skull','shape','edge','chin','lips','faceMove','correction'])loc[key]=gl.getUniformLocation(program,key)
+  for(const key of ['skull','shape','edge','chin','rig','lipShift','lips','faceMove','correction'])loc[key]=gl.getUniformLocation(program,key)
+  gl.uniform1i(gl.getUniformLocation(program,'dental'),1)
+  gl.activeTexture(gl.TEXTURE1)
+  gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4))
+  gl.activeTexture(gl.TEXTURE0)
   loc.buffer=gl.createBuffer()
   gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER,loc.buffer)
   gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER,points.byteLength,gl.STREAM_READ)
@@ -237,6 +289,9 @@ const liquidRig=(()=>{
   return window.guidePause?.(data,t,target)??target
  }
  const initialPose=[0,100,0,0,0,0,100,0,65,1,0]
+ function requested(target){
+  return target[0]<=0?0:limit(target[0]+adjust.bottom-adjust.top,0,28)
+ }
  function solve(index,target,gain){
   const p=lipProfile[index],f=motionData.features[index]
   const opening=(p[33]+p[39]+2*p[43]+p[47]+p[53])/6
@@ -246,7 +301,7 @@ const liquidRig=(()=>{
   const scale=limit((height-opening)/Math.max(1,opening),-1,Math.min(.46,5/Math.max(1,opening)))
   const change=height===0?-gain:scale*gain
   const [,,round,smile,offset,tilt,hinge,pressure,eyes,active,mood]=target.pose||initialPose
-  const lateral=gain*limit((width-f[1])*.34-.017*round,-7,5)
+  const lateral=gain*limit((ready&&bones.checked?adjust.width:0)+(width-f[1])*.34-.017*round,ready&&bones.checked?-13:-7,ready&&bones.checked?10:5)
   const movement=j=>tissueModel[0][j]*(height-opening)+tissueModel[1][j]*(width-f[1])
   const jaw=gain*active*limit((movement(0)+offset*.6)*hinge/100,-9,7)
   const lift=mood>1?0:mood*active*2.5
@@ -327,13 +382,13 @@ const liquidRig=(()=>{
    const j=i-k+25
    if(i===k){
     wanted[j]=target[0]
-    result[j]=opening*(1+change)
+    result[j]=bones.checked&&ready?opening+gain*(requested(target)-opening):opening*(1+change)
    }else{
     const next=goal(data,i/25)
     const index=(videoFrame+i-k+lipProfile.length)%lipProfile.length
     const [,,,delta,,gap]=solve(index,next,gain)
     wanted[j]=next[0]
-    result[j]=gap*(1+delta)
+    result[j]=bones.checked&&ready?gap+gain*(requested(next)-gap):gap*(1+delta)
    }
   }
   motionRig.graph(chart,k,n,i=>wanted[i-k+25],i=>result[i-k+25])
@@ -352,7 +407,17 @@ const liquidRig=(()=>{
    // Das Video wiederholt sich. Nur die Geometrie folgt seinem Zeitstempel.
    const target=goal(data,t), gain=raw.checked||!target?0:+strength.value/100
    const [x,y,a,b]=skullTrack[videoFrame]
+   if(bones.checked&&!ready&&atlas.naturalWidth){
+    brush.drawImage(atlas,3*176,18*112,176,112,0,0,176,112)
+    gl.activeTexture(gl.TEXTURE1)
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,patch)
+    gl.activeTexture(gl.TEXTURE0)
+    ready=true
+   }
+   anchors.length=0
+   const layered=ready&&bones.checked&&gain>0
    const [mid,radius,dx,change,jaw,opening,corner,tilt,round,air,cheek,brow,lid]=solve(videoFrame,target||[0,0],gain)
+   if(!layered)$('#angle').value=''
    if(!gain)out.drawImage(frame||clip,0,60,540,600,0,0,540,600)
    else{
     if(!waiting){
@@ -362,13 +427,21 @@ const liquidRig=(()=>{
     gl.uniform4f(loc.skull,x,y,a,b)
     gl.uniform4f(loc.shape,mid,radius,dx,change)
     gl.uniform2fv(loc.edge,profiles[videoFrame])
-    gl.uniform1f(loc.chin,jaw)
+    const h=layered?requested(target):0
+    const pose=articulation(h,target.pose?.[6]??100)
+    const lift=({T:7,S:4,I:3,E:2,A:1})[target.code]??0
+    gl.uniform4f(loc.rig,layered?gain:0,h,pose.teeth,lift+Number(tip.value))
+    gl.uniform1f(loc.lipShift,(adjust.top+adjust.bottom)/2)
+    gl.uniform1f(loc.chin,layered?gain*(pose.chin-articulation(opening,100).chin):jaw)
+    $('#angle').value=layered?(pose.angle*180/Math.PI).toFixed(1)+'°':''
+
     gl.uniform4f(loc.lips,corner,tilt,round,0)
     gl.uniform4f(loc.faceMove,air,cheek,brow,lid)
     gl.drawArrays(gl.TRIANGLES,0,3)
     out.drawImage(surface,0,0)
    }
    zoom.drawImage(screen,x-80,y-7,160,80,0,0,600,300)
+   if(layered&&pins.checked)handles(a,b,mid,radius+dx,requested(target))
    if(gain){
     // Gleiche Textur und Lautzeit. Die Z-Schätzung steuert nur die zweite Karte.
     const [h,w,c]=lipDepth.weights
@@ -387,7 +460,7 @@ const liquidRig=(()=>{
    drawCurve(data,t,target,gain,opening,change)
    lautRig.display(target,data)
    const limited=target&&gain&&target[0]>Math.min(opening*1.46,opening+5)+1
-   $('#liquidFrame').value='Bild '+videoFrame+' · '+(!gain?'Original':limited?'Öffnung begrenzt':'Verformt')
+   $('#liquidFrame').value='Bild '+videoFrame+' · '+(!gain?'Original':layered?'Kiefer':limited?'Öffnung begrenzt':'Verformt')
   }finally{frame?.close()}
  }
  function disabled(){
@@ -395,7 +468,52 @@ const liquidRig=(()=>{
   $('#liquidError').hidden=false
   if(renderer.value==='liquid'){renderer.value='original';switchRenderer()}
  }
+ const anchors=[]
+ function handles(a,b,mid,r,h){
+  const y=30+.24*h+(adjust.top+adjust.bottom)/2
+  anchors.length=0
+  zoom.save()
+  for(const [key,u,v] of [['width',mid-r,27],['width',mid+r,27],['top',mid,y-h/2-4],['bottom',mid,y+h/2+4]]){
+   const x=(80+a*u-b*v)*3.75, py=(7+b*u+a*v)*3.75
+   anchors.push({key,x,y:py,sign:u<0?-1:1,a,b})
+   zoom.beginPath();zoom.arc(x,py,8,0,Math.PI*2)
+   zoom.fillStyle='#c5ed97';zoom.fill();zoom.strokeStyle='#202428';zoom.lineWidth=2;zoom.stroke()
+  }
+  zoom.restore()
+ }
  function init(){
+  const view=zoom.canvas
+  function redraw(){
+   $('#jawPanel').hidden=!bones.checked
+   view.style.touchAction=bones.checked&&pins.checked?'none':'auto'
+   if(!session)drawAt(audio.currentTime)
+  }
+  for(const el of [bones,pins,axis,tip])el.oninput=redraw
+  $('#resetJaw').onclick=()=>{
+   axis.value=-32;tip.value=adjust.width=adjust.top=adjust.bottom=0;redraw()
+  }
+  function mouse(e){
+   const box=view.getBoundingClientRect()
+   const scale=Math.min(box.width/600,box.height/300)
+   return [300+(e.clientX-box.left-box.width/2)/scale,150+(e.clientY-box.top-box.height/2)/scale]
+  }
+  let drag
+  view.onpointerdown=e=>{
+   if(!bones.checked||!pins.checked||raw.checked)return
+   const [x,y]=mouse(e),p=anchors.find(p=>Math.hypot(x-p.x,y-p.y)<15)
+   if(!p)return
+   drag={...p,x,y,start:adjust[p.key]}
+   view.setPointerCapture(e.pointerId)
+  }
+  view.onlostpointercapture=()=>{drag=null}
+  view.onpointermove=e=>{
+   if(!drag)return
+   const [x,y]=mouse(e),{key,a,b,sign,start}=drag
+   const dx=x-drag.x,dy=y-drag.y
+   const d=key==='width'?sign*(a*dx+b*dy):a*dy-b*dx
+   adjust[key]=limit(start+d/3.75/(a*a+b*b),-7,7)
+   redraw()
+  }
   try{setup()}catch(err){console.error(err);disabled();return}
   surface.addEventListener('webglcontextlost',disabled)
   for(const el of [strength,raw,$('#showPull'),$('#liquidMesh')])el.oninput=()=>{

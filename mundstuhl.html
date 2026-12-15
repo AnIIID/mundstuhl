@@ -187,6 +187,14 @@ figure:has(.poseCard:not([hidden])) #face{max-height:42vh;object-fit:contain}
 <p id="motionError" hidden>Bewegungskarte nicht verfügbar. Prüfe WebGL 2 und die Bilddaten.</p>
 <p id="liquidError" hidden>Verflüssigen braucht WebGL 2. Die Originalansicht bleibt verfügbar.</p>
 <div id="liquidTools">
+<label><input type="checkbox" id="jawMode"> Kiefer &amp; Mundmasken · Versuch</label>
+<details id="jawPanel" hidden><summary>Gelenk und Zunge einstellen</summary>
+<p>Wähle unten einen Laut. Ziehe die Punkte in A seitlich für die Breite und vertikal für die Lippen. Die Korrektur gilt für alle Laute.</p>
+<label><input id="jawPins" type="checkbox"> Punkte bearbeiten</label>
+<label>Gelenkhöhe <input type="range" id="axis" min="-70" max="0" value="-32"></label>
+<label>Zungenspitze <input type="range" id="tip" min="-8" max="12" value="0"></label>
+<button id="resetJaw">Zurücksetzen</button> <output id="angle"></output>
+<p>Oberkiefer fest · Unterkiefer um eine Querachse · Zunge schematisch. Einstellungen gelten bis zum Neuladen.</p></details>
 <label><input id="comparePose" type="checkbox"> Kopfbewegung vergleichen · A–D</label>
 <button id="focusPose">Bild 147 · Guten Morgen</button>
 <p id="poseInfo" hidden></p>
@@ -255,7 +263,7 @@ figure:has(.poseCard:not([hidden])) #face{max-height:42vh;object-fit:contain}
 <label><span><input id="activeFace" type="checkbox"> Aktiv</span> Ausdruck <select id="expression"><option value="0">Vorlage</option><option value="1">Freundlich</option><option value="2">Erstaunt</option><option value="-1">Ernst</option></select></label>
 <div id="skinSliders"></div></details>
 <p id="saveNote">Deine Lautprofile gelten für die ganze Tonspur und bleiben lokal im Browser. Eine Lauttaste hält das Bild für die Vorschau an.</p>
-<p>Nur das aktuelle Bild liefert Pixel. Bei verdeckten Zähnen bleibt die Öffnung begrenzt. Die Zugpunkte zeigen Stichproben der Verformung in beiden Ansichten.</p>
+<p>Ohne Kiefermodell liefert nur das aktuelle Bild Pixel. Bei verdeckten Zähnen bleibt die Öffnung begrenzt. Die Zugpunkte zeigen Stichproben der Verformung in beiden Ansichten.</p>
 </div><div id="mapSettings" hidden><p>Das Tonnetz schätzt Lippenöffnung, Breite, Kinn und Wangen aus neun Zeitfenstern. Gelernt hat es an einem englischen Sprecher. Das zweite Netz prüft, welche Bewegung der Sprecherin dazu passt. Bei Live-Text fehlt das Tonsignal, dann gelten geschätzte Lautzeiten.</p><p>Für die manuellen Regler wechsle zur Ansicht „Gesichtsnetz“.</p><button id="manualMode">Zum Gesichtsnetz</button></div><div id="manualControls"><details open id="rig"><summary>Gesichtsbewegung</summary>
 <label><span><input id="enabled" type="checkbox" checked> Aktiv</span><span id="rigType">Kiefer &amp; Haut</span></label>
 <label>Ausdruck<select id="mood"><option value="0">Vorlage</option><option value="1">Freundlich</option><option value="2">Erstaunt</option><option value="-1">Ernst</option></select></label>
