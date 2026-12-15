@@ -4,4 +4,5 @@
 - puppe.js steuert die Puppe, avatar.js wählt aus acht Kandidaten. gesichtsnetz.js nutzt WebGL 2.
 - Die Ansichtsleiste in mundstuhl.html setzt nur #renderer und #jawMode. Verflüssigen 1 = jawMode aus (bildgleich zu a62a668), 2 = Kiefermodus.
 - studio.py liest die Freigabeliste beim Start. Neue web/*.js liefert ein laufender Server erst nach einem Neustart aus.
+- transfer.html nutzt createNora.transfer mit der Videouhr bei 25 Hz. Der Studio-Clip hat Ton, der eingebettete Quellclip beim Doppelklick ist stumm.
 - laute.js verbindet Lautgruppen und Profile. lautdiagnose.js zeigt die Paare. Die Skriptreihenfolge in mundstuhl.html beachten.

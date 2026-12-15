@@ -24,7 +24,9 @@ figure{margin:0;min-width:0}
 figcaption{padding:12px 0}
 figcaption small{color:#93999b}
 figure:last-child figcaption,figure:last-child small,output{color:var(--lime)}
-canvas,img{display:block;width:100%;height:auto;background:#0d1011;border-radius:10px}
+#original{position:relative;overflow:hidden;aspect-ratio:1}
+#original video{position:absolute;width:100%;pointer-events:none}
+#original,canvas,img{display:block;width:100%;height:auto;background:#0d1011;border-radius:10px}
 #result{outline:1px solid var(--lime)}
 #notice{min-height:1.6em;margin:10px 0;color:var(--muted);font-size:14px;overflow-wrap:anywhere}
 #notice[data-error]{color:#ffb586}
@@ -58,7 +60,7 @@ footer{color:var(--muted);font-size:14px;line-height:1.6;margin:16px 0}
 <button id="pick" class="primary">Eigenes Video wählen</button><input id="file" type="file" accept="video/*" hidden></nav>
 </section>
 <div id="views">
-<figure><figcaption><small>01</small> Vorlage</figcaption><canvas id="original" width="512" height="512"></canvas></figure>
+<figure><figcaption><small>01</small> Vorlage</figcaption><div id="original"></div></figure>
 <figure><figcaption><small>02</small> Gesichtsnetz</figcaption><canvas id="mesh" width="512" height="512"></canvas></figure>
 <figure><figcaption><small>03</small> Nora in Ruhe</figcaption><img id="portrait" width="512" height="512" alt="Unbewegtes Porträt von Nora"></figure>
 <figure><figcaption><small>04</small> Übertragung</figcaption><canvas id="result" width="512" height="512"></canvas></figure>
@@ -81,10 +83,11 @@ footer{color:var(--muted);font-size:14px;line-height:1.6;margin:16px 0}
 <script src="nora.js"></script>
 <script>
 const $=s=>document.querySelector(s)
-const source=$('#original').getContext('2d'), mesh=$('#mesh').getContext('2d')
+const source=$('#original'), mesh=$('#mesh').getContext('2d')
 const portrait=$('#portrait'),seek=$('#seek'),notice=$('#notice')
 portrait.src=noraProfile.portrait
 const fps=25, neutral=noraProfile.samples[0][1]
+const standalone=location.protocol==='file:'
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
 let renderer,tracker,connections,active,toolsReady
 
@@ -93,7 +96,7 @@ async function setup(){
  renderer.transfer({gap:0,width:neutral})
  const local='../_tools/transfer/node_modules/@mediapipe/tasks-vision'
  const remote='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21'
- const installed=location.protocol!=='file:'&&
+ const installed=!standalone&&
   (await fetch(local+'/vision_bundle.mjs',{method:'HEAD'})).ok&&
   (await fetch('../_tools/face_landmarker.task',{method:'HEAD'})).ok
  const base=installed?local:remote
@@ -147,7 +150,11 @@ function drawSource(video,frame){
  const size=frame?Math.min(w,h,frame.distance*3.55):Math.min(w,h)
  const x=frame?clamp(frame.xy[336]-size/2,0,w-size):(w-size)/2
  const y=frame?clamp(frame.xy[337]-size*.47,0,h-size):(h-size)/2
- source.drawImage(video,x,y,size,size,0,0,512,512)
+ // Chrome drosselt ein unsichtbares Video bis auf ein Bild pro Sekunde.
+ // Die sichtbare Vorlage und das Netz verwenden denselben quadratischen Ausschnitt.
+ video.style.width=100*w/size+'%'
+ video.style.left=-100*x/size+'%'
+ video.style.top=-100*y/size+'%'
  mesh.clearRect(0,0,512,512)
  if(!frame)return
  const p=frame.xy
@@ -200,22 +207,21 @@ function connect(take){
   video.pause()
   video.currentTime=clamp(i,0,frames.length-1)/fps
  }
- let callback
- function tick(_,info){
-  if(active!==take||video.paused)return
-  if(!video.seeking)paint(index(info?.mediaTime??video.currentTime))
-  schedule()
- }
- function schedule(){
-  callback=video.requestVideoFrameCallback?video.requestVideoFrameCallback(tick):requestAnimationFrame(tick)
+ // In verdeckten Fenstern kommen selbst für ein sichtbares Video teils nur
+ // einzelne Frame-Callbacks. Der Medientakt bleibt auch dort die Zeitbasis.
+ let timer
+ function tick(){
+  if(active!==take||video.paused||video.seeking)return
+  const i=index(video.currentTime)
+  if(i!==+seek.value)paint(i)
  }
  video.onplay=()=>{
   $('#play').textContent='Ⅱ Pause'
-  schedule()
+  clearInterval(timer)
+  timer=setInterval(tick,15)
  }
  video.onpause=()=>{
-  if(video.cancelVideoFrameCallback)video.cancelVideoFrameCallback(callback)
-  else cancelAnimationFrame(callback)
+  clearInterval(timer)
   if(active===take)$('#play').textContent='▶ Start'
  }
  video.onseeked=refresh
@@ -251,23 +257,43 @@ function wait(video,event,signal){
  })
 }
 
+// Unter file: darf WebGL eine benachbarte MP4 nicht lesen. Das Studio
+// enthält den stummen Quellclip bereits als eingebettete Video-URL.
+let embedded
+async function example(signal){
+ if(standalone){
+  embedded??=new Promise((resolve,reject)=>{
+   const script=document.createElement('script')
+   script.src='../daten/gesichtsdaten.js'
+   script.onload=()=>resolve(localFilm)
+   script.onerror=()=>reject(Error('Quellclip fehlt. Wähle ein eigenes Video.'))
+   document.head.append(script)
+  })
+  return embedded
+ }
+ const response=await fetch('../lehrer/morgen.mp4',{signal})
+ if(!response.ok)throw Error('Beispiel fehlt. Wähle ein eigenes Video.')
+ return response.blob()
+}
+
 async function load(file){
  active?.controller.abort()
  active?.video.pause()
  if(active?.url)URL.revokeObjectURL(active.url)
  const video=document.createElement('video')
  video.playsInline=true
+ video.muted=standalone&&!file
  video.preload='auto'
  const controller=new AbortController(),{signal}=controller
  const take=active={video,controller,frames:[]}
- const name=file?file.name:'Guten Morgen · LatentSync'
+ const name=file?file.name:standalone?'Originalclip · ohne Ton':'Guten Morgen · LatentSync'
  $('fieldset').disabled=true
  $('#play').textContent='▶ Start'
  $('#values').value=$('#clock').value=''
  seek.value=0
  graph([])
  mesh.clearRect(0,0,512,512)
- source.clearRect(0,0,512,512)
+ source.replaceChildren(video)
  renderer?.transfer({gap:0,width:neutral})
  delete notice.dataset.error
  notice.textContent='Video und Gesichtsmodell werden geladen …'
@@ -277,20 +303,13 @@ async function load(file){
    throw Error('Gesichtsmodell oder WebGL 2 nicht verfügbar. '+e.message)
   }))
   signal.throwIfAborted()
-  let src='../lehrer/morgen.mp4'
-  if(file||location.protocol!=='file:'){
-   const blob=file||await fetch(src,{signal}).then(r=>{
-    if(!r.ok)throw Error('Beispiel fehlt. Wähle ein eigenes Video.')
-    return r.blob()
-   })
-   signal.throwIfAborted()
-   src=take.url=URL.createObjectURL(blob)
-  }
-  video.src=src
+  const media=file||await example(signal)
+  signal.throwIfAborted()
+  video.src=typeof media==='string'?media:(take.url=URL.createObjectURL(media))
   await wait(video,'loadeddata',signal)
   if(!video.videoWidth||!Number.isFinite(video.duration)||!video.duration)
    throw Error('Bitte ein Video mit bekannter Länge wählen.')
-  const count=Math.ceil(video.duration*fps-1e-6)
+  const count=Math.max(1,Math.ceil(video.duration*fps-1e-6))
   const {frames}=take
   async function go(t){
    video.currentTime=t

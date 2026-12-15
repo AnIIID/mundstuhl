@@ -4,6 +4,18 @@ Deutsche Lippenbewegungen im Browser vergleichen. Unter Windows startet `Mundstu
 
 Die mitgelieferten Beispiele laufen ohne Training. Für den lokalen Server reicht Python 3 mit `python -I scripts/studio.py --open` unter Windows. Der Doppelklick verwendet Andrés Qwen-Umgebung. Neue Sprachaufnahmen brauchen zusätzlich die lokalen Serena-Gewichte und das deutsche CTC-Modell unter `_tools/de`.
 
+## Video → Nora
+
+In der Filmansicht oder im Live-Studio **Video → Nora** öffnen. Das Studio lädt die vertonte LatentSync-Probe „Guten Morgen“. Beim direkten Öffnen von `D:\Projekte\mundstuhl\web\transfer.html` ohne Server läuft als Beispiel der eingebettete stumme Quellclip.
+
+1. Das Beispiel abwarten oder mit **Eigenes Video wählen** einen kurzen, frontalen Clip mit einer Person laden. Der Browser vermisst vor der Wiedergabe 25 Zeitpunkte pro Sekunde.
+2. **Start** spielt die Vorlage mit ihrer Tonspur ab. Über der Kurve stehen Vorlage, MediaPipe-Netz, ruhendes Porträt und Übertragung. Die Kurve zeigt den normierten Lippenspalt vor Anwendung der Stärke. Orange markiert fehlende Gesichter.
+3. Über die Kurve spulen und mit **−1** und **+1** in 40-ms-Schritten prüfen. Bei 0 % Stärke ruht Nora. 100 % übernimmt die gemessene Bewegung innerhalb der Grenzen ihres Mundatlas.
+
+Die Mundbreite, Neigung der Mundwinkel und Brauenhöhe beziehen sich auf den Median des Clips. Die Öffnung ist auf Noras Augenabstand normiert. Das Netz folgt der Mundbewegung bis zum Kinn. Kopfrotation, Blinzeln und Zunge werden nicht separat übertragen. Bei fehlender Erkennung steht Nora in Ruhe.
+
+Der Studio-Server nutzt das lokale Face-Landmarker-Modell und die mit `npm install --prefix "D:\Projekte\mundstuhl\_tools\transfer" --ignore-scripts @mediapipe/tasks-vision@0.10.21` im Projekt installierte Laufzeit. Beim Doppelklick oder bei fehlenden Ressourcen lädt die Seite die Laufzeit von jsDelivr und das Modell von Google. Eigene Videos bleiben im Browser.
+
 ## Film aus Text
 
 Im lokalen Studio bis zu 500 Zeichen eingeben und **Mit Serena als MP4 rendern** wählen. Zahlen ausschreiben. Der Film verwendet immer die Sprecherin des Quellclips, unabhängig vom Vorschau-Modus. Der Download enthält H.264 und AAC mit 540 × 960 Pixeln bei 25 Bildern pro Sekunde. Nach 12,52 Sekunden läuft die Körperbewegung abwechselnd rückwärts und vorwärts. Gesten und Blick stammen aus der Vorlage.
