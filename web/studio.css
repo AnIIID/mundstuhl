@@ -158,7 +158,16 @@ details:not([open]){height:auto!important}
 #finishEdit,#nodeList,#driver{width:100%}
 #nodeFields output{float:right;font:var(--mono);color:var(--lime)}
 #removeNode{color:#ffb798}
+#rigModes,.warpActions{display:flex;gap:4px}
+#rigModes{padding:3px;background:var(--base);border-radius:9px}
+#rigModes button,.warpActions button{flex:auto;font-size:13px;padding:8px 4px}
+#rigModes button[aria-pressed=true],.warpActions button{background:var(--fill)}
+#deform label{display:flex;align-items:center;gap:5px;font-size:13px}
+#delta{display:block;font:var(--mono);color:#82dece;margin:10px 0}
+#finishEdit{margin:12px 0 0;color:var(--lime)}
+#tools button:disabled{cursor:default}
 #overlay.editing{touch-action:none;cursor:crosshair}
+#overlay.editing.dragging{cursor:grabbing}
 #sequence,#bas[open]{display:flex;flex-direction:column}
 #bas[open]::details-content{display:flex;flex-direction:column;min-height:0;flex:auto}
 #sequence>* ,#bas>*{flex:none}

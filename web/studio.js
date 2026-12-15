@@ -42,6 +42,7 @@ function notice(message,error=false){
 }
 function selectAvatar(value){
  const changed=isNora!==value
+ if(changed)configureRig.end()
  isNora=value
  if(changed)configureRig.end(true)
  pressed($('#ghoul'),!value);pressed($('#nora'),value)
@@ -58,7 +59,7 @@ function configure(){
  function pane(button,panel,show){
   panel.hidden=!show
   if(panel.id==='inspector'&&!show&&editing&&innerWidth>1000)configureRig.end()
-  if(show&&render)paint()
+  if(render)paint()
   button.setAttribute('aria-expanded',show)
  }
  const left=on=>pane($('#menu'),$('#library'),on)
@@ -84,7 +85,7 @@ function configure(){
   configureRig.end()
   if(sound)$('#pairs [aria-pressed=true]')?.scrollIntoView({block:'nearest'})
  }
- $('#editTab').onclick=()=>tab(false,true)
+ $('#editTab').onclick=()=>{tab(false,true);configureRig.open()}
  $('#soundTab').onclick=()=>tab(true)
  $('#rigTab').onclick=()=>tab(false)
  for(const el of document.querySelectorAll('#layers input')){
@@ -164,8 +165,10 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  p.width=clamp(p.width,-15,12)
  p.jawAngle=clamp(p.gap*p.chin*.009,0,.39)
  p.nodes=rigs[+isNora]
+ p.changes=corrections[+isNora].changes
+ Object.assign(p,{mode,selected,driven})
  p.editing=editing
- p.showRig=!$('#editPanel').hidden
+ p.showRig=!$('#editPanel').hidden&&(editing||!$('#inspector').hidden)
  p.chosen=chosen
  render(isNora,p,layers)
  if(eyeTime!==t){
@@ -571,11 +574,34 @@ function eyePose(t){
 
 const rigs=[false,true].map(n=>readLocal(n?'noraRig':'ghoulRig',[]))
 let tool='',chosen=-1,editing=false
+// Die vier Werte je Griff sind dx/dy im Ruhebild und zusätzlich bei 18 px Öffnung.
+const corrections=['ghoul','nora'].map(name=>{
+ const key=name+'Warp1',changes=readLocal(key,{})
+ const safe={}
+ for(const [id,d] of Object.entries(changes)){
+  if(/^(f\d+|g\d+_\d+|head|neck)$/.test(id)&&Array.isArray(d)&&d.length===4&&
+   d.every(v=>Number.isFinite(v)&&Math.abs(v)<=48))safe[id]=d
+ }
+ return {key,changes:safe,history:[]}
+})
+let mode='face',selected='',driven=false
 function configureRig(){
  const overlay=$('#overlay')
  const list=$('#nodeList')
  const tools=[...document.querySelectorAll('#rigTools button')]
+ const modes=[...document.querySelectorAll('#rigModes button')]
  const nodes=()=>rigs[+isNora]
+ const state=()=>corrections[+isNora]
+ let drag
+ function info(){
+  const target=render?.targets?.find(t=>t.id===selected)
+  const d=state().changes[selected]||[0,0,0,0]
+  const i=driven?2:0
+  $('#delta').value=target?target.label+' · '+d[i]+' / '+d[i+1]+' px':
+   Object.keys(state().changes).length+' korrigierte Punkte'
+  $('#undoWarp').disabled=!state().history.length
+  $('#resetWarp').disabled=!d[i]&&!d[i+1]
+ }
  function update(save=false){
   const node=nodes()[chosen]
   $('#nodeCount').value=nodes().length
@@ -589,32 +615,47 @@ function configureRig(){
    $('#radiusValue').value=node.radius+' px'
    $('#angleValue').value=node.angle+'°'
   }
-  $('#nodeHint').textContent=editing?'Ruhebild · Punkt ziehen oder neu setzen.':'Zum Verschieben einen Punkt in der Liste wählen.'
+  $('#editState').value=editing?'Bearbeiten':'Vorschau'
+  $('#nodeHint').textContent=mode==='grid'?'Türkise Kreuzungen ziehen. Die Haut folgt weich im Umkreis. Für Details ins Bild zoomen.':
+   mode==='face'?'Grüne Gesichtspunkte und goldene Gelenke ziehen. Schultern bleiben fest.':
+   tool?'Im Bild klicken, um einen Punkt zu setzen.':'Blaue und rote Punkte direkt im Bild verschieben.'
+  $('#deform').hidden=mode==='custom'
+  $('#driven').checked=driven
+  $('#warpHelp').textContent=driven?'Beim Bearbeiten siehst Du die volle Korrektur. Beim Sprechen wächst sie mit der Öffnung.':
+   'Die Korrektur bleibt auch in Ruhe sichtbar.'
+  modes.forEach(b=>pressed(b,b.dataset.mode===mode))
   tools.forEach(b=>pressed(b,b.dataset.kind===tool))
-  overlay.classList.toggle('editing',editing)
+  overlay.classList.toggle('editing',!$('#editPanel').hidden)
   $('#finishEdit').disabled=!editing
   if(save)saveLocal(isNora?'noraRig':'ghoulRig',nodes())
   paint()
+  info()
  }
- function edit(kind=''){
+ function edit(next,kind='',hide=true){
+  if(mode!==next)selected=''
+  mode=next
   media?.pause()
   stopIdle()
   editing=true;tool=kind
   update()
-  if(innerWidth<=1000){
+  if(hide&&innerWidth<=1000){
    $('#inspector').hidden=true
    $('#config').setAttribute('aria-expanded','false')
   }
  }
  configureRig.end=(reset=false)=>{
+  if(drag)finish(true)
   editing=false;tool=''
-  if(reset)chosen=nodes().length-1
+  if(reset){chosen=nodes().length-1;selected=''}
   update()
  }
+ configureRig.open=()=>edit('face','',false)
  $('#finishEdit').onclick=()=>configureRig.end()
- for(const b of tools)b.onclick=()=>edit(b.dataset.kind)
- list.onchange=()=>{chosen=list.selectedIndex;edit()}
- $('#reposition').onclick=()=>edit()
+ for(const b of modes)b.onclick=()=>edit(b.dataset.mode)
+ for(const b of tools)b.onclick=()=>edit('custom',b.dataset.kind)
+ $('#driven').onchange=e=>{driven=e.target.checked;edit(mode)}
+ list.onchange=()=>{chosen=list.selectedIndex;edit('custom')}
+ $('#reposition').onclick=()=>edit('custom')
  for(const k of ['radius','driver','angle'])$('#'+k).oninput=e=>{
   nodes()[chosen][k]=k==='driver'?e.target.value:+e.target.value
   update(true)
@@ -624,34 +665,120 @@ function configureRig(){
   chosen=nodes().length-1
   update(true)
  }
+ function set(id,d){
+  if(d.some(Boolean))state().changes[id]=d
+  else delete state().changes[id]
+ }
+ function commit(id,before){
+  const {key,changes,history}=state()
+  const after=changes[id]||[0,0,0,0]
+  if(before.every((v,i)=>v===after[i]))return
+  history.push({id,before,driven})
+  if(history.length>60)history.shift()
+  saveLocal(key,changes)
+ }
+ $('#undoWarp').onclick=()=>{
+  const entry=state().history.pop()
+  if(!entry)return
+  set(entry.id,entry.before)
+  saveLocal(state().key,state().changes)
+  driven=entry.driven
+  edit(entry.id.startsWith('g')?'grid':'face','',false)
+  selected=entry.id
+  update()
+ }
+ $('#resetWarp').onclick=()=>{
+  const before=state().changes[selected]
+  if(!before)return
+  const d=before.slice()
+  d.fill(0,driven?2:0,driven?4:2)
+  set(selected,d)
+  commit(selected,before)
+  update()
+ }
  function position(e){
   const r=overlay.getBoundingClientRect()
   const scale=Math.min(r.width/overlay.width,r.height/overlay.height)
   return {x:Math.round((e.clientX-r.left-r.width/2)/scale+overlay.width/2),
    y:Math.round((e.clientY-r.top-r.height/2)/scale+overlay.height/2),scale}
  }
- const inside=({x,y})=>x>=0&&y>=0&&x<overlay.width&&y<overlay.height
- overlay.onpointerdown=e=>{
-  if(!editing||e.button!==0)return
-  const p=position(e)
-  if(!inside(p))return
-  const hit=nodes().findLastIndex(n=>Math.hypot(n.x-p.x,n.y-p.y)*p.scale<9)
-  if(hit>=0)chosen=hit
-  else{
-   if(!tool)return
-   if(nodes().length>=32)return notice('Maximal 32 eigene Punkte pro Figur.',true)
-   chosen=nodes().push({kind:tool,x:p.x,y:p.y,driver:'chin',radius:isNora?52:90,angle:12})-1
+ function hit(p,tolerance){
+  let best
+  for(const t of render.targets){
+   const distance=Math.hypot(t.x-p.x,t.y-p.y)*p.scale+(t.id?.startsWith('g')&&$('#editPanel').hidden?2:0)
+   if(distance<tolerance){tolerance=distance;best=t}
   }
+  return best
+ }
+ overlay.onpointerdown=e=>{
+  if(!render?.targets||e.button!==0||drag)return
+  const p=position(e)
+  if(p.x<0||p.y<0||p.x>=overlay.width||p.y>=overlay.height)return
+  const t=hit(p,e.pointerType==='touch'?18:10)
+  if(!t&&!tool)return
+  if($('#editPanel').hidden){
+   const next=t.index!==undefined?'custom':t.id.startsWith('g')?'grid':'face'
+   $('#editTab').click()
+   edit(next,'',false)
+  }else if(!editing)edit(mode,'',false)
+  if(t?.id){
+   selected=t.id
+   drag={id:t.id,before:state().changes[t.id]||[0,0,0,0]}
+  }else{
+   if(t)chosen=t.index
+   else{
+    if(nodes().length>=32)return notice('Maximal 32 eigene Punkte pro Figur.',true)
+    chosen=nodes().push({kind:tool,x:p.x,y:p.y,driver:'chin',radius:isNora?52:90,angle:12})-1
+   }
+   const n=nodes()[chosen]
+   drag={node:n,added:!t,before:[n.x,n.y]}
+   selected=''
+  }
+  Object.assign(drag,{p,pointer:e.pointerId})
   overlay.setPointerCapture(e.pointerId)
-  update(true)
+  overlay.style.cursor=''
+  overlay.classList.add('dragging')
+  update()
  }
  overlay.onpointermove=e=>{
-  if(!editing||!overlay.hasPointerCapture(e.pointerId))return
+  if(!render?.targets)return
   const p=position(e)
-  if(!inside(p))return
-  Object.assign(nodes()[chosen],{x:p.x,y:p.y})
-  update(true)
+  if(!drag){
+   overlay.style.cursor=hit(p,10)?'grab':''
+   return
+  }
+  if(e.pointerId!==drag.pointer)return
+  const dx=p.x-drag.p.x,dy=p.y-drag.p.y
+  const {node,id,before}=drag
+  if(node){
+   node.x=clamp(before[0]+dx,0,overlay.width-1)
+   node.y=clamp(before[1]+dy,0,overlay.height-1)
+  }else{
+   const i=driven?2:0,d=before.slice()
+   const x=d[i]+dx,y=d[i+1]+dy
+   const limit=(id==='neck'?48:id.startsWith('g')?19:33)*(isNora?.62:1)
+   const scale=Math.min(1,limit/(Math.hypot(x,y)||1))
+   d[i]=Math.round(x*scale);d[i+1]=Math.round(y*scale)
+   set(id,d)
+  }
+  paint()
+  info()
  }
+ function finish(cancel){
+  const {id,before,node,added}=drag
+  drag=null
+  overlay.classList.remove('dragging')
+  if(id){
+   if(cancel)set(id,before)
+   else commit(id,before)
+  }else if(cancel){
+   if(added){nodes().pop();chosen=nodes().length-1}
+   else [node.x,node.y]=before
+  }
+  update(!id&&!cancel)
+ }
+ overlay.onpointerup=e=>{if(drag?.pointer===e.pointerId)finish(false)}
+ overlay.onlostpointercapture=overlay.onpointercancel=e=>{if(drag?.pointer===e.pointerId)finish(true)}
  configureRig.end(true)
 }
 

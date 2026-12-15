@@ -96,6 +96,7 @@
     <label><input id="net" type="checkbox">Verformungsnetz</label>
     <label><input id="flow" type="checkbox">Verschiebungen</label>
    </div>
+   <small>Punkte oder Netz direkt im Bild ziehen, um das Rig zu bearbeiten.</small>
    </div><div class="block" id="params"><h2>Parameter <output id="activeCount"></output></h2>
    <div id="presets"><button data-limit="13">Alle</button><button data-limit="10">Gesicht</button><button data-limit="2">Lippen</button><button data-limit="1">Öffnung</button></div>
    <div class="meterKey">Stärke <span>● Bewegung live</span></div>
@@ -111,10 +112,23 @@
   </div>
   <div id="editPanel" hidden>
    <div class="block" id="tools">
-    <h2>Am Ruhebild setzen</h2>
-    <div id="rigTools"><button data-kind="pin">+ Fixpunkt</button><button data-kind="joint">+ Gelenk</button></div>
-    <p>Werkzeug wählen, dann ins Bild klicken. Ziehen verschiebt den Punkt. Fixpunkte halten das Netz fest. Gelenke drehen ihren Bereich um den gesetzten Punkt.</p>
+    <h2>Direkt im Bild <output id="editState"></output></h2>
+    <div id="rigModes">
+     <button data-mode="face">Gesicht</button><button data-mode="grid">Netz</button><button data-mode="custom">Eigene</button>
+    </div>
+    <small id="nodeHint"></small>
+    <div id="deform">
+     <label><input type="checkbox" id="driven"> Nur bei Mundöffnung</label>
+     <small id="warpHelp"></small>
+     <output id="delta" aria-live="polite"></output>
+     <div class="warpActions"><button id="undoWarp">Zurück</button><button id="resetWarp">Punkt zurücksetzen</button></div>
+    </div>
     <button id="finishEdit">Bewegung ansehen</button>
+   </div>
+   <div class="block" id="addTools">
+    <h2>Eigene Punkte setzen</h2>
+    <div id="rigTools"><button data-kind="pin">+ Fixpunkt</button><button data-kind="joint">+ Gelenk</button></div>
+    <p>Ins Bild klicken und ziehen. Ein Fixpunkt hält die Haut fest. Ein Gelenk dreht sie um den gesetzten Punkt.</p>
    </div>
    <div class="block" id="nodes">
     <h2>Eigene Punkte <output id="nodeCount"></output></h2>
@@ -128,10 +142,9 @@
      </div>
      <button id="removeNode">Ausgewählten Punkt entfernen</button>
     </div>
-    <small id="nodeHint"></small>
    </div>
    <details id="rigInfo"><summary>Kiefer &amp; Hals</summary>
-    <p>Gold markiert die beiden Kiefergelenke und das Kinn. Die Kontur trennt den bewegten Unterkiefer vom festen Hals. Eigene Punkte werden je Avatar in diesem Browser gespeichert.</p>
+    <p>Gold markiert die beiden Kiefergelenke und das Kinn. Der goldene Halsansatz ist die Drehachse. Die Schultern bleiben fest. Am Lippenschluss verschiebst Du beide Kanten gemeinsam. Korrekturen und eigene Punkte bleiben je Figur in diesem Browser gespeichert.</p>
    </details>
   </div>
   <div id="soundPanel" hidden>

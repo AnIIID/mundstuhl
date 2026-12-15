@@ -176,6 +176,41 @@ async function createHead(canvas,overlay){
  const hinges=[[393,452],[740,452]],skull=[561,416]
  const anchors=[[393,452],[476,395],[644,395],[740,452],[568,481],[462,350],[660,350],
   [444,532],[684,532],[561,674],[488,574],[636,574],[562,574,-1],[562,574,1]]
+ const features=['Kiefer links','Auge links','Auge rechts','Kiefer rechts','Nase','Braue links','Braue rechts',
+  'Wange links','Wange rechts','Kinn','Mundwinkel links','Mundwinkel rechts','Lippenschluss']
+ const handles=anchors.slice(0,13).map((point,i)=>({id:'f'+i,label:features[i],point}))
+ handles.push({id:'head',label:'Kopfmitte',point:skull},{id:'neck',label:'Halsachse',point:[561,691]})
+ const lattice=[]
+ for(let y=126;y<773;y+=24){
+  for(let x=282;x<841;x+=24){
+   if(Math.hypot((x-561)/290,(y-421)/353)>1)continue
+   lattice.push({id:'g'+x+'_'+y,label:'Netz '+x+' / '+y,point:[x,y]})
+  }
+ }
+ const controlsById=new Map([...handles,...lattice].map(h=>[h.id,h]))
+ // Die beiden Lippenkanten und der Mundinnenraum teilen dieselbe Korrektur.
+ // Nur beim Ziehen neu berechnen. Die Sprachspur skaliert das zweite Feld pro Bild.
+ function prepareWarp(m,changes){
+  const signature=JSON.stringify(changes)
+  if(m.warpKey===signature)return
+  m.warpKey=signature
+  const offsets=new Map()
+  for(const [id,delta] of Object.entries(changes)){
+   const handle=controlsById.get(id)
+   if(!handle||id==='neck')continue
+   const [cx,cy]=handle.point
+   const radius=id.startsWith('g')?54:92
+   for(const v of m.vertices){
+    const d=Math.hypot(v.u-cx,v.v-cy)
+    if(d>=radius)continue
+    const weight=smooth(1-d/radius)
+    let a=offsets.get(v)
+    if(!a)offsets.set(v,a=[0,0,0,0])
+    for(let i=0;i<4;i++)a[i]+=weight*delta[i]
+   }
+  }
+  m.warp=[...offsets]
+ }
  const axis=(n,a,b,step)=>{
   const v=[]
   for(let i=0;i<a;i+=12)v.push(i)
@@ -245,6 +280,14 @@ async function createHead(canvas,overlay){
    stream=new Float32Array(m.vertices.length*6)
   }
   const {w,h,k,ox,oy}=m
+  const changes=p.changes
+  prepareWarp(m,changes)
+  const amount=p.editing?+p.driven:unit(p.gap/18)
+  function shift(id,i){
+   const d=changes[id]
+   return d?d[i]+amount*d[i+2]:0
+  }
+  const neckX=561+shift('neck',0)/k,neckY=691+shift('neck',1)/k
   const {roll,yaw,pitch,gap,width,tilt,brow,chin,cheek,corner,round}=p
   const stack=isNora?[]:plates
   gl.uniform3f(uniforms.eyes,p.blink,p.lookX,p.lookY)
@@ -267,22 +310,25 @@ async function createHead(canvas,overlay){
   // Rotation um die Querachse durch beide Gelenke. Die Tiefe des
   // Unterkiefers nimmt zur Kinnspitze zu. Dahinter liegt der feste Hals.
   const sinJaw=Math.sin(p.jawAngle),cosJaw=Math.cos(p.jawAngle)
-  const halfJaw=(hinges[1][0]-hinges[0][0])/2
+  const left=hinges[0][0]+shift('f0',0)/k,right=hinges[1][0]+shift('f3',0)/k
+  const leftY=hinges[0][1]+shift('f0',1)/k,rightY=hinges[1][1]+shift('f3',1)/k
+  const halfJaw=(right-left)/2
   function project(v){
    const x=v.u-562,y=v.localY
    if(!isNora&&Math.abs(x)<235&&Math.abs(y)<310){
     const lips=smooth((1.55-Math.hypot(x/86,y/58))/.74)
     const aperture=Math.max(0,1-(x/74)**2)
     const lower=y>0||y===0&&v.side>0
-    const jaw=smooth((y+5)/66)*smooth((218-y)/112)*smooth((halfJaw-Math.abs(x))/90)
-    const jawShift=124*sinJaw+(v.v-hinges[0][1])*(cosJaw-1)
+    const jaw=smooth((y+5)/66)*smooth((218-y)/112)*smooth((halfJaw-Math.abs(x-(shift('f0',0)+shift('f3',0))/(2*k)))/90)
+    const axisY=leftY+(rightY-leftY)*unit((v.u-left)/(right-left))
+    const jawShift=124*sinJaw+(v.v-axisY)*(cosJaw-1)
     const cheekArea=bell((Math.abs(x)-111)/53,(y+23)/68)
     v.tx+=x*(width/88-.085*round)*lips+Math.sign(x)*cheek*cheekArea*gap*.20
     v.ty+=opening*aperture*(lower ? .78 : -.22)*smooth(1-Math.abs(y)/(lower?109:50))+
      jaw*jawShift+cheekArea*cheek*gap*.16+
      lips*(tilt*x/46-corner*1.4*Math.abs(x)/74)-brow*1.9*bell((Math.abs(x)-94)/67,(y+224)/34)
    }
-   const dx=v.tx-561,dy=v.ty-691
+   const dx=v.tx-neckX,dy=v.ty-neckY
    const a=dx*cy+v.z*sy
    const b=dy*cp+(v.z*cy-dx*sy)*sp
    v.x=(v.tx+v.mask*(ca*a-sa*b-dx))*k+ox
@@ -321,10 +367,12 @@ async function createHead(canvas,overlay){
     }
    })
   }
-  for(const v of m.vertices){
-   v.tx=v.u;v.ty=v.v
-   project(v)
+  for(const v of m.vertices){v.tx=v.u;v.ty=v.v}
+  for(const [v,a] of m.warp){
+   v.tx+=(a[0]+amount*a[2])/k
+   v.ty+=(a[1]+amount*a[3])/k
   }
+  for(const v of m.vertices)project(v)
   applyTools()
   let i=0
   for(const v of m.vertices){
@@ -336,6 +384,7 @@ async function createHead(canvas,overlay){
   gl.uniform1f(aperture,opening)
   gl.drawElements(gl.TRIANGLES,m.indices.length,gl.UNSIGNED_SHORT,0)
   pen.clearRect(0,0,w,h)
+  render.targets=[]
   if(!p.showRig&&!Object.values(layers).some(Boolean))return
   // Für Nora zuerst die realen Positionen aus ihrem eigenen 65×65-Netz abfragen.
   function at([u,v,side]){
@@ -359,36 +408,49 @@ async function createHead(canvas,overlay){
    pen.fillStyle=color;pen.fill()
    pen.strokeStyle='#151712';pen.lineWidth=1.6*k;pen.stroke()
   }
-  if(layers.net||layers.flow){
-   const rows=[]
-   for(let y=126;y<773;y+=24){
-    const row=[]
-    for(let x=282;x<841;x+=24){
-     if(Math.hypot((x-561)/290,(y-421)/353)>1)continue
-     const key=(x-282)/24
-     const q=at([x,y])
-     if(layers.net){
-      const prev=rows.at(-1)
-      if(row[key-1])path([row[key-1],q],'#a2fff897',1.45)
-      if(prev?.[key])path([prev[key],q],'#a2fff897',1.45)
+  const faceEdit=p.showRig&&p.mode==='face',gridEdit=p.showRig&&p.mode==='grid'
+  const pivot=[neckX*k+ox,neckY*k+oy]
+  function register(handle,[x,y]){
+   const {id,label}=handle
+   render.targets.push({id,label,x,y})
+  }
+  function target(handle,pos,color,r){
+   const {id}=handle
+   const [x,y]=pos
+   register(handle,pos)
+   const selected=p.selected===id
+   if(selected){
+    pen.beginPath();pen.arc(x,y,(r+6)*k,0,Math.PI*2)
+    pen.strokeStyle='#fff';pen.lineWidth=2*k;pen.stroke()
+   }
+   dot(pos,selected?'#fff':changes[id]?'#ff9572':color,r)
+  }
+  if(layers.net||layers.flow||gridEdit){
+   const drawn=new Map()
+   for(const handle of lattice){
+    const [x,y]=handle.point,q=at(handle.point)
+    if(layers.net||gridEdit){
+     for(const key of [y*1000+x-24,(y-24)*1000+x]){
+      if(drawn.has(key))path([drawn.get(key),q],'#a2fff897',1.45)
      }
-     if(layers.flow){
-      const start=[x*k+ox,y*k+oy]
-      if(Math.hypot(start[0]-q[0],start[1]-q[1])>1.3*k){
-       path([start,q],'#ffd464',2.4);dot(q,'#ffb34e',3.6)
-      }
-     }
-     row[key]=q
+     drawn.set(y*1000+x,q)
     }
-    rows.push(row)
+    if(layers.flow){
+     const start=[x*k+ox,y*k+oy]
+     if(Math.hypot(start[0]-q[0],start[1]-q[1])>1.3*k){
+      path([start,q],'#ffd464',2.4);dot(q,'#ffb34e',3.6)
+     }
+    }
+    if(gridEdit)target(handle,q,'#82dece',4.4)
+    else if(!p.showRig&& (layers.net||Math.hypot(x*k+ox-q[0],y*k+oy-q[1])>1.3*k))register(handle,q)
    }
   }
-  if(layers.rig||p.showRig){
+  if(layers.rig||p.showRig&&!gridEdit){
    const jaw=[at(hinges[0]),at([441,603]),at([561,674]),at([682,603]),at(hinges[1])]
    path(jaw,'#ffb24a',4)
    for(const j of [0,2,4])dot(jaw[j],'#ffb24a',10)
    const root=fixed.map(([x,y])=>[x*k+ox,y*k+oy])
-   const head=at(skull),pivot=[561*k+ox,691*k+oy]
+   const head=at(skull)
    path([root[0],root[2],root[1]],'#fbe5b9',4)
    path([root[2],pivot,head,at([561,220])],'#fbe5b9',4)
    path([at([405,418]),head,at([717,418])],'#a7f2ce',4)
@@ -397,6 +459,7 @@ async function createHead(canvas,overlay){
   }
   if(layers.rig||p.showRig||layers.points)p.nodes.forEach((node,index)=>{
    const center=p.editing?[node.x,node.y]:at([(node.x-ox)/k,(node.y-oy)/k])
+   if(!p.showRig||p.mode!=='grid')render.targets.push({index,x:center[0],y:center[1]})
    const [x,y]=center
    const c=node.kind==='pin'?'#ff8b89':'#70daff'
    if(index===p.chosen&&p.showRig){
@@ -411,7 +474,23 @@ async function createHead(canvas,overlay){
    pen.fillStyle='#101311';pen.font='bold '+(15*k)+'px sans-serif'
    pen.textAlign='center';pen.textBaseline='middle';pen.fillText(index+1,x,y)
   })
-  if(layers.points)for(const a of anchors)dot(at(a),'#acff81',7)
+  if(faceEdit){
+   for(const h of handles){
+    const gold=['head','neck','f0','f3','f9'].includes(h.id)
+    target(h,h.id==='neck'?pivot:at(h.point),gold?'#ffce67':'#acff81',gold?10:9)
+   }
+   if(!p.editing)dot(at(anchors[13]),'#acff81',7)
+  }else{
+   if(layers.points)for(const a of anchors)dot(at(a),'#acff81',7)
+   if(!p.showRig){
+    for(const h of handles){
+     if(layers.points&&h.id.startsWith('f')||layers.rig&&['head','neck','f0','f3','f9'].includes(h.id)){
+      register(h,h.id==='neck'?pivot:at(h.point))
+     }
+    }
+   }
+  }
+  if((faceEdit&&!p.editing)||(!p.showRig&&layers.points))register(handles[12],at(anchors[13]))
  }
  return render
 }
