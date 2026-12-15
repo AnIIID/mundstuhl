@@ -4,6 +4,14 @@ Deutsche Lippenbewegungen im Browser vergleichen. Unter Windows startet `Mundstu
 
 Die mitgelieferten Beispiele laufen ohne Training. Für den lokalen Server reicht Python 3 mit `python -I scripts/studio.py --open` unter Windows. Der Doppelklick verwendet Andrés Qwen-Umgebung. Neue Sprachaufnahmen brauchen zusätzlich die lokalen Serena-Gewichte und das deutsche CTC-Modell unter `_tools/de`.
 
+## Avatarstudio mit lokaler Stimme
+
+Über `D:\Projekte\mundstuhl\Mundstuhl.cmd` das Studio starten und **Avatarstudio** wählen. Im Browser eine installierte deutsche Stimme unter **Stimme für neue Texte** auswählen. **Abschicken** oder Enter spricht sofort mit Ghoul oder Nora. Umschalt + Enter fügt eine neue Zeile ein. Ein neuer Live-Text unterbricht die Wiedergabe oder eine laufende Videoanalyse.
+
+Nach dem Laden braucht die Live-Stimme keine Serveranfrage. Wortmeldungen der Stimme korrigieren den Lauftext. Die Buchstabenzeiten und die Dauer sind Schätzungen. Beim Fortsetzen, Spulen und Tempowechsel beginnt der Ton am jeweiligen Wortanfang. Die Liste links bewahrt den Live-Text mit seiner Stimme bis zum Neuladen auf.
+
+Für eine Aufnahme mit gemessenen Buchstabenzeiten gibt es weiterhin **Aufnahme · Serena**. Diese Auswahl benötigt den Studio-Server und die lokalen Modelle. Nach der Berechnung die Aufnahme mit Play starten.
+
 ## Video → Nora
 
 In der Filmansicht oder im Live-Studio **Video → Nora** öffnen. Das Studio lädt die vertonte LatentSync-Probe „Guten Morgen“. Beim direkten Öffnen von `D:\Projekte\mundstuhl\web\transfer.html` ohne Server läuft als Beispiel der eingebettete stumme Quellclip.

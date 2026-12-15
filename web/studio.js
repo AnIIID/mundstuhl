@@ -7,6 +7,7 @@ const sliders={}, layers={},settings={}
 const voiceSelect=$('#voice')
 function configureVoices(){
  const describe=()=>{
+  updateSubmit()
   $('#voiceHint').textContent=voiceSelect.value==='serena'?'Aufnahme mit Zeitmarken. Dauert länger und benötigt den Studio-Server.':
    voiceSelect.value?'Live im Browser · Enter zum Abschicken':'Keine lokale deutsche Stimme gefunden.'
  }
@@ -25,7 +26,10 @@ function configureVoices(){
  refresh()
 }
 let render,active,media,score,trackerReady,timer,preview,lastFrame=-1
-let isNora=false,busy=false
+let isNora=false,busy=null
+function updateSubmit(){
+ $('#generate').disabled=!render||!!busy&&voiceSelect.value==='serena'
+}
 const controls=[
  ['gap','Lippenöffnung'],['width','Breite'],['round','Rundung'],['tilt','Asymmetrie'],
  ['chin','Kiefer'],['cheek','Wangen'],['brow','Brauen'],
@@ -245,8 +249,9 @@ function register(take,name){
  b.innerHTML='<svg><use href="#'+(take.frames||take.demo?'film':'bars')+'"/></svg><span></span>'
  b.lastChild.textContent=name
  b.title=take.text||name
- b.onclick=()=>run(async()=>{
-  if(!take.media)await prepare(take)
+ b.onclick=()=>run(async signal=>{
+  if(!take.media)await prepare(take,signal)
+  signal.throwIfAborted()
   activate(take)
  })
  $('#takes').append(b)
@@ -254,19 +259,23 @@ function register(take,name){
 }
 async function run(fn){
  if(busy)return
- busy=true
+ const controller=busy=new AbortController()
  media?.pause()
- const locked=document.querySelectorAll('#generate,#import,#align,#takes button')
+ const locked=document.querySelectorAll('#import,#align,#takes button')
  locked.forEach(el=>el.disabled=true)
- try{await fn()}
- catch(e){notice(e.message,true)}
- finally{busy=false;locked.forEach(el=>el.disabled=false)}
+ updateSubmit()
+ try{await fn(controller.signal)}
+ catch(e){if(!controller.signal.aborted)notice(e.message,true)}
+ finally{
+  busy=null
+  locked.forEach(el=>el.disabled=false)
+  updateSubmit()
+ }
 }
-async function prepare(take){
+async function prepare(take,signal){
+ signal.throwIfAborted()
  const video=take.demo||take.file
  const el=document.createElement(video?'video':'audio')
- const controller=new AbortController()
- const signal=controller.signal
  el.preload='auto'
  el.playsInline=true
  const url=take.file?URL.createObjectURL(take.file):null
@@ -277,6 +286,7 @@ async function prepare(take){
   if(video){
    notice('Gesichtsmodell laden …')
    const {tracker}=await (trackerReady??=openTracker(false).catch(e=>{trackerReady=null;throw e}))
+   signal.throwIfAborted()
    const frames=[],count=Math.ceil(el.duration*25-1e-6)
    for(let i=0;i<count;i++){
     if(i){
@@ -298,22 +308,23 @@ async function prepare(take){
  }catch(e){
   if(url)URL.revokeObjectURL(url)
   throw e
- }finally{controller.abort()}
+ }
 }
 $('#import').onclick=()=>$('#file').click()
 $('#file').onchange=e=>{
  const file=e.target.files[0]
  if(!file)return
  e.target.value=''
- run(async()=>{
+ run(async signal=>{
   const take={file}
-  await prepare(take)
+  await prepare(take,signal)
+  signal.throwIfAborted()
   register(take,file.name)
   activate(take)
  })
 }
-async function request(path,data){
- const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+async function request(path,data,signal){
+ const response=await fetch(path,{signal,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
   .catch(()=>{throw Error('Studio-Server nicht erreichbar. Für neue Texte links eine Live-Stimme wählen.')})
  if(!response.ok)throw Error(({400:'Deutschen Text ohne Ziffern eingeben.',409:'Studio rechnet bereits.',422:'Text und Ton prüfen.'})[response.status]||'Studiofehler '+response.status)
  return response.json()
@@ -328,41 +339,46 @@ $('form').onsubmit=e=>{
  e.preventDefault()
  const text=words.value.trim()
  if(!text)return words.focus()
- if(busy||!render)return
+ if(!render)return
  if(voiceSelect.value!=='serena'){
   const voice=localVoices().find(v=>v.voiceURI===voiceSelect.value)
   if(!voice)return notice('Keine lokale deutsche Stimme. Bitte eine deutsche Systemstimme installieren.',true)
   try{
    const take=liveTrack(text,voice)
+   // Der neue Text hat Vorrang vor noch ladenden Videos oder Aufnahmen.
+   busy?.abort()
    register(take,text)
    activate(take)
    play.click()
   }catch(e){notice(e.message,true)}
   return
  }
- run(async()=>{
+ run(async signal=>{
   notice('Serena erzeugt Sprache und Zeitmarken …')
-  const take={text,...await request('/serena',text)}
-  await prepare(take)
+  const take={text,...await request('/serena',text,signal)}
+  await prepare(take,signal)
+  signal.throwIfAborted()
   register(take,text)
   if(words.value.trim()===text)activate(take)
   else notice('Neue Aufnahme links verfügbar')
  })
 }
-$('#align').onclick=()=>run(async()=>{
+$('#align').onclick=()=>run(async signal=>{
  const text=words.value.trim()
  if(!text){words.focus();throw Error('Wortlaut eingeben.')}
  if(media.duration>90)throw Error('Für den Textabgleich maximal 90 Sekunden.')
  notice('Text am Originalton ausrichten …')
  const ctx=new OfflineAudioContext(1,1,16000)
  const buffer=await ctx.decodeAudioData(await active.file.arrayBuffer())
+ signal.throwIfAborted()
  const samples=buffer.getChannelData(0)
  const pcm=new Int16Array(buffer.length)
  for(let i=0;i<pcm.length;i++)pcm[i]=32767*clamp(samples[i],-1,1)
  let binary=''
  const bytes=new Uint8Array(pcm.buffer)
  for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384))
- const timing=await request('/align',{text,pcm:btoa(binary)})
+ const timing=await request('/align',{text,pcm:btoa(binary)},signal)
+ signal.throwIfAborted()
  Object.assign(active,{text},timing)
  activate(active)
 })
