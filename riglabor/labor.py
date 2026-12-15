@@ -9,8 +9,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import capture
 from capture import CACHE, FPS, SR, vision
-from rig import (align, angles, channels, Skin, mandible, interpolate, length, CHIN,
-                 CHECK_LIPS, PIVOT, TOP, BOTTOM)
+from rig import (align, angles, channels, Skin, interpolate, length, CHIN, DRIVE,
+                 CHECK_LIPS, TOP, BOTTOM)
 from speech import Speech, features, neck
 
 # Intervals are in seconds, end exclusive. Keep guard bands around the tests.
@@ -45,8 +45,10 @@ def metrics(skin, ref, measured, predicted, combined, energy, rot, pose, gesture
     mouth = skin.mesh(combined[ok])
     fixed = np.broadcast_to(skin.mesh(skin.mean[None]), mesh.shape)
     translated = fixed.copy()
-    delta = (reference[:, [175, 199, 200], 1] - fixed[:, [175, 199, 200], 1]).mean(1)
-    translated[:, CHIN, 1] += delta[:, None]
+    delta = (reference[:, DRIVE] - fixed[:, DRIVE]).mean(1)
+    translated[:, CHIN, 1] += delta[:, None, 1]
+    direct = fixed.copy()
+    direct[:, CHIN] += delta[:, None]
     error = lambda m, ids: compare(m, reference, rot[ok], ids)
     gap = measured[ok, 1]
     audio = predicted[ok, 1]
@@ -54,6 +56,7 @@ def metrics(skin, ref, measured, predicted, combined, energy, rot, pose, gesture
     hit = (audio < .015) & (gap < .015)
     return dict(valid=int(ok.sum()), frames=len(ok),
                 chin_fixed=error(fixed, CHIN), chin_joint=error(mesh, CHIN), chin_vertical=error(translated, CHIN),
+                chin_xyz=error(direct, CHIN), chin_audio=error(mouth, CHIN),
                 lips_fixed=error(fixed, CHECK_LIPS), lips_video=error(mesh, CHECK_LIPS),
                 lips_audio=error(mouth, CHECK_LIPS),
                 gap_mean=mae(skin.mean[1]), gap_energy=mae(energy[ok]), gap_audio=mae(audio),
@@ -69,7 +72,7 @@ def pack_frames(ctrl, pose, skin, base):
     jaw = np.array([hinge + [sign*x, y, z] for sign in (-1, 1)
                     for x, y, z in ((.63, 0, 0), (.64, .48, .015), (.54, .69, -.24))] +
                    [rest[152] + [0, -.06, .08], teeth+[0, .018, .012]])
-    bones = mandible(jaw, hinge, ctrl[:, 0])
+    bones = skin.articulate(jaw, ctrl)
     return dict(control=stats(ctrl), rotation=stats(rot), offset=stats(move), neck=stats(joints),
                 jaw=stats(bones), upper=stats(teeth))
 
@@ -135,7 +138,7 @@ def experiment(name, split, extra=None, encoder=None):
         seen = interpolate(pose[idx], ok)
         predicted, gesture, baseline = model.predict(inputs[idx], None if z is None else z[idx])
         combined = predicted.copy()
-        combined[:, 8:] = measured[:, 8:]
+        combined[:, 10:] = measured[:, 10:]
         score = metrics(skin, local[idx], measured, predicted, combined, baseline,
                         rot[idx], seen, gesture, ok)
         if name == "Diego" and a == 230:

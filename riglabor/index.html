@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mundstuhl · Schädellabor</title>
+<style>
+*{box-sizing:border-box} :root{color-scheme:dark;--a:#9ef1d2;--b:#ffab69;--line:#354047}
+body{background:#101518;color:#e8eff0;font:15px system-ui;margin:0}
+main{width:min(1350px,96%);margin:24px auto} h1{font-size:clamp(23px,3vw,36px);letter-spacing:-.04em;margin:4px 0}
+header,nav,.bar,.title{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.title{justify-content:space-between} small,output,.mono{font:13px ui-monospace,Consolas,monospace;letter-spacing:.03em}
+small,.a{color:var(--a)} .b{color:var(--b)} button,select{background:#212a30;color:inherit;padding:9px 13px;border:1px solid var(--line);border-radius:7px;cursor:pointer;font:inherit}
+button:hover,select:hover{border-color:var(--a)} button[aria-pressed=true],#play{background:var(--a);color:#11251f}
+input{accent-color:var(--a);vertical-align:middle;cursor:pointer;min-width:0} #seek{flex:1}
+section,article{background:#171f24;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0 12px}
+canvas{display:block;width:100%;height:auto}.title,.bar{padding:10px 15px}.title{min-height:60px;border-bottom:1px solid var(--line)}
+#chart{cursor:crosshair}#score,p{color:#aabdc4;line-height:1.55}#score{padding:12px 15px;border-top:1px solid var(--line)}
+a{color:var(--a)}footer{font-size:13px}#readout{margin-left:auto} label{white-space:nowrap}button:disabled{opacity:.35}
+@media(max-width:820px){.grid{grid-template-columns:1fr}.bar{gap:7px}main{margin:12px auto}.title{min-height:44px}}
+</style>
+</head>
+<body>
+<main>
+<header><div><small>MUNDSTUHL &nbsp; / &nbsp; BEWEGUNGSSTUDIE</small><h1>Schädellabor</h1></div>
+<nav><select id="clip" aria-label="Prüfaufnahme"></select><select id="rate" aria-label="Tempo">
+<option value="1">1 ×</option><option value=".5">½ ×</option><option value=".25">¼ ×</option></select></nav></header>
+<p id="notice">Bitte zuerst den Versuch über Labor.cmd ausführen.</p>
+<div class="grid">
+<article><div class="title"><b>A &nbsp; Aufnahme</b><label><input id="overlay" type="checkbox"> Messpunkte &amp; Fehler</label></div>
+<canvas id="original" width="900" height="580"></canvas></article>
+<article><div class="title"><nav><button id="B">B · Video</button><button id="C">C · Mund aus Ton</button><button id="D">D · Alles aus Ton</button></nav>
+<label><input id="bones" type="checkbox" checked> Skelett</label></div>
+<canvas id="model" width="900" height="580"></canvas></article>
+</div>
+<section>
+<div class="bar"><button id="play">Start</button><button id="back" aria-label="Ein Bild zurück">−1</button><button id="next" aria-label="Ein Bild vor">+1</button>
+<output id="time"></output><input id="seek" type="range" min="0" value="0" aria-label="Bild">
+<label>Ansicht <input type="range" min="-90" max="90" value="0" id="turn" aria-label="Drehwinkel"></label>
+<button id="reset">0°</button></div>
+<div class="bar mono"><span class="a">Lippenspalt · Video</span><span class="b">Lippenspalt · Ton</span><span id="readout"></span></div>
+<canvas id="chart" width="1600" height="115"></canvas>
+<div id="score"></div>
+</section>
+<p id="description"></p>
+<footer>Technisches Modell · 25 Bilder/s · Tiefen, Hals und Zahnpositionen sind Schätzungen. &nbsp;
+<a href="https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Diego_speaking_Portuguese,_English,_Spanish,_French,_Italian,_and_German.webm">Wikitongues / Diego Martins</a> ·
+<a href="https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Gereon_speaking_German.webm">Bogreudell / Gereon</a> ·
+<a href="https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Carolin_speaking_Bavarian.webm">Wikitongues / Carolin Wunderlich</a> ·
+<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> · Ausschnitte, Umkodierung und Bewegungsanalyse</footer>
+<video id="media" hidden playsinline></video>
+</main>
+<script src="../_tools/riglabor/vergleich.js"></script>
+<script src="viewer.js"></script>
+</body>
+</html>

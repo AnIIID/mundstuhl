@@ -89,13 +89,17 @@ def channels(local, train):
     arc = mandible(rest[DRIVE], hinge, angles).mean(1)[:, 1]
     if np.min(np.diff(arc)) <= 0:
         raise ValueError("Gelenkgeometrie unplausibel")
-    jaw = np.interp(chin[:, 1] - zero, arc - arc[0], angles)
+    jaw = np.interp(chin[:, 1], arc, angles)
+    # Estimate lateral and anterior excursion at the driving points only.
+    # Limit the contribution of monocular depth. Units are eye spans.
+    residual = chin - mandible(rest[DRIVE], hinge, jaw).mean(1)
+    slide = residual[:, [0, 2]].clip([-.055, -.13], [.055, .045])
     gap = (local[:, 14, 1] - local[:, 13, 1]).clip(0)
     width = local[:, 291, 0] - local[:, 61, 0]
     lip = local[:, [13, 14]].mean(1)
     lids = local[:, [145, 374], 1] - local[:, [159, 386], 1]
     look = local[:, [468, 473]].mean(1) - local[:, [33, 263, 133, 362]].mean(1)
-    return rest, hinge, np.column_stack((jaw, gap, width, lip, local[:, [61, 291], 1],
+    return rest, hinge, np.column_stack((jaw, gap, width, lip, local[:, [61, 291], 1], slide,
                                           lids, look[:, :2], local[:, [105, 334], 1]))
 
 
@@ -120,8 +124,14 @@ class Skin:
     def design(self, controls):
         return np.column_stack((np.ones(len(controls)), (controls-self.mean)/self.std))
 
+    def articulate(self, rest, controls):
+        jaw = mandible(rest, self.hinge, controls[:, 0])
+        jaw[:, :, 0] += controls[:, 8, None]
+        jaw[:, :, 2] += controls[:, 9, None]
+        return jaw
+
     def bones(self, controls):
-        jaw = mandible(self.rest, self.hinge, controls[:, 0])
+        jaw = self.articulate(self.rest, controls)
         return self.rest + self.weight[None, :, None] * (jaw - self.rest)
 
     def mesh(self, controls):
@@ -132,6 +142,13 @@ class Skin:
         points[:, TOP, 1], points[:, BOTTOM, 1] = mid - half, mid + half
         points[:, 13, 1] = controls[:, 4] - controls[:, 1]/2
         points[:, 14, 1] = controls[:, 4] + controls[:, 1]/2
+        # A closed gap must also seal in a rotated view. Match transverse
+        # and depth coordinates at contact and release them over 2% span.
+        for axis in (0, 2):
+            a, b = points[:, TOP, axis], points[:, BOTTOM, axis]
+            shift = (b-a)*.5*(1-controls[:, 1, None]/.02).clip(0, 1)
+            points[:, TOP, axis] += shift
+            points[:, BOTTOM, axis] -= shift
         return points
 
 

@@ -58,19 +58,19 @@ class Speech:
         self.skin = skin
         self.mu, self.sd = x[valid].mean(0), x[valid].std(0).clip(.01)
         z = self.normalize(x)
-        self.energy = fit(z[valid, :1], controls[valid, :8])
+        self.energy = fit(z[valid, :1], controls[valid, :10])
         if z_whisper is not None:
             self.center = z_whisper[valid].mean(0)
             self.spread = z_whisper[valid].std(0).clip(.01)
         design = self.design(z, z_whisper)
         self.seal = contact_fit(design[valid], controls[valid, 1])
-        self.weights = fit(design[valid], controls[valid, :8])
+        self.weights = fit(design[valid], controls[valid, :10])
         # Only complete 1.64 s motion sequences may enter the library.
         self.starts = np.array([i for i in range(0, len(x)-40, 4) if valid[i:i+41].all()])
         if not len(self.starts):
             raise ValueError("Keine durchgehende Sequenz von 41 Bildern")
         self.keys = np.stack([self.key(z[i:i+41]) for i in self.starts])
-        self.motion = np.column_stack((pose, controls[:, 8:]))
+        self.motion = np.column_stack((pose, controls[:, 10:]))
         self.base = pose[valid].mean(0)
         self.silence = np.percentile(x[valid, 0], 3) - 1.5
 
