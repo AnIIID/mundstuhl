@@ -158,6 +158,10 @@ details:not([open]){height:auto!important}
 #rigModes{padding:3px;background:var(--base);border-radius:9px}
 #rigModes button,.warpActions button{flex:auto;font-size:13px;padding:8px 4px}
 #rigModes button[aria-pressed=true],.warpActions button{background:var(--fill)}
+.switchBar{display:flex;gap:3px;padding:3px;background:var(--base);border-radius:9px;margin:10px 0}
+.switchBar button{flex:1;padding:7px 3px;font-size:13px;white-space:nowrap}
+.switchBar button[aria-pressed=true]{background:var(--fill);color:#82dece}
+#anchorList{width:100%;background:var(--fill);font-size:13px}
 #deform label{display:flex;align-items:center;gap:5px;font-size:13px}
 #delta{display:block;font:var(--mono);color:#82dece;margin:10px 0}
 #finishEdit{margin:12px 0 0;color:var(--lime)}

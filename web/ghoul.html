@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Avatarstudio · Mundstuhl</title>
-<link rel="stylesheet" href="studio.css?v=14">
+<link rel="stylesheet" href="studio.css?v=15">
 </head>
 <body>
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -143,7 +143,11 @@
     </div>
     <small id="nodeHint"></small>
     <div id="deform">
-     <label><input type="checkbox" id="driven"> Nur bei Mundöffnung</label>
+     <div class="switchBar" aria-label="Werkzeug" role="group">
+      <button id="pullSkin" aria-pressed="true">Verformen</button><button id="placeAnchor" aria-pressed="false">Anker versetzen</button>
+     </div>
+     <select id="anchorList" aria-label="Anker auswählen" hidden></select>
+     <label id="driveLabel"><input type="checkbox" id="driven"> Nur bei Mundöffnung</label>
      <small id="warpHelp"></small>
      <output id="delta" aria-live="polite"></output>
      <div class="warpActions"><button id="undoWarp">Zurück</button><button id="resetWarp">Punkt zurücksetzen</button></div>
@@ -190,10 +194,10 @@
 <script src="../daten/lautdaten.js"></script>
 <script src="nora.js"></script>
 <script src="laute.js"></script>
-<script src="kopf.js?v=14"></script>
+<script src="kopf.js?v=15"></script>
 <script src="spur.js"></script>
 <script src="live.js"></script>
 <script src="qwen.js?v=14"></script>
-<script src="studio.js?v=14"></script>
+<script src="studio.js?v=15"></script>
 </body>
 </html>

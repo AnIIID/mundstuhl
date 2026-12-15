@@ -295,7 +295,8 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  p.jawAngle=clamp(p.gap*p.chin*.009,0,.39)
  p.nodes=rigs[+isNora]
  p.changes=corrections[+isNora].changes
- Object.assign(p,{mode,selected,driven,view,shape:shapes[+isNora]})
+ p.bindings=corrections[+isNora].bindings
+ Object.assign(p,{mode,selected,driven,placing,view,shape:shapes[+isNora]})
  p.editing=editing
  p.showRig=!$('#editPanel').hidden&&(editing||!$('#inspector').hidden)
  p.chosen=chosen
@@ -718,12 +719,18 @@ const corrections=['ghoul','nora'].map(name=>{
   if(/^(f\d+|g\d+_\d+|head|neck)$/.test(id)&&Array.isArray(d)&&d.length===4&&
    d.every(v=>Number.isFinite(v)&&Math.abs(v)<=48))safe[id]=d
  }
- return {key,changes:safe,history:[]}
+ const bindings={}
+ for(const [id,p] of Object.entries(readLocal(key+'Anchors',{}))){
+  if(/^(f\d+|g\d+_\d+|head|neck)$/.test(id)&&Array.isArray(p)&&p.length===2&&
+   p.every(v=>Number.isFinite(v)&&Math.abs(v)<1500))bindings[id]=p
+ }
+ return {key,changes:safe,bindings,history:[]}
 })
-let mode='face',selected='',driven=false
+let mode='face',selected='',driven=false,placing=false
 function configureRig(){
  const overlay=$('#overlay')
- const list=$('#nodeList')
+ const list=$('#nodeList'),anchors=$('#anchorList')
+ anchors.onchange=()=>{selected=anchors.value;update()}
  const tools=[...document.querySelectorAll('#rigTools button')]
  const modes=[...document.querySelectorAll('#rigModes button')]
  const nodes=()=>rigs[+isNora]
@@ -735,8 +742,11 @@ function configureRig(){
   const i=driven?2:0
   $('#delta').value=target?target.label+' · '+d[i]+' / '+d[i+1]+' px':
    Object.keys(state().changes).length+' korrigierte Punkte'
+  if(placing)$('#delta').value=target?target.label+' · '+Math.round(target.x)+' / '+Math.round(target.y)+' px':
+   Object.keys(state().bindings).length+' versetzte Anker'
   $('#undoWarp').disabled=!state().history.length
-  $('#resetWarp').disabled=!d[i]&&!d[i+1]
+  $('#resetWarp').disabled=placing?!state().bindings[selected]:!d[i]&&!d[i+1]
+  $('#resetWarp').textContent=placing?'Anker zurücksetzen':'Punkt zurücksetzen'
  }
  function update(save=false){
   const node=nodes()[chosen]
@@ -752,12 +762,23 @@ function configureRig(){
    $('#angleValue').value=node.angle+'°'
   }
   $('#editState').value=editing?'Bearbeiten':'Vorschau'
-  $('#nodeHint').textContent=mode==='grid'?'Türkise Kreuzungen ziehen. Die Haut folgt weich im Umkreis. Für Details ins Bild zoomen.':
+  $('#nodeHint').textContent=placing?'Anker an die neue Stelle ziehen oder auswählen und ins Bild klicken. Umschalt + Ziehen verschiebt die Ansicht.':mode==='grid'?'Türkise Kreuzungen ziehen. Die Haut folgt weich im Umkreis. Für Details ins Bild zoomen.':
    mode==='face'?'Grüne Gesichtspunkte und goldene Gelenke ziehen. Schultern bleiben fest.':
    tool?'Im Bild klicken, um einen Punkt zu setzen.':'Blaue und rote Punkte direkt im Bild verschieben.'
   $('#deform').hidden=mode==='custom'
+  pressed($('#placeAnchor'),placing)
+  pressed($('#pullSkin'),!placing)
+  anchors.hidden=!placing
+  if(placing&&render){
+   if(anchors.dataset.mode!==mode){
+    anchors.dataset.mode=mode
+    anchors.replaceChildren(new Option('Anker auswählen …',''),...render.grips[mode].map(h=>new Option(h.label,h.id)))
+   }
+   anchors.value=selected
+  }
+  $('#driveLabel').hidden=placing
   $('#driven').checked=driven
-  $('#warpHelp').textContent=driven?'Beim Bearbeiten siehst Du die volle Korrektur. Beim Sprechen wächst sie mit der Öffnung.':
+  $('#warpHelp').textContent=placing?'Beim Versetzen entfallen beide Korrekturen dieses Punkts. Zurück stellt sie wieder her.':driven?'Beim Bearbeiten siehst Du die volle Korrektur. Beim Sprechen wächst sie mit der Öffnung.':
    'Die Korrektur bleibt auch in Ruhe sichtbar.'
   modes.forEach(b=>pressed(b,b.dataset.mode===mode))
   tools.forEach(b=>pressed(b,b.dataset.kind===tool))
@@ -770,6 +791,7 @@ function configureRig(){
  }
  function edit(next,kind='',hide=true){
   if(mode!==next)selected=''
+  if(next==='custom')placing=false
   if(next==='custom'&&view.depth)$('#photoView').click()
   mode=next
   media?.pause()
@@ -783,7 +805,7 @@ function configureRig(){
  }
  configureRig.end=(reset=false)=>{
   if(drag)finish(true)
-  editing=false;tool=''
+  editing=false;tool='';placing=false
   if(reset){chosen=nodes().length-1;selected=''}
   update()
  }
@@ -791,6 +813,8 @@ function configureRig(){
  $('#finishEdit').onclick=()=>configureRig.end()
  for(const b of modes)b.onclick=()=>edit(b.dataset.mode)
  for(const b of tools)b.onclick=()=>edit('custom',b.dataset.kind)
+ $('#placeAnchor').onclick=()=>{placing=true;edit(mode)}
+ $('#pullSkin').onclick=()=>{placing=false;edit(mode)}
  $('#driven').onchange=e=>{driven=e.target.checked;edit(mode)}
  list.onchange=()=>{chosen=list.selectedIndex;edit('custom')}
  $('#reposition').onclick=()=>edit('custom')
@@ -807,19 +831,30 @@ function configureRig(){
   if(d.some(Boolean))state().changes[id]=d
   else delete state().changes[id]
  }
- function commit(id,before){
-  const {key,changes,history}=state()
-  const after=changes[id]||[0,0,0,0]
-  if(before.every((v,i)=>v===after[i]))return
-  history.push({id,before,driven})
-  if(history.length>60)history.shift()
+ function bind(id,point){
+  if(point)state().bindings[id]=point
+  else delete state().bindings[id]
+ }
+ function persist(){
+  const {key,changes,bindings}=state()
   saveLocal(key,changes)
+  saveLocal(key+'Anchors',bindings)
+ }
+ function commit(id,before,origin=state().bindings[id]||null){
+  const {changes,bindings,history}=state()
+  const after=changes[id]||[0,0,0,0]
+  if(before.every((v,i)=>v===after[i])&&origin===(bindings[id]||null))return
+  history.push({id,before,origin,driven,placing})
+  if(history.length>60)history.shift()
+  persist()
  }
  $('#undoWarp').onclick=()=>{
   const entry=state().history.pop()
   if(!entry)return
   set(entry.id,entry.before)
-  saveLocal(state().key,state().changes)
+  bind(entry.id,entry.origin)
+  persist()
+  placing=entry.placing
   driven=entry.driven
   edit(entry.id.startsWith('g')?'grid':'face','',false)
   selected=entry.id
@@ -827,6 +862,13 @@ function configureRig(){
  }
  $('#resetWarp').onclick=()=>{
   const before=state().changes[selected]
+  if(placing){
+   const origin=state().bindings[selected]
+   bind(selected,null)
+   set(selected,[])
+   commit(selected,before||[0,0,0,0],origin)
+   return update()
+  }
   if(!before)return
   const d=before.slice()
   d.fill(0,driven?2:0,driven?4:2)
@@ -853,15 +895,17 @@ function configureRig(){
   const p=position(e)
   if(p.x<0||p.y<0||p.x>=overlay.width||p.y>=overlay.height)return
   const t=hit(p,e.pointerType==='touch'?18:10)
-  if((!t&&!tool)||(view.depth&&t?.index!==undefined))return
+  const drop=placing&&!t&&selected
+  if(placing&&t?.index!==undefined)return
+  if((!t&&!tool&&!drop)||(view.depth&&t?.index!==undefined))return
   if($('#editPanel').hidden){
    const next=t.index!==undefined?'custom':t.id.startsWith('g')?'grid':'face'
    $('#editTab').click()
    if(mode!==next)edit(next,'',false)
   }else if(!editing)edit(mode,'',false)
-  if(t?.id){
-   selected=t.id
-   drag={id:t.id,before:state().changes[t.id]||[0,0,0,0]}
+  if(t?.id||drop){
+   selected=t?.id||selected
+   drag={id:selected,before:state().changes[selected]||[0,0,0,0],origin:state().bindings[selected]||null}
   }else{
    if(t)chosen=t.index
    else{
@@ -877,7 +921,20 @@ function configureRig(){
   overlay.setPointerCapture(e.pointerId)
   overlay.style.cursor=''
   overlay.classList.add('dragging')
+  if(drop)relocate(p)
   update()
+ }
+ function relocate(p){
+  const {id,before}=drag
+  if(!drag.moved&&before.some(Boolean)){
+   set(id,[])
+   paint()
+  }
+  const point=render.pick(p.x,p.y)
+  if(point){
+   bind(id,point)
+   drag.moved=true
+  }else if(!drag.moved)set(id,before)
  }
  overlay.onpointermove=e=>{
   if(!render?.targets)return
@@ -889,7 +946,10 @@ function configureRig(){
   if(e.pointerId!==drag.pointer)return
   const dx=p.x-drag.p.x,dy=p.y-drag.p.y
   const {node,id,before}=drag
-  if(node){
+  if(placing){
+   if(!drag.moved&&Math.hypot(dx,dy)*p.scale<2)return
+   relocate(p)
+  }else if(node){
    node.x=clamp(before[0]+dx,0,overlay.width-1)
    node.y=clamp(before[1]+dy,0,overlay.height-1)
   }else{
@@ -908,18 +968,27 @@ function configureRig(){
   info()
  }
  function finish(cancel){
-  const {id,before,node,added}=drag
+  const {id,before,node,added,origin}=drag
   drag=null
   overlay.classList.remove('dragging')
   if(id){
-   if(cancel)set(id,before)
-   else commit(id,before)
+   if(cancel){set(id,before);bind(id,origin)}
+   else commit(id,before,origin)
   }else if(cancel){
    if(added){nodes().pop();chosen=nodes().length-1}
    else [node.x,node.y]=before
   }
   update(!id&&!cancel)
  }
+ document.addEventListener('keydown',e=>{
+  if($('#editPanel').hidden||e.target.matches('input,textarea'))return
+  if(e.key==='Escape'&&drag)finish(true)
+  else if(e.key==='Escape'&&placing)$('#pullSkin').click()
+  else if(!drag&&mode!=='custom'&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){
+   e.preventDefault()
+   $('#undoWarp').click()
+  }
+ })
  overlay.onpointerup=e=>{if(drag?.pointer===e.pointerId)finish(false)}
  overlay.onlostpointercapture=overlay.onpointercancel=e=>{if(drag?.pointer===e.pointerId)finish(true)}
  configureRig.end(true)

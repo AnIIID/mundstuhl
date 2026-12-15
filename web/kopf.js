@@ -217,11 +217,12 @@ async function createHead(canvas,overlay){
    lattice.push({id:'g'+x+'_'+y,label:'Netz '+x+' / '+y,point:[x,y]})
   }
  }
+ render.grips={face:handles,grid:lattice}
  const controlsById=new Map([...handles,...lattice].map(h=>[h.id,h]))
  // Die beiden Lippenkanten und der Mundinnenraum teilen dieselbe Korrektur.
  // Nur beim Ziehen neu berechnen. Die Sprachspur skaliert das zweite Feld pro Bild.
- function prepareWarp(m,changes){
-  const signature=JSON.stringify(changes)
+ function prepareWarp(m,changes,bindings){
+  const signature=JSON.stringify([changes,bindings])
   if(m.warpKey===signature)return
   m.warpKey=signature
   const offsets=new Map()
@@ -230,16 +231,17 @@ async function createHead(canvas,overlay){
    const handle=controlsById.get(id)
    if(!handle||id==='neck')continue
    // Beim nächsten Mausereignis nur die betroffenen Dreiecke neu gewichten.
-   if(!m.support.has(id)){
-    const [cx,cy]=locationOf(handle,m.isNora),radius=id.startsWith('g')?54:ears.includes(handle.point)?65:92
+   const point=bindings[id]||locationOf(handle,m.isNora)
+   if(m.support.get(id)?.point!==point){
+    const [cx,cy]=point,radius=id.startsWith('g')?54:ears.includes(handle.point)?65:92
     const nearby=[]
     for(const v of m.vertices){
      const d=Math.hypot(v.u-cx,v.v-cy)
      if(d<radius)nearby.push([v,smooth(1-d/radius)])
     }
-    m.support.set(id,nearby)
+    m.support.set(id,{point,nearby})
    }
-   for(const [v,weight] of m.support.get(id)){
+   for(const [v,weight] of m.support.get(id).nearby){
     let a=offsets.get(v)
     if(!a)offsets.set(v,a=[0,0,0,0])
     for(let i=0;i<4;i++)a[i]+=weight*delta[i]
@@ -320,6 +322,43 @@ async function createHead(canvas,overlay){
   }
   return x-values[a]<values[b]-x?a:b
  }
+ // Den sichtbaren Treffer im selben Dreieck wie WebGL zurück in die Textur
+ // abbilden. Bei überlappenden Flächen im Relief gewinnt die vorderste.
+ function texturePoint(m,x,y,depth){
+  let hit,best=-Infinity
+  const {indices,vertices}=m
+  for(let i=0;i<indices.length;i+=3){
+   const a=vertices[indices[i]],b=vertices[indices[i+1]],c=vertices[indices[i+2]]
+   if(a.oral>=0)break
+   const bx=b.x-a.x,by=b.y-a.y,cx=c.x-a.x,cy=c.y-a.y
+   const det=bx*cy-cx*by
+   if(Math.abs(det)<1e-6)continue
+   const u=((x-a.x)*cy-(y-a.y)*cx)/det,v=(bx*(y-a.y)-by*(x-a.x))/det
+   if(u<0||v<0||u+v>1)continue
+   const mix=key=>a[key]*(1-u-v)+b[key]*u+c[key]*v
+   if(depth&&(mix('edge')<0||mix('depth')<best))continue
+   best=mix('depth')
+   hit=[mix('u'),mix('v')]
+  }
+  return hit
+ }
+ // Gegenrichtung für frei platzierte Griffe zwischen zwei Rasterlinien.
+ function projected(m,[u,v]){
+  const {k,ox,oy,xs,ys,vertices,cols,cut}=m
+  const x=u*k+ox,y=v*k+oy
+  let i=nearest(xs,x),j=nearest(ys,y)
+  i=clamp(i-+(x<xs[i]),0,xs.length-2)
+  j=clamp(j-+(y<ys[j]),0,ys.length-2)
+  if(j===cut)j++
+  const at=(i,j)=>vertices[j*cols+i]
+  const tx=clamp((x-xs[i])/(xs[i+1]-xs[i]))
+  const row=r=>at(i,r).v*(1-tx)+at(i+1,r).v*tx
+  const ty=clamp((v-row(j))/(row(j+1)-row(j)))
+  const a=at(i,j),b=at(i+1,j),c=at(i,j+1),d=at(i+1,j+1)
+  const mix=key=>tx+ty<=1?a[key]*(1-tx-ty)+b[key]*tx+c[key]*ty:
+   d[key]*(tx+ty-1)+b[key]*(1-ty)+c[key]*(1-tx)
+  return [mix('x'),mix('y')]
+ }
  function render(isNora,p,layers){
   const m=models[+isNora]
   if(model!==m){
@@ -341,13 +380,16 @@ async function createHead(canvas,overlay){
    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
   }else gl.disable(gl.DEPTH_TEST)
   const changes=p.changes
-  prepareWarp(m,changes)
+  const bindings=p.bindings||{}
+  render.pick=(x,y)=>texturePoint(m,x,y,depth)
+  prepareWarp(m,changes,bindings)
   const amount=p.editing?+p.driven:unit(p.gap/18)
   function shift(id,i){
    const d=changes[id]
    return d?d[i]+amount*d[i+2]:0
   }
-  const neckX=561+shift('neck',0)/k,neckY=691+shift('neck',1)/k
+  const neck=bindings.neck||[561,691]
+  const neckX=neck[0]+shift('neck',0)/k,neckY=neck[1]+shift('neck',1)/k
   const {roll,yaw,pitch,gap,width,tilt,brow,chin,cheek,corner,round}=p
   const stack=isNora?[]:plates
   gl.uniform3f(uniforms.eyes,p.blink,p.lookX,p.lookY)
@@ -370,9 +412,10 @@ async function createHead(canvas,overlay){
   // Rotation um die Querachse durch beide Gelenke. Die Tiefe des
   // Unterkiefers nimmt zur Kinnspitze zu. Dahinter liegt der feste Hals.
   const sinJaw=Math.sin(p.jawAngle),cosJaw=Math.cos(p.jawAngle)
-  const left=hinges[0][0]+shift('f0',0)/k,right=hinges[1][0]+shift('f3',0)/k
-  const leftY=hinges[0][1]+shift('f0',1)/k,rightY=hinges[1][1]+shift('f3',1)/k
-  const halfJaw=(right-left)/2,jawOffset=(shift('f0',0)+shift('f3',0))/(2*k)
+  const l=bindings.f0||hinges[0],r=bindings.f3||hinges[1]
+  const left=l[0]+shift('f0',0)/k,right=r[0]+shift('f3',0)/k
+  const leftY=l[1]+shift('f0',1)/k,rightY=r[1]+shift('f3',1)/k
+  const halfJaw=Math.abs(right-left)/2,jawOffset=(left+right-1133)/2
   function project(v){
    const x=v.u-562,y=v.localY
    if(!isNora&&Math.abs(x)<235&&Math.abs(y)<310){
@@ -380,7 +423,7 @@ async function createHead(canvas,overlay){
     const aperture=Math.max(0,1-(x/74)**2)
     const lower=y>0||y===0&&v.side>0
     const jaw=smooth((y+5)/66)*smooth((218-y)/112)*smooth((halfJaw-Math.abs(x-jawOffset))/90)
-    const axisY=leftY+(rightY-leftY)*unit((v.u-left)/(right-left))
+    const axisY=leftY+(rightY-leftY)*unit((v.u-left)/(right-left||1))
     const jawShift=124*sinJaw+(v.v-axisY)*(cosJaw-1)
     const cheekArea=bell((Math.abs(x)-111)/53,(y+23)/68)
     v.tx+=x*(width/88-.085*round)*lips+Math.sign(x)*cheek*cheekArea*gap*.20
@@ -481,6 +524,10 @@ async function createHead(canvas,overlay){
    const dx=x-best.s*w,dy=y-best.t*h
    return depth?[best.x+dx*scale*co,best.y+scale*(dy*ce-dx*so*se)]:[best.x+dx,best.y+dy]
   }
+  function grip(id,fallback){
+   return bindings[id]?projected(m,bindings[id]):at(fallback)
+  }
+  const position=h=>h.id==='neck'&&!(depth&&p.placing)?pivot:grip(h.id,locationOf(h,isNora))
   pen.lineJoin=pen.lineCap='round'
   function path(points,color,size){
    pen.beginPath()
@@ -507,22 +554,23 @@ async function createHead(canvas,overlay){
     pen.beginPath();pen.arc(x,y,(r+6)*k,0,Math.PI*2)
     pen.strokeStyle='#fff';pen.lineWidth=2*k;pen.stroke()
    }
-   dot(pos,selected?'#fff':changes[id]?'#ff9572':color,r)
+   dot(pos,selected?'#fff':bindings[id]?'#ffb347':changes[id]?'#ff9572':color,r)
   }
   if(layers.net||layers.flow||gridEdit){
    const drawn=new Map()
    for(const handle of lattice){
     const [x,y]=handle.point
-    const basis=m.vertices[nearest(m.ys,y*k+oy)*m.cols+nearest(m.xs,x*k+ox)]
+    const [u,v]=bindings[handle.id]||handle.point
+    const basis=m.vertices[nearest(m.ys,v*k+oy)*m.cols+nearest(m.xs,u*k+ox)]
     if(depth&&basis.edge<0)continue
-    const q=at(handle.point)
-    const start=depth?reference(x*k+ox,y*k+oy,basis.z*curve/100):[x*k+ox,y*k+oy]
+    const q=grip(handle.id,handle.point)
+    const start=depth?reference(u*k+ox,v*k+oy,basis.z*curve/100):[u*k+ox,v*k+oy]
     const moved=Math.hypot(start[0]-q[0],start[1]-q[1])>1.3*k
     if(layers.net||gridEdit){
-     for(const key of [y*1000+x-24,(y-24)*1000+x]){
+     if(!bindings[handle.id])for(const key of [y*1000+x-24,(y-24)*1000+x]){
       if(drawn.has(key))path([drawn.get(key),q],'#a2fff897',1.45)
      }
-     drawn.set(y*1000+x,q)
+     if(!bindings[handle.id])drawn.set(y*1000+x,q)
     }
     if(layers.flow&&moved){
      path([start,q],'#ffd464',2.4);dot(q,'#ffb34e',3.6)
@@ -532,15 +580,15 @@ async function createHead(canvas,overlay){
    }
   }
   if(layers.rig||p.showRig&&!gridEdit){
-   const jaw=[at(hinges[0]),at([441,603]),at([561,674]),at([682,603]),at(hinges[1])]
+   const jaw=[grip("f0",hinges[0]),at([441,603]),grip("f9",[561,674]),at([682,603]),grip("f3",hinges[1])]
    path(jaw,'#ffb24a',4)
    for(const j of [0,2,4])dot(jaw[j],'#ffb24a',10)
    const root=fixed.map(([x,y])=>[x*k+ox,y*k+oy])
-   const head=at(skull)
+   const head=grip('head',skull)
    if(!depth)path([root[0],root[2],root[1]],'#fbe5b9',4)
    path([...(depth?[]:[root[2]]),pivot,head,at([561,220])],'#fbe5b9',4)
    path([at([405,418]),head,at([717,418])],'#a7f2ce',4)
-   path([head,at([568,481])],'#ff966b',5)
+   path([head,grip("f4",[568,481])],'#ff966b',5)
    for(const q of [...(depth?[]:root),head,pivot])dot(q,'#ffce67',10)
   }
   if(layers.rig||p.showRig||layers.points)p.nodes.forEach((node,index)=>{
@@ -562,28 +610,28 @@ async function createHead(canvas,overlay){
   })
   const earPoints=isNora?noraEars:ears
   if(faceEdit||layers.points){
-   for(const i of [0,2])path([at(earPoints[i]),at(earPoints[i+1])],'#78d8ff',2.4)
+   for(const i of [0,2])path([grip('f'+(14+i),earPoints[i]),grip('f'+(15+i),earPoints[i+1])],'#78d8ff',2.4)
   }
   if(faceEdit){
    for(const h of handles){
     const gold=['head','neck','f0','f3','f9'].includes(h.id)
-    target(h,h.id==='neck'?pivot:at(locationOf(h,isNora)),gold?'#ffce67':ears.includes(h.point)?'#78d8ff':'#acff81',gold?10:9)
+    target(h,position(h),gold?'#ffce67':ears.includes(h.point)?'#78d8ff':'#acff81',gold?10:9)
    }
-   if(!p.editing)dot(at(anchors[13]),'#acff81',7)
+   if(!p.editing&&!bindings.f12)dot(at(anchors[13]),'#acff81',7)
   }else{
    if(layers.points){
-    for(const a of anchors)dot(at(a),'#acff81',7)
-    for(const a of earPoints)dot(at(a),'#78d8ff',8)
+    for(const h of handles)if(h.id.startsWith('f'))dot(position(h),ears.includes(h.point)?'#78d8ff':'#acff81',7)
+    if(!bindings.f12)dot(at(anchors[13]),'#acff81',7)
    }
    if(!p.showRig){
     for(const h of handles){
      if(layers.points&&h.id.startsWith('f')||layers.rig&&['head','neck','f0','f3','f9'].includes(h.id)){
-      register(h,h.id==='neck'?pivot:at(locationOf(h,isNora)))
+      register(h,position(h))
      }
     }
    }
   }
-  if((faceEdit&&!p.editing)||(!p.showRig&&layers.points))register(handles[12],at(anchors[13]))
+  if(!bindings.f12&&((faceEdit&&!p.editing)||(!p.showRig&&layers.points)))register(handles[12],at(anchors[13]))
  }
  return render
 }
