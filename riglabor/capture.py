@@ -13,6 +13,8 @@ CACHE = ROOT / "_tools" / "riglabor"
 TASK = ROOT / "_tools" / "face_landmarker.task"
 FPS, SR = 25, 16000
 SOURCES = {
+    "Carolin": ("2/2c/WIKITONGUES-_Carolin_speaking_Bavarian.webm",
+                "7ecd808d59b49c117a62509c55b74c56deaa077664ad07178cef396415e74927"),
     "Diego": ("c/c3/WIKITONGUES-_Diego_speaking_Portuguese,_English,_Spanish,_French,_Italian,_and_German.webm",
               "e459b43ebc099d2cb6700cd5815d1e0ca1899ae714b7f3d15a1102220de26099"),
     "Gereon": ("2/20/WIKITONGUES-_Gereon_speaking_German.webm",
