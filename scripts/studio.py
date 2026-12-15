@@ -11,6 +11,7 @@ import tempfile
 import threading
 import time
 import traceback
+import wave
 import webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -18,13 +19,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 os.chdir(ROOT)
 os.environ.update(HF_HUB_OFFLINE="1", PYTHONUTF8="1")
-PORTS = (8764, 8766, 8767, 8768, 8769, 8770, 8771, 8772)
+PORTS = (8764, 8766, 8767, 8768, 8769, 8770, 8771, 8772, 8773, 8774, 8775)
 busy = threading.Lock()
 assets = {"/" + p.relative_to(ROOT).as_posix()
           for folder in ("web", "daten") for p in (ROOT / folder).glob("*.js")}
 assets.update("/ergebnis/" + name + ".mp4" for name in (
     "morgen-nora-kontakt", "morgen-nora-zahnlicht", "vergleich/morgen-nora-zahnlicht", "morgen-nora", "morgen-v8", "morgen-v10-vace", "vergleich/morgen-kiefer-v10",
     "baecker-v8", "baecker-v9-vace", "baecker-v10-vace", "mama-v10-vace", "bruecke-v8"))
+assets.update({"/web/ghoul.html", "/web/studio.css", "/quelle/ghoul-lederjacke.png"})
 assets.update({"/web/transfer.html", "/lehrer/morgen.mp4", "/_tools/face_landmarker.task"})
 vision = "/_tools/transfer/node_modules/@mediapipe/tasks-vision/"
 assets.add(vision + "vision_bundle.mjs")
@@ -61,8 +63,22 @@ def render(text, movie=False, vace=False):
                     cues=[[c["start"], c["value"]] for c in data["mouthCues"]])
 
 
+def align_video(text, pcm):
+    with tempfile.TemporaryDirectory() as folder:
+        wav = Path(folder) / "video.wav"
+        with wave.open(str(wav), "wb") as stream:
+            stream.setparams((1, 2, 16000, 0, "NONE", "NONE"))
+            stream.writeframes(pcm)
+        wav.with_suffix(".txt").write_text(text, encoding="utf8")
+        subprocess.run([sys.executable, "-I", "scripts/align_de.py", str(wav)],
+                       check=True, timeout=300)
+        data = json.loads(wav.with_suffix(".v3.json").read_text("utf8"))
+        return dict(marks=data["metadata"]["ctc"],
+                    cues=[[c["start"], c["value"]] for c in data["mouthCues"]])
+
+
 class Studio(SimpleHTTPRequestHandler):
-    server_version = "Mundstuhl/10"
+    server_version = "Mundstuhl/12"
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map,
                       ".mjs": "text/javascript", ".wasm": "application/wasm"}
 
@@ -74,15 +90,23 @@ class Studio(SimpleHTTPRequestHandler):
         return super().send_head()
 
     def do_POST(self):
-        if (self.path not in ("/serena", "/film", "/film-vace") or self.headers.get("Host") != HOST
+        if (self.path not in ("/serena", "/align", "/film", "/film-vace") or self.headers.get("Host") != HOST
                 or self.headers.get("Origin") != URL
                 or self.headers.get_content_type() != "application/json"):
             return self.send_error(403)
         try:
             size = int(self.headers.get("Content-Length", "0"))
-            if not 0 < size <= 4096:
+            align = self.path == "/align"
+            if not 0 < size <= (4_000_000 if align else 4096):
                 raise ValueError()
             text = json.loads(self.rfile.read(size))
+            if align:
+                if not isinstance(text, dict) or not isinstance(text.get("pcm"), str):
+                    raise ValueError()
+                pcm = base64.b64decode(text["pcm"], validate=True)
+                if not 3200 <= len(pcm) <= 90 * 32000 or len(pcm) % 2:
+                    raise ValueError()
+                text = text.get("text")
             if not isinstance(text, str) or not re.fullmatch(r"""[a-zA-ZäöüÄÖÜß .,!?;:…„“”"'()–—\-\s]{1,500}""", text) or not re.search("[a-zäöüß]", text, re.I):
                 raise ValueError()
         except ValueError:
@@ -98,7 +122,13 @@ class Studio(SimpleHTTPRequestHandler):
                         pass
                 except OSError:
                     return self.send_error(503)
-            body = render(text, True, vace) if movie else json.dumps(render(text)).encode()
+            if align:
+                try:
+                    body = json.dumps(align_video(text, pcm)).encode()
+                except subprocess.CalledProcessError:
+                    return self.send_error(422)
+            else:
+                body = render(text, True, vace) if movie else json.dumps(render(text)).encode()
         except Exception:
             traceback.print_exc()
             return self.send_error(500)
@@ -135,7 +165,7 @@ def ready(port):
     try:
         conn.request("HEAD", "/mundstuhl.html")
         response = conn.getresponse()
-        return response.status == 200 and response.getheader("Server", "").startswith("Mundstuhl/10 ")
+        return response.status == 200 and response.getheader("Server", "").startswith("Mundstuhl/12 ")
     except (OSError, http.client.HTTPException):
         return False
     finally:

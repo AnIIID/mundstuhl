@@ -201,7 +201,7 @@ const lautRig=(()=>{
   profiles[c][i]=v
   save();edit(c);freeze(c)
  }
- function init(){
+ function loadProfiles(){
   let saved
   try{saved=JSON.parse(localStorage.getItem(storage)||localStorage.getItem('mundstudio.lautprofile.v1'))}catch{}
   for(const c of keys){
@@ -209,6 +209,11 @@ const lautRig=(()=>{
    fresh(c)
    if(Array.isArray(p)&&p.length===11&&p.every((v,i)=>Number.isInteger(v)&&
      v>=(specs[i]?.[1]??(i===9?0:-1))&&v<=(specs[i]?.[2]??(i===9?1:2))))profiles[c]=p
+  }
+ }
+ function init(){
+  loadProfiles()
+  for(const c of keys){
    const b=buttons[c]=document.createElement('button')
    b.textContent=labels[c];b.onclick=()=>freeze(c)
    $('#soundKeys').append(b)
@@ -248,5 +253,5 @@ const lautRig=(()=>{
   }
   edit('X')
  }
- return {init,infer,display,cancel,sampleEnd,target,marked,get preview(){return preview}}
+ return {loadProfiles,phonemes,profile:c=>profiles[c].slice(),labels,init,infer,display,cancel,sampleEnd,target,marked,get preview(){return preview}}
 })()

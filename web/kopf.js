@@ -90,7 +90,7 @@ async function createHead(canvas,overlay){
  }
  // Gemeinsamer Raum, Nora hat eine andere Bildgröße und eine engere Kadrierung.
  function grid(isNora){
-  const w=isNora?512:1122,h=isNora?512:1402,k=isNora?.62:1
+  const w=isNora?512:1122,h=isNora?512:1402,k=isNora ? .62 : 1
   const ox=isNora?254-562*k:0,oy=isNora?363-574*k:0
   const xs=isNora?axis(w,184,324,5):axis(w,442,682,4)
   const ys=isNora?axis(h,300,420,5):axis(h,502,646,4)
@@ -102,8 +102,8 @@ async function createHead(canvas,overlay){
    const sy=v+(isNora?0:seam(u)*smooth(1-Math.abs(v-574)/62))
    const dx=u-561,dy=sy-408
    const mask=smooth((1.36-Math.hypot(dx/273,dy/342))/.49)*
-    smooth((v-(isNora?4:40))/115)*smooth((811-v)/175)
-   const z=mask*(75+124*bell(dx/192,dy/234)+57*bell(dx/63,(sy-480)/79))
+    smooth((v-(isNora?4:40))/115)*smooth((765-v)/137)*smooth((812-v-Math.abs(dx)*.54)/105)
+   const z=smooth((691-v)/150)*(75+124*bell(dx/192,dy/234)+57*bell(dx/63,(sy-480)/79))
    vertices.push({u,v:sy,localY:v-574,side,mask,z,s: x/w,t:(sy*k+oy)/h,oral})
   }
   function quad(i,n){indices.push(i,i+1,i+n,i+1,i+n+1,i+n)}
@@ -166,7 +166,7 @@ async function createHead(canvas,overlay){
     const jaw=smooth((y+6)/65)*smooth((207-y)/112)*smooth((183-Math.abs(x))/95)
     const cheekArea=bell((Math.abs(x)-111)/53,(y+23)/68)
     v.tx+=x*(width/88-.085*round)*lips+Math.sign(x)*cheek*cheekArea*gap*.20
-    v.ty+=opening*aperture*(lower?.78:-.22)*smooth(1-Math.abs(y)/(lower?109:50))+
+    v.ty+=opening*aperture*(lower ? .78 : -.22)*smooth(1-Math.abs(y)/(lower?109:50))+
      jaw*chin*opening*.51+cheekArea*cheek*gap*.16+
      lips*(tilt*x/46-corner*1.4*Math.abs(x)/74)-brow*1.9*bell((Math.abs(x)-94)/67,(y+224)/34)
    }

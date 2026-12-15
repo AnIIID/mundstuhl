@@ -52,7 +52,7 @@ footer{color:var(--muted);font-size:14px;line-height:1.6;margin:16px 0}
  [for=gain]{width:100%}#notice{font-size:13px}
 }
 </style>
-<header><a href="../mundstuhl.html">← Mundstuhl</a><span>EXPERIMENT / 25 Hz</span></header>
+<header><a href="../mundstuhl.html">← Mundstuhl</a><a class="studioLink" hidden href="ghoul.html">Avatarstudio →</a></header>
 <main>
 <section>
 <h1>Video <em>→</em> Nora</h1>
@@ -81,13 +81,15 @@ footer{color:var(--muted);font-size:14px;line-height:1.6;margin:16px 0}
 </main>
 <script src="../daten/nora.js"></script>
 <script src="nora.js"></script>
-<script src="tracking.js"></script>
 <script>
 const $=s=>document.querySelector(s)
 const source=$('#original'), mesh=$('#mesh').getContext('2d')
 const portrait=$('#portrait'),seek=$('#seek'),notice=$('#notice')
 portrait.src=noraProfile.portrait
 const fps=25, neutral=noraProfile.samples[0][1]
+if(location.protocol==='http:')fetch('spur.js',{method:'HEAD'}).then(r=>{
+ if(r.ok)document.querySelector('.studioLink').hidden=false
+}).catch(()=>{})
 const standalone=location.protocol==='file:'
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
 let renderer,tracker,connections,active,toolsReady
