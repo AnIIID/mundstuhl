@@ -108,7 +108,7 @@ def embeddings(pcm, n, intervals, encoder):
     return matrix
 
 
-def experiment(name, split, extra=None, encoder=None):
+def experiment(name, split, extra=None, encoder=None, export=None):
     movie, raw, height, samples = capture.capture(name)
     t = np.arange(len(raw)) / FPS
     if split is None:
@@ -156,6 +156,8 @@ def experiment(name, split, extra=None, encoder=None):
             B=pack_frames(measured, seen, skin, model.base),
             C=pack_frames(combined, seen, skin, model.base),
             D=pack_frames(predicted, gesture, skin, model.base)))
+    if export:
+        export(pack, samples, model)
     if extra:
         pcm = capture.audio(extra)
         n = int(np.ceil(len(pcm)*FPS/SR))

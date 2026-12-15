@@ -21,13 +21,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 os.chdir(ROOT)
 os.environ.update(HF_HUB_OFFLINE="1", PYTHONUTF8="1")
-PORTS = (8764, 8766, 8767, 8768, 8769, 8770, 8771, 8772, 8773, 8774, 8775)
+PORTS = (8775, 8764, 8766, 8767, 8768, 8769, 8770, 8771, 8772, 8773, 8774,)
 busy = threading.Lock()
 assets = {"/" + p.relative_to(ROOT).as_posix()
           for folder in ("web", "daten") for p in (ROOT / folder).glob("*.js")}
 assets.update("/ergebnis/" + name + ".mp4" for name in (
     "morgen-nora-kontakt", "morgen-nora-zahnlicht", "vergleich/morgen-nora-zahnlicht", "morgen-nora", "morgen-v8", "morgen-v10-vace", "vergleich/morgen-kiefer-v10",
     "baecker-v8", "baecker-v9-vace", "baecker-v10-vace", "mama-v10-vace", "bruecke-v8"))
+# Only these public extracts are served. Private laboratory runs stay local.
+assets.update("/_tools/riglabor/ghoul/" + filename for filename in (
+    "motion.json", "Diego0.wav", "Diego1.wav", "Diego2.wav", "Gereon0.wav", "Carolin0.wav"))
 assets.update({"/web/ghoul.html", "/web/studio.css", "/quelle/ghoul-lederjacke.png"})
 assets.update({"/web/transfer.html", "/lehrer/morgen.mp4", "/_tools/face_landmarker.task"})
 vision = "/_tools/transfer/node_modules/@mediapipe/tasks-vision/"
@@ -135,7 +138,7 @@ def stream_voice(handler, speaker, text):
 
 
 class Studio(SimpleHTTPRequestHandler):
-    server_version = "Mundstuhl/13"
+    server_version = "Mundstuhl/14"
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map,
                       ".mjs": "text/javascript", ".wasm": "application/wasm"}
 
@@ -146,9 +149,14 @@ class Studio(SimpleHTTPRequestHandler):
 
     def send_head(self):
         self.path = self.path.partition("?")[0]
+        if self.headers.get("Host") != HOST:
+            return self.send_error(404)
         if self.path == "/":
-            self.path = "/mundstuhl.html"
-        if self.headers.get("Host") != HOST or self.path not in assets:
+            self.send_response(302)
+            self.send_header("Location", "/web/ghoul.html")
+            self.end_headers()
+            return
+        if self.path not in assets:
             return self.send_error(404)
         return super().send_head()
 
@@ -252,9 +260,9 @@ def serve(port):
 def ready(port):
     conn = http.client.HTTPConnection("127.0.0.1", port, timeout=0.5)
     try:
-        conn.request("HEAD", "/mundstuhl.html")
+        conn.request("HEAD", "/web/ghoul.html")
         response = conn.getresponse()
-        return response.status == 200 and response.getheader("Server", "").startswith("Mundstuhl/13 ")
+        return response.status == 200 and response.getheader("Server", "").startswith("Mundstuhl/14 ")
     except (OSError, http.client.HTTPException):
         return False
     finally:

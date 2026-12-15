@@ -4,7 +4,7 @@ updated_at: 2026-12-15
 context_version: 1
 ---
 ## Map
-- Eigenständiger Versuch zur Gesichts- und Kieferbewegung. Keine Laufzeitabhängigkeit des Studios.
+- Eigenständiger Versuch zur Gesichts- und Kieferbewegung. ghoul.py exportiert nur öffentliche Ausschnitte und die beiden Studio-Sätze für den Ghoul.
 - capture.py vereinheitlicht Bild und Ton und legt Landmarken im lokalen Cache ab.
 
 - rig.py trennt Schädelpose und Gelenk. speech.py lernt Artikulation und Gesten. encoder.py liest optional das lokale Whisper-Modell.
