@@ -1,3 +1,35 @@
+// Das deutsche CTC-Modell kennt nur Buchstaben. Für Synthese und Abgleich
+// dieselbe Sprechform benutzen. Die Anzeige behält die Schreibweise des Nutzers.
+function germanSpeech(text){
+ const units=['null','eins','zwei','drei','vier','fünf','sechs','sieben','acht','neun',
+  'zehn','elf','zwölf','dreizehn','vierzehn','fünfzehn','sechzehn','siebzehn','achtzehn','neunzehn']
+ const tens=['','','zwanzig','dreißig','vierzig','fünfzig','sechzig','siebzig','achtzig','neunzig']
+ function cardinal(n){
+  if(n<20)return units[n]
+  if(n<100)return (n%10?(n%10===1?'ein':units[n%10])+'und':'')+tens[Math.floor(n/10)]
+  const base=n<1000?100:1000,lead=Math.floor(n/base)
+  return (lead===1?'ein':cardinal(lead))+(base===100?'hundert':'tausend')+(n%base?cardinal(n%base):'')
+ }
+ const digits=s=>[...s].map(c=>units[+c]).join(' ')
+ function number(s){
+  const [whole,fraction]=s.replaceAll('.','').split(',')
+  const integer=whole.length>6||/^0\d/.test(whole)?digits(whole):cardinal(+whole)
+  return integer+(fraction?' Komma '+digits(fraction):'')
+ }
+ const symbols={'%':'Prozent','€':'Euro','&':'und','+':'plus'}
+ const parts=text.split(/(\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:,\d+)?|[\p{L}\p{M}]+|[%€&+])/u)
+ const tokens=parts.map((part,i)=>{
+  if(i%2===0)return part.replace(/[^\s.,!?;:…„“”"'()–—-]/g,' ')
+  if(/^\d/.test(part))return number(part)
+  if(symbols[part])return symbols[part]
+  return part.normalize('NFC').replaceAll('ẞ','ß').replace(/[^a-zäöüß]/gi,c=>c.normalize('NFD').replace(/\p{M}/gu,''))
+ })
+ // Auch direkt benachbarte Blöcke wie 42% oder A3 brauchen eine Wortgrenze.
+ const spoken=tokens.map((s,i)=>i%2===0&&i&&i<tokens.length-1&&!s?' ':s).join('').replace(/\s+/g,' ').trim()
+ if(!/[a-zäöüß]/i.test(spoken)||/[^a-zäöüß .,!?;:…„“”"'()–—-]/i.test(spoken)||spoken.length>500)return null
+ return {parts,tokens,spoken}
+}
+
 // CTC verankert Buchstaben. IPA-Paare sind nur bei den zwei Referenztexten belegt.
 function buildScore(take){
  const {marks=[],text=''}=take
@@ -8,21 +40,28 @@ function buildScore(take){
  const letters=[],anchors=[],rows=[],buttons={}
  let active,activeRow,activeCode
  let index=0
- const parts=take.voice?text.split(/([\p{L}\p{M}\p{N}]+)/u):text.split(/([a-zäöüß]+)/i)
+ const parts=take.form?.parts??(take.voice?text.split(/([\p{L}\p{M}\p{N}]+)/u):text.split(/([a-zäöüß]+)/i))
  for(const [i,part] of parts.entries()){
   if(i%2===0){track.append(part);continue}
   const word=document.createElement('button')
   word.title='Zu „'+part+'“ springen'
   track.append(word)
-  for(const char of part){
+  const spoken=take.form?.tokens[i]??part
+  const whole=spoken!==part
+  if(whole)word.title+=' · '+spoken
+  for(const char of whole?[part]:part){
    const node=document.createElement('span')
    node.textContent=char
    word.append(node)
    // Das deutsche CTC-Modell expandiert ß zu ss.
-   const count=(!take.voice||take.aligned)&&char.toLowerCase()==='ß'?2:1
-   for(let j=0;j<count;j++)letters.push({word,node})
+   const lettersHere=whole?spoken.replaceAll(' ',''):char
+   const normalized=(!take.voice||take.aligned)?lettersHere.replaceAll('ß','ss'):lettersHere
+   for(const c of normalized)letters.push({word,node})
   }
-  word.onclick=e=>jump(+(e.target.dataset.time??word.dataset.time))
+  word.onclick=e=>{
+   const time=e.target.dataset.time??word.dataset.time
+   if(time!=null)jump(+time)
+  }
  }
  for(const [i,[time,c]] of marks.entries()){
   const entry=c==='|'?null:letters[index++]

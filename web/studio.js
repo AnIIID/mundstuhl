@@ -484,7 +484,17 @@ function activate(take){
  score=buildScore(take)
  words.value=take.text||''
  learner.sync()
- $('#align').hidden=!take.file
+ showTiming(take)
+ play.disabled=false
+ paint()
+ notice('Bereit')
+ startIdle()
+}
+function showTiming(take){
+ const retry=take.qwen&&take.media.completed&&!take.aligned&&!!take.form&&take.media.duration<=90
+ $('#align').hidden=!take.file&&!retry
+ $('#align').textContent=retry?'Ton abgleichen':'Text zuordnen'
+ $('#align').title=retry?'Gespeicherten Ton ohne neue Sprachausgabe am ursprünglichen Text ausrichten':'Eingegebenen Text am Videoton ausrichten'
  $('#source').textContent=take.lab?.B?take.label+' · Originalton':take.frames?take.found+' / '+take.frames.length+' Bilder erkannt · Originalton':
   take.aligned?take.voice.name+' · Text am Ton ausgerichtet':
   take.voice?take.voice.name+' · Live · Zeitangaben geschätzt':'Serena · Deutsch · '+clock(media.duration)
@@ -493,10 +503,7 @@ function activate(take){
  take.qwen?take.fallback||'Qwen3-TTS · Zeitmarken geschätzt. Springen ist bis zum geladenen Ton möglich.':
  take.voice?'Beim Fortsetzen oder Ändern des Tempos setzt die Stimme am Wortanfang ein.':
  take.gestures?'Kiefer und Kopf folgen ähnlichen Bewegungen aus der Kalibrierung.':'Kopf und Brauen folgen einem synthetischen Rhythmus.'
- play.disabled=false
- paint()
- notice('Bereit')
- startIdle()
+ if(take.fallback)$('#source').textContent=take.voice.name+' · '+take.fallback
 }
 function register(take,name){
  const b=take.button=document.createElement('button')
@@ -588,7 +595,7 @@ $('#file').onchange=e=>{
 async function request(path,data,signal){
  const response=await fetch(path,{signal,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
   .catch(()=>{throw Error('Studio-Server nicht erreichbar. Für neue Texte links eine Live-Stimme wählen.')})
- if(!response.ok)throw Error(({400:'Deutschen Text ohne Ziffern eingeben.',409:'Studio rechnet bereits.',422:'Text und Ton prüfen.'})[response.status]||'Studiofehler '+response.status)
+ if(!response.ok)throw Error(({400:'Deutsche Sprechform und Tonlänge prüfen.',409:'Studio rechnet bereits.',422:'Text und Ton prüfen.'})[response.status]||'Studiofehler '+response.status)
  return response.json()
 }
 words.onkeydown=e=>{
@@ -622,7 +629,9 @@ $('form').onsubmit=e=>{
  }
  run(async signal=>{
   notice('Serena erzeugt Sprache und Zeitmarken …')
-  const take={text,...await request('/serena',text,signal)}
+  const form=germanSpeech(text)
+  if(!form)throw Error('Bis zu 500 Zeichen in deutscher Sprechform eingeben.')
+  const take={text,form,...await request('/serena',form.spoken,signal)}
   await prepare(take,signal)
   signal.throwIfAborted()
   register(take,text)
@@ -639,16 +648,29 @@ function alignSamples(text,samples,signal){
  return request('/align',{text,pcm:btoa(binary)},signal)
 }
 $('#align').onclick=()=>run(async signal=>{
+ if(active.qwen){
+  const take=active,draft=words.value,t=media.currentTime
+  notice('Lippen am vorhandenen Ton ausrichten …')
+  await alignQwen(take,signal)
+  signal.throwIfAborted()
+  activate(take)
+  words.value=draft
+  learner.coverage()
+  jump(t)
+  return
+ }
  const text=words.value.trim()
  if(!text){words.focus();throw Error('Wortlaut eingeben.')}
  if(media.duration>90)throw Error('Für den Textabgleich maximal 90 Sekunden.')
+ const form=germanSpeech(text)
+ if(!form)throw Error('Bis zu 500 Zeichen in deutscher Sprechform eingeben.')
  notice('Text am Originalton ausrichten …')
  const ctx=new OfflineAudioContext(1,1,16000)
  const buffer=await ctx.decodeAudioData(await active.file.arrayBuffer())
  signal.throwIfAborted()
- const timing=await alignSamples(text,buffer.getChannelData(0),signal)
+ const timing=await alignSamples(form.spoken,buffer.getChannelData(0),signal)
  signal.throwIfAborted()
- Object.assign(active,{text,marked:true},timing)
+ Object.assign(active,{text,form,marked:true},timing)
  activate(active)
 })
 const learner=(()=>{
@@ -663,7 +685,7 @@ const learner=(()=>{
   out.textContent=''
   if(!model.clips.length||!words.value.trim())return
   // Entwurf nur zählen. Ohne Videomessung entstehen keine Lernziele.
-  const letters=words.value.toLowerCase().replaceAll('ß','ss').match(/[a-zäöü]+/g)
+  const letters=germanSpeech(words.value)?.spoken.toLowerCase().replaceAll('ß','ss').match(/[a-zäöü]+/g)
   if(!letters)return
   const phones=lautRig.phonemes([...letters.join('|')].map((c,i)=>[i*.06,c]))
   const ids=new Set(phones.slice(1).map((p,i)=>phones[i].code+p.code))

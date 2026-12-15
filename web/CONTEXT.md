@@ -11,13 +11,13 @@
 - ghoul.html lädt über das Studio. studio.js folgt der Medienzeit. nora.js liefert beiden Ansichten die Videovermessung. kopf.js nutzt Porträtpixel und Winkel in Radiant.
 - schaedel.js glättet die Kopfrotation auf der 25-Hz-Spur. Kieferwinkel und Lippenspalt getrennt halten.
 - live.js nutzt lokale deutsche Stimmen. Wortmeldungen korrigieren die Schätzung. Sprünge starten am Wortanfang.
-- spur.js zeigt IPA nur für kuratierte Paare. Serena-Aufnahmen nutzen CTC-Buchstabenanker (ß belegt zwei). Live zählt ß als ein Zeichen.
+- spur.js zeigt IPA nur für kuratierte Paare. germanSpeech ordnet Sprechform und Schreibweise einander zu. CTC expandiert ß zu ss, Live zählt es einfach.
 - Die Halskette sitzt auf dem Brustkorb. torsoPose folgt der Medienzeit. Haut und Körperplatte teilen den Versatz. PNG-Platten als 4∶5-Vollbilder, Kopf und Vorderhaar mit Alpha.
 - Rig-Punkte in Porträtpixeln je Figur speichern. parent ist ein Punktindex, dock eine feste Griff-ID. Beides schließt sich aus. Die Augenuhr läuft nur außerhalb der Wiedergabe.
 - Anzeige und Treffer nutzen dieselben Griffe. Korrekturen speichern dx/dy für Ruhe und volle Öffnung in Porträtpixeln.
 - Die Lippennaht hat einen gemeinsamen Griff für beide Kanten. Die Halsachse ändert die Rotation, die Schultermarken folgen dem Ghoul-Brustkorb.
 
-- qwen.js richtet neue Texte vor dem Start über /align am gepufferten Ton aus. Sofortstart und Rückfall schätzen die Zeiten. CTC expandiert ß.
+- qwen.js nutzt für Synthese und /align dieselbe Sprechform. Sofortstart und Rückfall schätzen die Zeiten. Erneuter Abgleich nutzt den vorhandenen Ton.
 - Blickziel nur per Klick mit lokalem Tracker. Ohne Kamera Blick nach vorn. Verdeckter Tab beendet den Stream.
 - Porträt und Relief verwenden dieselben verformten Knoten. Die Reliefkamera folgt nach den Rig-Korrekturen. Ohrseiten sind Bildseiten. Beim Ziehen Zoom und Kameraprojektion zurückrechnen.
 - Frei versetzte Anker speichern u/v im gemeinsamen Modellraum. Beim Treffen im Relief die sichtbare Dreiecksfläche zurückprojizieren. Die Korrektur dx/dy bleibt in Porträtpixeln.

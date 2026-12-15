@@ -175,20 +175,23 @@ function speechPauses(samples){
 
 async function alignQwen(take,signal){
  const player=take.media
- if(player.duration<.1||player.duration>90||!/^[a-zäöüß .,!?;:…„“”"'()–—\-\s]+$/i.test(take.text))
-  throw Error('Tonabgleich nur für deutsche Texte ohne Ziffern bis 90 Sekunden.')
+ if(player.duration<.1||player.duration>90)throw Error('Tonabgleich für 0,1 bis 90 Sekunden.')
  const samples=await player.samples16k()
  signal.throwIfAborted()
- const {marks,cues}=await alignSamples(take.text,samples,signal)
+ // Auch wenn die Zuordnung scheitert, kennt der Puffer die Sprechpausen.
+ take.quiet=speechPauses(samples)
+ if(!take.form)throw Error('Tonabgleich braucht bis zu 500 Zeichen in deutscher Sprechform.')
+ const {marks,cues}=await alignSamples(take.form.spoken,samples,signal)
  signal.throwIfAborted()
  if(!marks?.length||!cues?.length)throw Error('Keine Zeitmarken erhalten.')
- Object.assign(take,{marks,cues,aligned:true,quiet:speechPauses(samples)})
+ Object.assign(take,{marks,cues,aligned:true,fallback:null,gestures:null})
 }
 
 async function speakQwen(text,id,audition=false){
  const sync=!audition&&$('#syncVoice').checked
  const name=qwenVoices.find(v=>qwenId(v)===id)
- const take=liveTrack(text,{name:'Qwen · '+name})
+ const form=germanSpeech(text),spoken=form?.spoken??text
+ const take={...liveTrack(spoken,{name:'Qwen · '+name}),text,form}
  const estimate=take.media.duration
  audioEngine??=new AudioContext()
  const ready=audioEngine.resume()
@@ -213,7 +216,7 @@ async function speakQwen(text,id,audition=false){
    }
    seek.max=player.duration
   }
-  await qwenRequest(id,text,stream.signal,msg=>{
+  await qwenRequest(id,spoken,stream.signal,msg=>{
    warmUntil=performance.now()+270000
    player.append(msg)
    if(!sync&&player.bufferedTime>=.18)start()
@@ -244,6 +247,7 @@ async function speakQwen(text,id,audition=false){
   if(active===take){
    pressed(take.button,true)
    if(!sync)score=buildScore(take)
+   showTiming(take)
    seek.max=player.duration
    paint()
   }

@@ -132,7 +132,7 @@ const schaedel=(()=>{
    compare?({B:'Kopf und Mund aus der Aufnahme.',C:'Kopf aus Video, Mund und Kiefer aus Ton.',D:'Mund und Gesten aus Ton · '+encoder})[$('#driverMode').value]:
    lab?'Mund und Gesten aus Ton · '+encoder:
    active?.frames?'Gesichtsbewegung aus dem geladenen Video.':
-   active?.aligned?'Text am Ton ausgerichtet · Gesten aus der Kalibrierung.':'Textzeiten geschätzt · Gesten aus der Kalibrierung.'
+   active?.aligned||active?.marks&&!active.voice?'Text am Ton ausgerichtet · Gesten aus der Kalibrierung.':'Textzeiten geschätzt · Gesten aus der Kalibrierung.'
  }
  async function load(){
   const select=$('#reference')
