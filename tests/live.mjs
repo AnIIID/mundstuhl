@@ -14,6 +14,7 @@ export default async ({goto,eval:ev,sleep,fill,cdp} )=>{
    await cdp('Input.dispatchKeyEvent',{type,key:'Enter',code:'Enter',windowsVirtualKeyCode:13})
   }
  }
+ await cdp('Page.addScriptToEvaluateOnNewDocument',{source:"Object.defineProperty(window,'localStorage',{value:sessionStorage})"})
  await goto(base+'web/ghoul.html')
  await until('!play.disabled&&localVoices().length')
  assert.equal(await ev('$("#generate").textContent.trim()'),'Abschicken')
@@ -86,11 +87,11 @@ function instrument(){
   })
   speak(u)
  }
- const draw=render
- render=(nora,p,layers)=>{
-  if(active.voice)openings.add(Math.round(p.gap))
-  draw(nora,p,layers)
- }
+ // Beim Figurenwechsel braucht das Rig auch die Methoden des Renderers.
+ render=new Proxy(render,{apply(draw,self,args){
+  if(active.voice)openings.add(Math.round(args[1].gap))
+  return Reflect.apply(draw,self,args)
+ }})
  setInterval(()=>{
   const word=$('.spoken')?.textContent
   if(active.voice&&word&&seen.at(-1)!==word)seen.push(word)
