@@ -59,3 +59,4 @@ for(const button of filmDialog.querySelectorAll('[data-frame],[data-step]')){
  }
 }
 if(location.hash==='#filme')showFilm()
+window.addEventListener('hashchange',()=>{if(location.hash==='#filme'&&!filmDialog.open)showFilm()})
