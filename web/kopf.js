@@ -306,6 +306,7 @@ async function createHead(canvas,overlay){
   return {isNora,w,h,k,ox,oy,vertices,indices:new Uint16Array(indices),cols,xs,ys,cut}
  }
  const models=[grid(false),grid(true)]
+ const skin=createGhoulSkin(models[0])
  const buffer=gl.createBuffer()
  gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer())
@@ -428,6 +429,7 @@ async function createHead(canvas,overlay){
   const halfJaw=Math.abs(right-left)/2,jawOffset=(left+right-1133)/2
   const bones=isNora?null:skullRig(p,neckX,neckY,left,leftY,right,rightY)
   render.bones=bones
+  render.cheekShift=bones?skin(p,bones,p.regulate):null
   const [px,py,pz]=bones?.pivot||[neckX,neckY,0]
   const [tx,ty,tz]=bones?.top||[px,py,pz]
   function project(v){
@@ -442,13 +444,10 @@ async function createHead(canvas,overlay){
     const radius=v.z-bones.hingeZ
     const jawShift=radius*sinJaw+(v.v-axisY)*(cosJaw-1)+bones.slideY
     dz=jaw*(bones.slideZ-(v.v-axisY)*sinJaw+radius*(cosJaw-1))+round*lips*9
-    const cheekArea=bell((Math.abs(x)-111)/53,(y+23)/68)
-    const q=x<0?0:2
-    const cheekX=p.cheeks?.[q]??(Math.sign(x)*gap*.20)
-    const cheekY=p.cheeks?.[q+1]??(gap*.16)
-    v.tx+=x*(width/88-.085*round)*lips+cheek*cheekArea*cheekX+jaw*bones.slideX
+    dz+=v.skinZ
+    v.tx+=x*(width/88-.085*round)*lips+v.skinX+jaw*bones.slideX
     v.ty+=opening*aperture*(lower ? .78 : -.22)*smooth(1-Math.abs(y)/(lower?109:50))+
-     jaw*jawShift+cheekArea*cheek*cheekY+
+     jaw*jawShift+v.skinY+
      lips*(tilt*x/46-corner*1.4*Math.abs(x)/74)-brow*1.9*bell((Math.abs(x)-94)/67,(y+224)/34)
    }
    const spread=v.auricle*(v.left?earLeft:earRight)/100
@@ -682,4 +681,134 @@ async function createHead(canvas,overlay){
   if(!bindings.f12&&((faceEdit&&!p.editing)||(!p.showRig&&layers.points)))register(handles[12],at(anchors[13]))
  }
  return render
+}
+
+// Einmal pro Ghoul-Netz anlegen, je Pose vor der Kopfprojektion auswerten.
+// skinX/Y/Z sind lokale Porträtpixel vor der starren Kopfdrehung.
+// Federstärken und Zugrichtungen sind Modellannahmen. Alle Iterationen
+// gehören zum selben Bild, auch nach einem Sprung auf der Zeitachse.
+function createGhoulSkin({vertices,indices}){
+ const smooth=t=>{
+  const u=Math.max(0,Math.min(1,t))
+  return u*u*(3-2*u)
+ }
+ const nodes=[],byPosition=new Map()
+ const index=vertices.map(v=>{
+  v.skinX=v.skinY=v.skinZ=0
+  if(v.oral>=0)return -1
+  const side=v.u<562?-1:1
+  const x=Math.abs(v.u-562),y=v.localY
+  // Starre Grenzen unter dem Auge, an Nase, Ohr und Unterkiefer.
+  // Mundnaht und Innenraum bleiben vollständig beim Lippenrig.
+  const mask=smooth((x-30)/50)*smooth((205-x)/60)*
+   smooth((y+154)/68)*smooth((32-y)/46)*
+   smooth((Math.hypot(x,1.5*y)-78)/36)
+  if(!mask)return -1
+  // Das Porträtnetz hat auch außerhalb der Lippen eine doppelte Naht.
+  const key=v.u+','+y
+  const other=byPosition.get(key)
+  if(other!==undefined){
+   nodes[other].points.push(v)
+   return other
+  }
+  const i=nodes.length
+  byPosition.set(key,i)
+  const bell=(a,b)=>Math.exp(-a*a-b*b)
+  const mouth=bell((x-82)/48,(y+23)/52)
+  const jaw=bell((x-128)/57,(y+5)/58)
+  const target=smooth(1-Math.hypot((x-120)/79,(y+42)/77))
+  nodes.push({points:[v],side,mask,mouth,jaw,target,neighbors:new Map()})
+  return i
+ })
+ function link(i,j){
+  if(i<0||j<0||i===j)return
+  const a=nodes[i],b=nodes[j]
+  if(a.neighbors.has(j))return
+  const p=a.points[0],q=b.points[0]
+  const distance=Math.hypot(p.u-q.u,p.v-q.v,p.z-q.z)
+  const k=4/distance
+  a.neighbors.set(j,k)
+  b.neighbors.set(i,k)
+ }
+ for(let i=0;i<indices.length;i+=3){
+  const a=index[indices[i]],b=index[indices[i+1]],c=index[indices[i+2]]
+  link(a,b);link(b,c);link(c,a)
+ }
+ // Kanten nur einmal aufbauen, ohne neue Arrays in der Bildschleife.
+ const start=new Uint32Array(nodes.length+1),to=[],weight=[]
+ for(const [i,node] of nodes.entries()){
+  for(const [j,k] of node.neighbors){
+   to.push(j)
+   weight.push(k)
+  }
+  start[i+1]=to.length
+  node.neighbors=null
+ }
+ const vector=()=>new Float64Array(3*nodes.length)
+ const drive=vector(),first=vector(),second=vector()
+ const strain=new Float64Array(nodes.length)
+ return function solve(p,bones,regulate=true){
+  // Kinn im lokalen Raum, vor der Hals- und Schädelbewegung.
+  const [x,y,z]=bones.jaw[2]
+  const gain=p.editing?0:p.cheek
+  for(let i=0;i<nodes.length;i++){
+   const {side,mouth,jaw,target,mask}=nodes[i]
+   const j=i*3,q=side<0?0:2
+   // Seitlicher und vertikaler Zug am Mundwinkel auch bei Lippenschluss.
+   const pull=side*p.tilt*74/46-p.corner*1.4
+   const dx=mouth*side*(p.width*.48-p.round*3)+jaw*(x-561)*.34
+   const dy=mouth*pull*.65+jaw*(y-662)*.19
+   const dz=mouth*(p.round*4-pull*.22)+jaw*(z-172)*.16
+   // Der Export enthält bereits die geschätzte Gesamtbewegung der
+   // Wange. Sie ersetzt am Messpunkt den indirekten Zug in x und y.
+   const t=p.cheeks?target:0
+   drive[j]=dx+t*((p.cheeks?.[q]??dx)-dx)
+   drive[j+1]=dy+t*((p.cheeks?.[q+1]??dy)-dy)
+   drive[j+2]=dz
+   for(let axis=j;axis<j+3;axis++)first[axis]=mask*drive[axis]
+  }
+  // Ein Regler je Hautpunkt schätzt den lokalen Verschiebungsgradienten.
+  // Stärker gespannte Nachbarn versteifen die gemeinsame Verbindung.
+  strain.fill(0)
+  if(regulate)for(let i=0;i<nodes.length;i++){
+   const a=3*i
+   for(let e=start[i];e<start[i+1];e++){
+    const j=to[e],k=weight[e]
+    const b=3*j,dx=first[a]-first[b],dy=first[a+1]-first[b+1],dz=first[a+2]-first[b+2]
+    strain[i]=Math.max(strain[i],Math.min(1,k*Math.sqrt(dx*dx+dy*dy+dz*dz)))
+   }
+  }
+  // Iterativer Ausgleich zwischen Zugziel, Schädelbindung und Nachbarn.
+  let current=first,next=second
+  for(let step=0;step<6;step++){
+   for(let i=0;i<nodes.length;i++){
+    const a=3*i,{mask,target}=nodes[i]
+    const w=1+(p.cheeks?6*target:0)
+    let sx=w*drive[a],sy=w*drive[a+1],sz=w*drive[a+2],total=w
+    for(let e=start[i];e<start[i+1];e++){
+     const j=to[e],b=3*j,spring=weight[e]*(1+strain[i]+strain[j])
+     sx+=spring*current[b]
+     sy+=spring*current[b+1]
+     sz+=spring*current[b+2]
+     total+=spring
+    }
+    const scale=mask/total
+    next[a]=sx*scale
+    next[a+1]=sy*scale
+    next[a+2]=sz*scale
+   }
+   const tmp=current;current=next;next=tmp
+  }
+  let peak=0
+  for(let i=0;i<nodes.length;i++){
+   const a=3*i
+   peak=Math.max(peak,current[a]**2+current[a+1]**2+current[a+2]**2)
+   for(const v of nodes[i].points){
+    v.skinX=current[a]*gain
+    v.skinY=current[a+1]*gain
+    v.skinZ=current[a+2]*gain
+   }
+  }
+  return gain*Math.sqrt(peak)
+ }
 }

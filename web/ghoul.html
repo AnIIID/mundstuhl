@@ -172,13 +172,16 @@
    </div><div class="block" id="params"><h2>Parameter <output id="activeCount"></output></h2>
    <div id="presets"><button data-limit="13">Alle</button><button data-limit="10">Gesicht</button><button data-limit="2">Lippen</button><button data-limit="1">Öffnung</button></div>
    <div class="meterKey">Stärke <span>● Bewegung live</span></div>
-   <div id="controls"></div></div>
+   <div id="controls"></div>
+   <div id="skinOption"><small><label><input id="regulateSkin" type="checkbox" checked> Wangen · Spannung der Nachbarn</label></small></div>
+   </div>
    <label id="idleLabel"><input type="checkbox" id="idle" checked> Augen auch vor und nach dem Sprechen</label>
    <small id="motion"></small>
    <details id="guide"><summary>Messpunkte &amp; Gelenke</summary>
     <p>Beim Video messen 13 / 14 die Lippenöffnung, 61 / 291 Breite und Schräglage, 33 / 263 Augenabstand und Neigung. Die Rundung folgt „mouthPucker“. Die Brauen folgen „browInnerUp“. Die 3D-Kopfpose liefert Drehung und Nicken.</p>
     <p>Grün markiert Gesicht und Ohren. Türkis zeigt das verformte Raster, gelbe Linien die Verschiebung gegenüber dem Ruhebild. Die Schulterpunkte sind fest.</p>
     <p>Türkis zeigt die aktuellen Steuerwerte im gemeinsamen Referenzmaßstab. Winkel und Verschiebungen sind Modellwerte. Im Schädellabor folgen Blick und Lider der jeweiligen Bewegungsspur.</p>
+    <p>Beim Ghoul zeigt „Wangen“ den größten lokalen Hautversatz. Bei aktiver Nachbarspannung übertragen stärker gedehnte Verbindungen mehr Zug. Ohne den Haken bleiben die Verbindungen gleich stark.</p>
     <output id="pose"></output>
    </details>
   </div>
@@ -242,10 +245,10 @@
 <script src="nora.js"></script>
 <script src="laute.js"></script>
 <script src="schaedel.js?v=1"></script>
-<script src="kopf.js?v=17"></script>
+<script src="kopf.js?v=19"></script>
 <script src="spur.js?v=17"></script>
 <script src="live.js"></script>
 <script src="qwen.js?v=17"></script>
-<script src="studio.js?v=17"></script>
+<script src="studio.js?v=19"></script>
 </body>
 </html>

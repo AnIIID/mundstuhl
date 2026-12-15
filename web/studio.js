@@ -52,6 +52,7 @@ function selectAvatar(value){
  const changed=isNora!==value
  if(changed){endLidTest();configureRig.end()}
  isNora=value
+ $('#skinOption').hidden=isNora
  if(changed)configureRig.end(true)
  pressed($('#ghoul'),!value);pressed($('#nora'),value)
  $('#model').textContent=value?'NORA':'GHOUL'
@@ -276,7 +277,12 @@ function configure(){
   controls.forEach(([key],i)=>sliders[key].value=i<+b.dataset.limit?100:0)
   refresh()
  }
- $('#reset').onclick=()=>presets[0].click()
+ const regulateSkin=$('#regulateSkin')
+ regulateSkin.onchange=()=>paint()
+ $('#reset').onclick=()=>{
+  regulateSkin.checked=true
+  presets[0].click()
+ }
  refresh()
 }
 
@@ -315,6 +321,7 @@ function paint(t=media?.currentTime||0,eyeTime=t){
   p.corner=0
  }
  for(const [key] of controls)p[key]*=settings[key]
+ p.regulate=$('#regulateSkin').checked
  p.eyes=eyeProfiles[+isNora]
  if(lidTest){
   p.blink=lidTest==='hold'?1:blinkAt(performance.now()-lidStart,p.eyes,true)
@@ -736,10 +743,12 @@ function motionMeter(key,label,row){
  const signed=!['gap','round','chin','cheek','blink'].includes(key)
  bar.classList.toggle('signed',signed)
  meters[key]=p=>{
-  const v=angle?p[key]*180/Math.PI:key==='chin'?p.jawAngle*180/Math.PI:key==='cheek'?p.cheek*p.gap*.2:p[key]
+  const v=angle?p[key]*180/Math.PI:key==='chin'?p.jawAngle*180/Math.PI:key==='cheek'?(render.cheekShift??p.cheek*p.gap*.2):p[key]
+  if(key==='cheek')live.title=isNora?'Wangen · geschätzter Zug':'Wangen · größter lokaler Hautversatz in Porträtpixeln'
   const formatted=percent?Math.round(v*100)+' %':v.toFixed(1)+(angle||key==='chin'?'°':' px')
   if(live.textContent!==formatted)live.textContent=formatted
-  const ratio=clamp(v/ranges[key],-1,1)
+  const range=key==='cheek'&&!isNora?15:ranges[key]
+  const ratio=clamp(v/range,-1,1)
   bar.style.setProperty('--pos',(signed?50+ratio*50:ratio*100)+'%')
  }
 }

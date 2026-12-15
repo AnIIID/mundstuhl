@@ -1,5 +1,7 @@
 # Browserlogik
 
+- createGhoulSkin in kopf.js verteilt lokale Züge vor der Kopfprojektion. Die Wangenkanäle sind Zielversätze. Die Lippennaht bleibt beim Lippenrig, die äußere Doppelreihe teilt Hautknoten.
+
 - wiedergabe.js nutzt den Ton als Zeitbasis bei 25 Bildern/s. Live-Zeiten sind geschätzt.
 - puppe.js steuert die Puppe, avatar.js wählt aus acht Kandidaten. gesichtsnetz.js nutzt WebGL 2.
 - Die Ansichtsleiste in mundstuhl.html setzt nur #renderer und #jawMode. Verflüssigen 1 = jawMode aus (bildgleich zu a62a668), 2 = Kiefermodus.
