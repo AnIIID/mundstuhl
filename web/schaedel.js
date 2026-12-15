@@ -206,7 +206,32 @@ const schaedel=(()=>{
 })()
 
 // Zwei Halsglieder wie speech.neck, aber in den Ruhekoordinaten des Ghouls.
-// Der Schädel dreht sich am Ende der Kette. Die Schulterbasis bleibt fest.
+// Gewicht vom unteren Brustbein zum Schultergürtel. Im Porträt müssen
+// der Metallrahmen und die Ecken auch bei maximalem Ausschlag ruhen.
+function torsoWeights(x,y,head){
+ const ease=t=>{const f=clamp(t);return f*f*(3-2*f)}
+ const weight=ease((y-470)/240)*ease((1340-y)/465)*ease((490-Math.abs(x-561))/125)
+ // Unter dem Kinn bleibt die Translation einheitlich. Sonst zieht die
+ // Interpolation des bewegten Kiefernetzes den Schal seitlich mit.
+ const side=x-561
+ return {carry:Math.max(head,weight),spread:weight*Math.sign(side)*ease((Math.abs(side)-138)/163)}
+}
+
+// Modellierte Atmung und geringe Gewichtsverlagerung. Nur die Medienzeit
+// bestimmt die Phase. Kein Impuls pro Silbe oder pro gezeichnetem Bild.
+function torsoPose(p){
+ const gain=p.torso||0,t=p.bodyTime||0
+ const breath=Math.sin(1.51*t+.28*Math.sin(.83*t))
+ const lean=clamp(.65*p.yaw/.18+.35*p.roll/.105,-1,1)
+ return {
+  dx:gain*(6*lean+2.6*Math.sin(.94*t)),
+  dy:gain*(2.5*clamp(p.pitch/.15,-1,1)-4.5*breath),
+  widen:gain*1.9*breath,
+  tilt:gain*(4*clamp(p.roll/.105,-1,1)+1.2*Math.sin(1.12*t))
+ }
+}
+
+// Der Hals beginnt am bewegten Schultergürtel.
 function skullRig(p,neckX,neckY,left,leftY,right,rightY){
  const {pitch,yaw,roll,jawAngle}=p
  const pivot=[neckX,neckY-190,16]
@@ -217,9 +242,13 @@ function skullRig(p,neckX,neckY,left,leftY,right,rightY){
   const c=Math.cos(roll*f),s=Math.sin(roll*f)
   return [a*c-b*s,a*s+b*c,d*Math.cos(pitch*f)-y*Math.sin(pitch*f)]
  }
- const root=[561,866,0]
+ const torso=torsoPose(p)
+ const {dx,dy,widen,tilt}=torso
+ const root=[561+dx,866+dy,0]
+ const shoulders=[-1,1].map(side=>[root[0]+side*(301+widen),root[1]-51+side*tilt,0])
+ const sternum=[561,1340,0]
  const add=(a,b)=>a.map((v,i)=>v+b[i])
- const mid=add(root,rotate(neckX-root[0],neckY-root[1],0,.25))
+ const mid=add(root,rotate(neckX-561,neckY-866,0,.25))
  const top=add(mid,rotate(0,-190,16,.55))
  const head=([x,y,z])=>add(top,rotate(x-pivot[0],y-pivot[1],z-pivot[2],1))
  const c=Math.cos(jawAngle),s=Math.sin(jawAngle)
@@ -240,7 +269,7 @@ function skullRig(p,neckX,neckY,left,leftY,right,rightY){
  const jaw=[[left,leftY,hingeZ],[left+27,575,68],[561,662,172],
   [right-27,575,68],[right,rightY,hingeZ]].map(mandible)
  const teeth=[[561,573,183],mandible([561,579,180])]
- return {pivot,top,neck:[root,mid,top],head,jaw,teeth,jawMotion,slideX,slideY,slideZ,hingeZ}
+ return {pivot,top,torso,shoulders,sternum,neck:[root,mid,top],head,jaw,teeth,jawMotion,slideX,slideY,slideZ,hingeZ}
 }
 
 // Kleine lineare Ausgabeneuronen pro Lautgruppe und gerichtetem Übergang.

@@ -52,7 +52,7 @@ function check(){
   return new Uint32Array(ctx.getImageData(0,0,w,h).data.buffer)
  }
  const diff=(a,b)=>a.reduce((n,v,i)=>n+(v!==b[i]),0)
- const fixed=()=>[...read(0,0,1122,40),...read(0,830,1122,35),...read(0,0,30,1402),...read(0,1350,1122,52)]
+ const fixed=()=>[...read(0,0,1122,40),...read(1092,0,30,1402),...read(0,0,30,1402),...read(0,1350,1122,52)]
  const lips=()=>read(485,545,154,65),head=()=>read(380,225,370,210)
  const start=fixed(),h=head()
  jump(.3525)
@@ -70,7 +70,7 @@ function check(){
  $('[data-limit="1"]').click()
  const same=head()
  jump(.15)
- report.one=!diff(same,head())&&$('#activeCount').value==='1 / 13'
+ report.one=!diff(same,head())&&$('#activeCount').value==='1 / 14'
  $('#reset').click()
  jump(0)
  return report

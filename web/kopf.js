@@ -174,8 +174,8 @@ async function createHead(canvas,overlay){
   }
   if(oral.y<0.){
    vec2 size=nora?vec2(512.):vec2(1122.,1402.);
-   // Der Körper bleibt bei Kopf- und Kieferbewegungen ruhig. Eigene
-   // Gelenke verschieben aber auch die Abtastung der Körperplatte.
+   // Körperplatte und Haut teilen den Brustkorbversatz. Kiefer und
+   // lokale Kopfdrehung dürfen die Jacke nicht zusätzlich ziehen.
    vec2 screen=vec2(gl_FragCoord.x,size.y-gl_FragCoord.y)-bodyOffset;
    vec4 moving=skinAt(size);
    if(plateCount>0){
@@ -282,7 +282,7 @@ async function createHead(canvas,overlay){
   const f=clamp((x-486)/19,0,7.999),i=Math.floor(f)
   return (edge[i]+(edge[i+1]-edge[i])*(f-i)-574)*smooth((103-Math.abs(x-562))/27)
  }
- const fixed=[[260,815],[862,815],[561,866]]
+ const restShoulders=[[260,815],[862,815],[561,866]]
  const hinges=[[393,452],[740,452]],skull=[561,416]
  const anchors=[[393,452],[476,395],[644,395],[740,452],[568,481],[462,350],[660,350],
   [444,532],[684,532],[561,674],[488,574],[636,574],[562,574,-1],[562,574,1]]
@@ -379,7 +379,8 @@ async function createHead(canvas,overlay){
     +14*bell((ax-85)/72,(sy-349)/23)+39*bell(dx/32,(sy-437)/67)
     +42*bell(dx/42,(sy-482)/29)+23*bell(dx/72,(sy-572)/42)+35*bell(dx/79,(sy-642)/43)
    const z=71+dome+detail+auricle*(14-22*bell(ex/.53,ey/.7))
-   vertices.push({u,v:sy,localY:v-574,side,mask,z,edge,auricle,left,s: x/w,t:(sy*k+oy)/h,oral})
+   const torso=isNora?null:torsoWeights(u,sy,mask)
+   vertices.push({u,v:sy,torso,localY:v-574,side,mask,z,edge,auricle,left,s: x/w,t:(sy*k+oy)/h,oral})
   }
   function quad(i,n){indices.push(i,i+1,i+n,i+1,i+n+1,i+n)}
   ys.forEach((y,j)=>xs.forEach((x,i)=>{
@@ -561,11 +562,14 @@ async function createHead(canvas,overlay){
   render.bones=bones
   if(bones){
    const mid=bones.neck[1]
-   gl.uniform2f(uniforms.neckMotion,mid[0]-neckX+64*sy,mid[1]-neckY+46*sp)
+   gl.uniform2f(uniforms.neckMotion,mid[0]-neckX-bones.torso.dx+64*sy,mid[1]-neckY-bones.torso.dy+46*sp)
   }
   render.cheekShift=bones?skin(p,bones,p.regulate):null
   const [px,py,pz]=bones?.pivot||[neckX,neckY,0]
-  const [tx,ty,tz]=bones?.top||[px,py,pz]
+  const [topX,topY,tz]=bones?.top||[px,py,pz]
+  // Nur die lokale Rotation auf den Kopf anwenden. Die Translation des
+  // Brustkorbs kommt einmal über rigOffset auf Haut und Körperplatte.
+  const tx=topX-(bones?.torso.dx||0),ty=topY-(bones?.torso.dy||0)
   function project(v){
    const x=v.u-562,y=v.localY
    let dz=0
@@ -591,7 +595,11 @@ async function createHead(canvas,overlay){
    const dx=v.tx-px,dy=v.ty-py
    const a=dx*cy+(z-pz)*sy,d=(z-pz)*cy-dx*sy
    const b=dy*cp+d*sp
-   v.rigX=v.rigY=0
+   if(bones){
+    const {carry,spread}=v.torso,{dx,dy,widen,tilt}=bones.torso
+    v.rigX=carry*dx+spread*widen
+    v.rigY=carry*dy+spread*tilt
+   }else v.rigX=v.rigY=0
    v.neckFreedom=1
    v.depth=depth?z+v.mask*(tz+d*cp-dy*sp-z):0
    v.x=(v.tx+v.mask*(tx+ca*a-sa*b-v.tx))*k+ox
@@ -709,8 +717,9 @@ async function createHead(canvas,overlay){
    pen.strokeStyle='#151712';pen.lineWidth=1.6*k;pen.stroke()
   }
   const faceEdit=p.showRig&&p.mode==='face',gridEdit=p.showRig&&p.mode==='grid'
+  const camera=([x,y,z])=>depth?reference(x,y,z):[x,y]
   const pivot=depth&&p.placing?grip('neck',[561,691]):
-   depth?reference(neckX*k+ox,neckY*k+oy,0):[neckX*k+ox,neckY*k+oy]
+   bones?camera(bones.neck[1]):camera([neckX*k+ox,neckY*k+oy,0])
   function register(handle,[x,y]){
    const {id,label}=handle
    render.targets.push({id,label,x,y})
@@ -749,8 +758,13 @@ async function createHead(canvas,overlay){
     else if(!p.showRig&& (layers.net||moved))register(handle,q)
    }
   }
+  const root=bones?[...bones.shoulders,bones.neck[0]].map(camera):restShoulders.map(([x,y])=>[x*k+ox,y*k+oy])
+  if(!depth&&(layers.rig||faceEdit)){
+   path([root[0],root[2],root[1]],'#fbe5b9',4)
+   if(bones)path([root[2],camera(bones.sternum)],'#fbe5b9',4)
+   for(const q of root)dot(q,'#ffce67',10)
+  }
   if(layers.rig&&bones&&!p.showRig){
-   const camera=([x,y,z])=>depth?reference(x,y,z):[x,y]
    const project=q=>camera(bones.head(q))
    const mint='#96f6da',gold='#ffac64'
    const neckLine=bones.neck.map(camera)
@@ -780,13 +794,11 @@ async function createHead(canvas,overlay){
    const jaw=[grip('f0',hinges[0]),at([441,603]),grip('f9',[561,674]),at([682,603]),grip('f3',hinges[1])]
    path(jaw,'#ffb24a',4)
    for(const j of [0,2,4])dot(jaw[j],'#ffb24a',10)
-   const root=fixed.map(([x,y])=>[x*k+ox,y*k+oy])
    const head=grip('head',skull)
-   if(!depth)path([root[0],root[2],root[1]],'#fbe5b9',4)
    path([...(depth?[]:[root[2]]),pivot,head,at([561,220])],'#fbe5b9',4)
    path([at([405,418]),head,at([717,418])],'#a7f2ce',4)
    path([head,grip('f4',[568,481])],'#ff966b',5)
-   for(const q of [...(depth?[]:root),head,pivot])dot(q,'#ffce67',10)
+   for(const q of [head,pivot])dot(q,'#ffce67',10)
   }
   if(layers.rig||p.showRig||layers.points){
    const centers=p.nodes.map(node=>p.editing&&!depth?[node.x,node.y]:at([(node.x-ox)/k,(node.y-oy)/k]))

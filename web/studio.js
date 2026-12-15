@@ -44,8 +44,12 @@ const controls=[
  ['gap','Lippenöffnung'],['width','Breite'],['round','Rundung'],['tilt','Asymmetrie'],
  ['chin','Kiefer'],['cheek','Wangen'],['brow','Brauen'],
  ['blink','Blinzeln'],['lookX','Blick ↔'],['lookY','Blick ↕'],
- ['yaw','Drehen'],['pitch','Nicken'],['roll','Neigen']
+ ['yaw','Drehen'],['pitch','Nicken'],['roll','Neigen'],['torso','Oberkörper']
 ]
+function showActiveControls(){
+ const available=controls.filter(([key])=>!isNora||key!=='torso')
+ $('#activeCount').value=available.filter(([key])=>settings[key]).length+' / '+available.length
+}
 function notice(message,error=false){
  statusNode.textContent=statusNode.title=message
  statusNode.classList.toggle('error',error)
@@ -55,6 +59,8 @@ function selectAvatar(value){
  if(changed){endLidTest();configureRig.end()}
  isNora=value
  $('#skinOption').hidden=isNora
+ sliders.torso.parentElement.hidden=isNora
+ showActiveControls()
  if(changed)configureRig.end(true)
  pressed($('#ghoul'),!value);pressed($('#nora'),value)
  $('#model').textContent=value?'NORA':'GHOUL'
@@ -236,7 +242,7 @@ function configure(){
  for(const [i,[key,label]] of controls.entries()){
   if(i===7||i===10){
    const h=document.createElement('h2')
-   h.textContent=i===7?'Augen · automatisch':'Kopfachsen'
+   h.textContent=i===7?'Augen · automatisch':'Kopf und Körper'
    group=document.createElement('div')
    group.className='block parameterGroup'
    group.id=i===7?'eyes':'axes'
@@ -272,7 +278,7 @@ function configure(){
    settings[key]=+input.value/100
    progress(input)
   }
-  $('#activeCount').value=Object.values(settings).filter(Boolean).length+' / '+controls.length
+  showActiveControls()
   for(const b of presets)pressed(b,controls.every(([k],i)=>settings[k]===+(i<+b.dataset.limit)))
   paint()
  }
@@ -331,7 +337,9 @@ function paint(t=media?.currentTime||0,eyeTime=t){
   for(const [key] of controls)p[key]=0
   p.corner=0
  }
+ p.torso=editing||isNora?0:1
  for(const [key] of controls)p[key]*=settings[key]
+ p.bodyTime=t
  p.regulate=$('#regulateSkin').checked
  p.eyes=eyeProfiles[+isNora]
  if(lidTest){
@@ -841,13 +849,14 @@ function motionMeter(key,label,row){
  bar.className='activity'
  row.prepend(live)
  row.append(bar)
- const ranges={gap:24,width:15,round:1,tilt:4,chin:35,cheek:5,brow:7,yaw:12,pitch:12,roll:6,blink:1,lookX:1,lookY:1}
+ const ranges={gap:24,width:15,round:1,tilt:4,chin:35,cheek:5,brow:7,torso:10,yaw:12,pitch:12,roll:6,blink:1,lookX:1,lookY:1}
  const angle=['yaw','pitch','roll'].includes(key)
  const percent=['round','blink','lookX','lookY'].includes(key)
  const signed=!['gap','round','chin','cheek','blink'].includes(key)
  bar.classList.toggle('signed',signed)
  meters[key]=p=>{
-  const v=angle?p[key]*180/Math.PI:key==='chin'?p.jawAngle*180/Math.PI:key==='cheek'?(render.cheekShift??p.cheek*p.gap*.2):p[key]
+  const v=key==='torso'?(render.bones?.torso.dy||0):angle?p[key]*180/Math.PI:key==='chin'?p.jawAngle*180/Math.PI:key==='cheek'?(render.cheekShift??p.cheek*p.gap*.2):p[key]
+  if(key==='torso')live.title='Brustbein · vertikale Bewegung in Porträtpixeln'
   if(key==='cheek')live.title=isNora?'Wangen · geschätzter Zug':'Wangen · größter lokaler Hautversatz in Porträtpixeln'
   const formatted=percent?Math.round(v*100)+' %':v.toFixed(1)+(angle||key==='chin'?'°':' px')
   if(live.textContent!==formatted)live.textContent=formatted
@@ -1149,7 +1158,7 @@ function configureRig(){
   }
   $('#editState').value=editing?'Bearbeiten':'Vorschau'
   $('#nodeHint').textContent=placing?'Anker an die neue Stelle ziehen oder auswählen und ins Bild klicken. Umschalt + Ziehen verschiebt die Ansicht.':mode==='grid'?'Türkise Kreuzungen ziehen. Die Haut folgt weich im Umkreis. Für Details ins Bild zoomen.':
-   mode==='face'?'Grüne Gesichtspunkte und goldene Gelenke ziehen. Schultern bleiben fest.':
+   mode==='face'?'Grüne Gesichtspunkte und goldene Gelenke ziehen. Im Ruhebild bleibt der Körper still.':
    (tool?nodeNames[tool]+' ins Bild setzen. ':'Klick ins Bild setzt ein Gelenk. ')+'Punkt auf Punkt ziehen zum Verbinden. Am Plus einen Folgepunkt herausziehen. Am Kreis den Radius ändern.'
   $('#deform').hidden=mode==='custom'
   pressed($('#placeAnchor'),placing)
