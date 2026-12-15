@@ -52,10 +52,31 @@ function update(){
  speak.disabled=!source||clip.readyState<2||(!track&&!words.value.trim())
 }
 const takes=$('#takes'), renderVoice=$('#serena'), voiceState=$('#voiceState')
-const localStudio=['http://127.0.0.1:8764','http://127.0.0.1:8766'].includes(location.origin)
+const localStudio=['http://127.0.0.1:8764','http://127.0.0.1:8766','http://127.0.0.1:8767'].includes(location.origin)
 if(!localStudio){
  renderVoice.hidden=true
  voiceState.textContent='Für freie Texte mit Serena das Mundstuhl über Mundstuhl.cmd starten.'
+}
+let filmUrl
+const filmButton=$('#film')
+filmButton.hidden=!localStudio
+filmButton.onclick=async()=>{
+ const text=words.value.trim()
+ if(!text){words.focus();return}
+ filmButton.disabled=renderVoice.disabled=true
+ voiceState.textContent='Serena spricht. Der Film mit der Originalsprecherin wird gerendert …'
+ try{
+  const response=await fetch('/film',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(text)})
+  if(!response.ok)throw Error(response.status===400?'Bitte Zahlen ausschreiben und deutschen Text verwenden.':response.status===409?'Serena ist gerade belegt.':'Film konnte nicht erstellt werden. Prüfe die lokale Installation.')
+  const link=document.createElement('a')
+  if(filmUrl)URL.revokeObjectURL(filmUrl)
+  link.href=filmUrl=URL.createObjectURL(await response.blob())
+  link.download='Mundstuhl-Serena.mp4'
+  link.textContent='MP4 herunterladen'
+  voiceState.replaceChildren(link)
+  link.click()
+ }catch(err){voiceState.textContent=err.message}
+ finally{filmButton.disabled=renderVoice.disabled=false}
 }
 const recordings=[]
 // Nur anhaltende Stille als Pause werten. Kurze Verschlüsse und leise
@@ -89,7 +110,7 @@ takes.onchange=()=>{if(takes.value)useTake(recordings[+takes.value])}
 words.oninput=()=>{takes.value='';endSpeech();loadTrack(sample());update()}
 renderVoice.onclick=async()=>{
  const text=words.value.trim(), previous=track
- renderVoice.disabled=true
+ filmButton.disabled=renderVoice.disabled=true
  voiceState.textContent='Serena spricht und berechnet die Zeitmarken …'
  try{
   const res=await fetch('/serena',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(text)})
@@ -108,7 +129,7 @@ renderVoice.onclick=async()=>{
   }
   voiceState.textContent='Serena · Aufnahme '+n+' bereit. Die Auswahl bleibt bis zum Neuladen erhalten.'
  }catch(e){voiceState.textContent=e.message}
- finally{renderVoice.disabled=false}
+ finally{filmButton.disabled=renderVoice.disabled=false}
 }
 ;['first','second'].forEach((id,i)=>$('#'+id).onclick=()=>{
  words.value=samples[i].text;words.oninput()
