@@ -75,7 +75,7 @@ async function createNora(canvas,profile){
  gl.activeTexture(gl.TEXTURE1)
  upload(1,samples[0].xy)
  const target=new Float32Array(samples[0].xy.length)
- return (cues,t,strength)=>{
+ return (cues,t,strength,{opening=1,spread=1,chinGain=1,cheekGain=1}={})=>{
   const weights=new Float32Array(shapes.length)
   for(let j=-2;j<=2;j++){
    const code=cues.findLast(([start])=>start<=t+j*.04+1e-6)?.[1]??'X'
@@ -93,11 +93,17 @@ async function createNora(canvas,profile){
   const score=s=>(gap-s.gap)**2+.18*(width-s.width)**2
   const best=samples.reduce((a,b)=>score(a)<=score(b)?a:b)
   // Für die Gegenprobe nur die Umgebung des Mundes stilllegen.
-  if(!strength)for(let i=0;i<target.length;i+=2){
+  if(!strength||opening!==1||spread!==1||chinGain!==1||cheekGain!==1)for(let i=0;i<target.length;i+=2){
    const xy=samples[0].xy
    const r=Math.hypot((xy[i]-profile.center[0])/78,(xy[i+1]-profile.center[1])/56)
    const f=Math.max(0,Math.min(1,(r-.85)*3))
-   for(let j=i;j<=i+1;j++)target[j]+=f*(xy[j]-target[j])
+   const chin=Math.max(0,Math.min(1,(xy[i+1]-profile.center[1]-16)/40))
+   const gain=strength?cheekGain+(chinGain-cheekGain)*chin:0
+   for(let j=i;j<=i+1;j++)target[j]+=f*(1-gain)*(xy[j]-target[j])
+   // Lokale Skalierung um die Lippenmitte, mit weichem Übergang zur Haut.
+   const fade=Math.max(0,Math.min(1,(1.5-r)/.85))
+   target[i]+=fade*(spread-1)*(target[i]-profile.center[0])
+   target[i+1]+=fade*(opening-1)*(target[i+1]-profile.center[1])
   }
   upload(0,target)
   upload(2,best.xy)

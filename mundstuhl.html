@@ -144,7 +144,17 @@ body:has(#films[open]){overflow:hidden}
 #bench small{display:block;margin:10px 0 14px}
 #bench p{line-height:1.6}
 #bench figure{align-self:stretch;flex:1;min-width:0;display:flex;flex-direction:column;position:static;background:#0e1012;padding:14px;gap:12px}
-#films #noraCanvas,#films video{height:0;width:100%;flex:1;min-height:0;object-fit:contain}
+#films #scene,#films video{height:0;width:100%;flex:1;min-height:0;object-fit:contain}
+#scene{position:relative}
+#scene canvas{position:absolute;height:100%;object-fit:contain}
+#films #scene canvas{margin:0}
+#bench details{font-size:14px;margin:10px 0;padding:12px}
+#bench summary{font-weight:500}
+#bench details[open] summary{margin-bottom:14px}
+#bench label{font-size:14px;gap:4px}
+#bench input[type=checkbox]{width:auto;margin:0}
+#bench #match,#bench #skinCheck{justify-content:start;gap:8px;margin-bottom:12px}
+#bench #zoomFilm{margin-bottom:10px}
 #films canvas{border-radius:6px;margin-bottom:20px}
 #sides{display:flex;justify-content:space-around;font-size:11px}
 #films [hidden]{display:none!important}
@@ -351,10 +361,15 @@ body{max-width:1240px}
 <header><button id="libraryToggle" aria-controls="library">◧ Projekt</button>
 <strong>Mundstuhl</strong><output id="shotName"></output>
 <button id="closeFilms">Live-Studio</button><button id="inspectToggle" aria-controls="inspector">Details ◨</button></header>
-<div id="bench"><aside id="library"><small>01 / NORA</small>
+<div id="bench"><aside id="library"><small>01 / SZENE · NORA</small>
 <div id="noraTakes"><button data-take="profile-a">Gesichtsprofil · Morgen</button>
 <button data-take="profile-b">Gesichtsprofil · Wochenende</button>
-<button data-take="profile-free">Eigener Text · Serena</button></div><small>FILMARCHIV</small>
+<button data-take="profile-free">Eigener Text · Serena</button></div><details open id="refPanel"><summary>Referenz einblenden</summary>
+<label>Film<select id="refSource"><option value="kontakt">Zahnkontakt</option><option value="zahnlicht">Zahnlicht</option><option value="original">Ditto Original</option></select></label>
+<label>Deckkraft <output>0 %</output><input type="range" id="opacity" value="0"></label>
+<label id="match"><input type="checkbox" id="alignTime" checked> Zeitkorrektur +2 Bilder</label>
+<p id="refInfo" role="status"></p></details>
+<details id="archive"><summary>Filmarchiv</summary><div id="versions"></div>
 <select id="filmChoice" aria-label="Film wählen">
 <option value="profile-a">Nora · Profil · Guten Morgen</option>
 <option value="profile-b">Nora · Profil · Wochenende</option>
@@ -371,19 +386,29 @@ body{max-width:1240px}
 <option value="baecker-v10-vace">Bäcker · Wan VACE mit Lippenschutz</option>
 <option value="mama-v10-vace">Mama · Wan VACE</option>
 <option value="bruecke-v8">Brücken · Basis</option>
-</select><small>SPRECHTEXT</small>
+</select></details><small>SPRECHTEXT</small>
 <div id="noraInput" hidden><textarea maxlength="500" id="noraText">Mama packt Butter und Marmelade ein.</textarea><button id="speakNora">Serena vertonen</button></div>
 <p id="filmCaption"></p>
 </aside><figure><small id="sides"><span>LINKS · BROWSER / KIEFER</span><b>RECHTS · WAN VACE / LIPPENSCHUTZ</b></small>
-<canvas id="noraCanvas" width="512" height="512" hidden></canvas>
+<div id="scene" hidden><canvas id="noraCanvas" width="512" height="512" hidden></canvas>
+<canvas id="overlay" width="512" height="512" hidden></canvas></div>
 <audio id="noraSound" controls hidden style="width:100%"></audio>
 <video id="resultFilm" controls playsinline preload="metadata"></video>
 </figure><aside id="inspector"><small id="zoomTitle">MUNDDETAIL</small>
 <canvas id="zoomFilm" width="420" height="240"></canvas>
+<div id="profileTools" hidden>
+<details open><summary>Mundform</summary>
+<label>Öffnung <output>100 %</output><input id="opening" type="range" min="60" max="120" value="100"></label>
+<label>Breite <output>100 %</output><input id="spread" type="range" min="85" max="115" value="100"></label>
+</details><details open><summary>Gesichtsbewegung</summary>
 <label id="skinCheck" hidden><input type="checkbox" checked id="skinMotion"> Gesicht mitbewegen</label>
-<label>Tempo<select id="filmSpeed"><option value="1">1 ×</option><option value=".5">½ ×</option><option value=".25">¼ ×</option></select></label>
-<div id="filmSteps"><small>LAUTPOSITIONEN</small><button data-frame="10">M · Morgen</button><button data-frame="42">P · probieren</button><button data-frame="78">A · aus</button><button data-frame="192">Übergang · habe</button><button data-frame="195">A · habe</button></div></aside></div>
-<footer><span><button data-step="-1">−1 Bild</button> <button data-step="1">+1 Bild</button></span><output id="filmFrame"></output><a id="saveFilm" download>MP4 herunterladen</a></footer>
+<label>Kieferbewegung <output>100 %</output><input id="chinGain" type="range" max="120" value="100"></label>
+<label>Wangen <output>100 %</output><input id="cheekGain" type="range" max="120" value="100"></label>
+</details><button id="resetFace">Gesicht zurücksetzen</button></div>
+<details open><summary>Wiedergabe</summary>
+<label>Tempo<select id="filmSpeed"><option value="1">1 ×</option><option value=".5">½ ×</option><option value=".25">¼ ×</option><option value=".75">¾ ×</option><option value="1.25">1,25 ×</option><option value="1.5">1,5 ×</option><option value="2">2 ×</option></select></label></details>
+<details open id="filmSteps"><summary>Lautpositionen</summary><button data-frame="10">M · Morgen</button><button data-frame="42">P · probieren</button><button data-frame="78">A · aus</button><button data-frame="192">Übergang · habe</button><button data-frame="195">A · habe</button></details></aside></div>
+<footer><span><button id="filmPlay">▶ Start</button> <button data-step="-1">−1 Bild</button> <button data-step="1">+1 Bild</button></span><output id="filmFrame"></output><a id="saveFilm" download>MP4 herunterladen</a></footer>
 </dialog>
 <video id="clip" hidden muted playsinline loop preload="auto"></video>
 <script src="daten/gesichtsdaten.js"></script>

@@ -110,7 +110,8 @@ profiles = []
 for delta in fit:
     face = base+delta
     profiles.append([float(face[14,1]-face[13,1]),float(face[291,0]-face[61,0]),pack(field(face))])
-data = dict(codes=codes,profiles=profiles,portrait=portrait,samples=samples,center=[int(cx),int(cy)],
+data = dict(reference=dict(lag=args.lag, matrices=[m.T.round(6).flatten().tolist() for m in transforms]),
+            codes=codes,profiles=profiles,portrait=portrait,samples=samples,center=[int(cx),int(cy)],
             tracks=[dict(cues=cues(l),text=Path(f"audio/qwen-de-{l}.txt").read_text("utf8").strip()) for l in "ab"])
 print(len(samples), [(c,round(g,1),round(w,1)) for c,(g,w,_) in zip(codes,profiles)])
 args.output.write_text("const noraProfile="+json.dumps(data,separators=(",",":"))+"\n","utf8")
