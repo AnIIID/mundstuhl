@@ -141,8 +141,34 @@ figure:has(.poseCard:not([hidden])) #face{max-height:42vh;object-fit:contain}
 #openFilms{border-color:#c5ed97;color:#c5ed97}
 #openFilms:hover{color:#121416}
 #displayMode input[type=checkbox]{width:auto;margin:0 6px}
+body{max-width:1240px}
+#top{margin-bottom:22px;gap:14px}#top h1{margin:0}
+#views{display:flex;flex-wrap:wrap;align-items:center;gap:6px;order:3;flex-basis:100%;padding:10px;background:#1b1e21;border:1px solid #2c3034;border-radius:18px}
+#views button{padding:7px 13px;font-size:14px;background:transparent}
+#views button.main{padding:7px 18px;font-weight:600;border-color:#c5ed97;line-height:1.2}
+#views .sub{display:block;font:11px monospace;font-weight:400;opacity:.75}
+#views button.active{background:#c5ed97;color:#121416;border-color:#c5ed97}
+#views .sep{width:1px;height:30px;background:#44484a;margin:0 4px}
+.card{background:#1b1e21;border:1px solid #2c3034;border-radius:16px;padding:16px 18px;margin:0 0 16px}
+#viewCard>small{display:block;margin-bottom:10px;line-height:1.5}
+#viewCard #displayMode{margin:0}
+#poseTools{background:#202428;padding:10px 14px;margin:10px 0}
+#scriptPanel>footer{display:inline-flex;margin:0 4px 6px 0}#scriptPanel>footer button{padding:6px 12px;font-size:14px}
+#scriptPanel>p{font-size:13px;margin:6px 0;color:#8f9497}#scriptPanel #speak{margin:6px 0 10px}
+@media(max-width:720px){#views{justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}#views button{flex:0 0 auto}#views .sep{display:none}}
 </style>
-<header><h1>Mundstuhl</h1><button id="openFilms">▶ Filme &amp; Vergleich</button></header>
+<header id="top"><h1>Mundstuhl</h1>
+<div id="views" role="toolbar" aria-label="Ansicht">
+<button class="main" data-view="liquid1" data-title="Verflüssigen 1 · klassisch · verformt nur das aktuelle Videobild (Stand 13.12.)">Verflüssigen 1<span class="sub">klassisch</span></button>
+<button class="main" data-view="liquid2" data-title="Verflüssigen 2 · Kiefer &amp; Mundmasken · Zähne und Zunge aus Atlasbild 291">Verflüssigen 2<span class="sub">Kiefer &amp; Masken</span></button>
+<i class="sep" aria-hidden="true"></i>
+<button data-view="motion" data-title="Bewegungskarte · wählt aus 313 Bildern">Bewegungskarte</button>
+<button data-view="skin" data-title="Gesichtsnetz · WebGL-Puppe">Gesichtsnetz</button>
+<button data-view="natural" data-title="Mundbilder · 313 Aufnahmen">Mundbilder</button>
+<button data-view="legacy" data-title="2D-Puppe · Foto 304">2D-Puppe</button>
+<button data-view="original" data-title="Originalvideo · unverändert">Original</button>
+</div>
+<button id="openFilms">▶ Filme &amp; Vergleich</button></header>
 <main><figure><div id="portrait"><canvas id="face" width="540" height="600"></canvas>
 <svg id="skeleton" viewBox="0 0 540 600" aria-hidden="true" fill="none" stroke-linejoin="round">
 <path id="skinLines" stroke="#adf8d7" stroke-opacity=".62" stroke-width=".58"/>
@@ -161,78 +187,7 @@ figure:has(.poseCard:not([hidden])) #face{max-height:42vh;object-fit:contain}
 <div class="poseCard" hidden><span id="refTitle">D · LatentSync</span><canvas id="teacher" width="600" height="300"></canvas></div>
 </div></figure>
 <section>
-<details id="diagnose"><summary>Aufnahmetext &amp; Lautdiagnose</summary>
-<div id="pauseCheck" hidden>
-<strong>Pausen &amp; Wiedereinstieg</strong>
-<p>Wortgrenzen mit mindestens 240 ms zwischen Buchstabenmarken. Das ist keine gemessene Stilledauer.</p>
-<div id="pauseList"></div>
-<p><label><span><input type="checkbox" id="pauseGuide" checked> LatentSync für Öffnung und Breite nutzen</span></label></p>
-<p>Nur in „Verflüssigen“ bei den Beispielen. Werte in normierten Pixeln zeigen Steuerziele vor der Verformung.</p>
-<output id="pauseInfo"></output><hr>
-</div>
-<p id="baseline"></p>
-<footer><select id="priority" aria-label="Schwerpunkt"><option value="lips">Lippenwechsel</option><option value="freq">Häufigkeit</option></select>
-<select id="budget" aria-label="Aufnahmezeit"><option value="5">5 Sekunden</option><option value="10" selected>10 Sekunden</option><option value="20">20 Sekunden</option><option value="40">40 Sekunden</option></select></footer>
-<p><label><span><input type="checkbox" id="pinPair"> „Text passend“ immer einplanen · t → p</span></label></p>
-<textarea readonly id="readout" rows="4" aria-label="Aufnahmevorschlag"></textarea>
-<output id="gain"></output>
-<p><button id="useReading">Als Sprechtext übernehmen</button></p>
-<details><summary>Welche Lautpaare kommen hinzu?</summary><ol id="reasons"></ol>
-<p>Aus 24 Sätzen gewinnt jeweils der größte Zusatznutzen pro Sekunde. Geschätzt mit 12 Lauten/s und 0,45 s Pause. Lippenwechsel gewichtet P, B, M, F und W sowie schwache Treffer stärker.</p>
-<p>Der Anteil zählt Vorkommen der erfassten Paare unter 2.020.522 Übergängen im <a href="https://www.bas.uni-muenchen.de/forschung/Bas/BasPHONSTATeng.html" target="_blank" rel="noopener">BAS-Korpus</a>. Zuwachs setzt gelungene Aufnahmen voraus. Aussprache und Wortübergänge sind geschätzt.</p></details>
-<details><summary>Häufige Lücken im Bildvergleich</summary>
-<p>Die zwölf häufigsten Lautpaare ohne ähnlichen Treffer. „Offen“ bedeutet, dass ein Vergleichsbeispiel fehlt. „Prüfen“ bedeutet über 3 px Abweichung.</p>
-<ol id="missing"></ol></details>
-<small>BEISPIEL IM PLAYER</small>
-<p><output id="livePair"></output></p><p id="matchInfo"></p>
-<p>Größte Abweichungen · zum Prüfen anklicken</p><div id="weak"></div>
-<p>Vergleich der LatentSync-Vorlage mit 313 Mundbildern, unabhängig vom aktiven Renderer. Ähnlich bedeutet höchstens 3 px quadratischer Mittelwert der Fehler (RMSE) für Öffnung und Breite über bis zu fünf Bilder bei 140 px Augenabstand. Prüfwert, kein Qualitätsurteil.</p>
-</details>
-<details><summary>Ansicht, Kiefer &amp; Analyse</summary>
-<div id="displayMode">
-<label>Ansicht <select id="renderer">
-<option value="liquid">Verflüssigen · aktuelles Bild</option>
-<option value="motion">Bewegungskarte · 313 Bilder</option><option value="skin">Gesichtsnetz</option>
-<option value="original">Originalvideo</option>
-<option value="natural" id="natural" disabled>Mundbilder · 313 Aufnahmen</option>
-<option value="legacy">2D-Puppe · Foto 304</option>
-</select></label>
-<p id="motionError" hidden>Bewegungskarte nicht verfügbar. Prüfe WebGL 2 und die Bilddaten.</p>
-<p id="liquidError" hidden>Verflüssigen braucht WebGL 2. Die Originalansicht bleibt verfügbar.</p>
-<div id="liquidTools">
-<label><input type="checkbox" id="jawMode"> Kiefer &amp; Mundmasken · Versuch</label>
-<details id="jawPanel" hidden><summary>Gelenk und Zunge einstellen</summary>
-<p>Wähle unten einen Laut. Ziehe die Punkte in A seitlich für die Breite und vertikal für die Lippen. Die Korrektur gilt für alle Laute.</p>
-<label><input id="jawPins" type="checkbox"> Punkte bearbeiten</label>
-<label>Gelenkhöhe <input type="range" id="axis" min="-70" max="0" value="-32"></label>
-<label>Zungenspitze <input type="range" id="tip" min="-8" max="12" value="0"></label>
-<button id="resetJaw">Zurücksetzen</button> <output id="angle"></output>
-<p>Oberkiefer fest · Unterkiefer um eine Querachse · Zunge schematisch. Einstellungen gelten bis zum Neuladen.</p></details>
-<label><input id="comparePose" type="checkbox"> Kopfbewegung vergleichen · A–D</label>
-<button id="focusPose">Bild 147 · Guten Morgen</button>
-<p id="poseInfo" hidden></p>
-<footer><output id="soundLabel"></output><output id="liquidFrame"></output></footer>
-<canvas id="liquidCurve" width="600" height="90" aria-label="Lippenöffnung eine Sekunde vor und nach der aktuellen Zeit"></canvas>
-<footer id="liquidLegend"><span><em>Lautziel</em> · <strong>Verformung</strong></span><output id="liquidGap"></output></footer>
-<p id="liquidHint">Die weiße Linie zeigt den aktuellen Zeitpunkt. Grün zeigt die berechnete Öffnung im Hauptbild.</p>
-<label for="strength">Stärke <output id="strengthValue">100 %</output></label>
-<input id="strength" type="range" min="0" max="100" value="100">
-<footer><label><input id="unwarped" type="checkbox"> Original zeigen</label><label><input id="liquidMesh" type="checkbox"> Netz &amp; Kiefer</label><label><input id="showPull" type="checkbox"> SVG-Zugpunkte</label></footer>
-<p id="pullKey" hidden><span>○ Quelle</span> → <b>● Ziel</b> · <output id="pullDistance"></output></p>
-<p id="soundSource"></p>
-</div>
-<div id="motionTools" hidden>
-<label>Steuerung <select id="predictor"><option value="sound">Tonnetz + Bewegung</option><option value="arms">Bisheriges Mini-Netz</option><option value="linear">Linear</option><option value="hold">Ohne Vorhersage</option></select></label>
-<p id="driver"></p>
-<footer><label><input id="vectors" type="checkbox"> Bewegungskarte</label><output id="sourceFrame"></output></footer>
-<canvas id="curve" width="600" height="90" aria-label="Lippenöffnung eine Sekunde vor und nach der aktuellen Zeit"></canvas>
-<footer><span><em>Lautziel</em> · <strong>Bildauswahl</strong></span><button id="atP">P bei 1,68 s</button></footer>
-<p>Die weiße Linie zeigt den aktuellen Zeitpunkt. Wechsle die Steuerung auch im Standbild für einen direkten Vergleich.</p>
-</div>
-<p id="skinError" hidden>Gesichtsnetz nicht verfügbar. WebGL 2 und die Texturdaten werden benötigt.</p>
-<p id="meshTools"><label><span><input id="pins" type="checkbox"> Netz &amp; Kiefer zeigen</span></label><button id="inspect">P bei 1,68 s</button></p>
-</div>
-</details><div class="tabs"><button class="active" id="writing" aria-pressed="true">Text & Ton</button><button id="options" aria-pressed="false">Einstellungen</button></div>
+<div class="tabs"><button class="active" id="writing" aria-pressed="true">Text & Ton</button><button id="options" aria-pressed="false">Einstellungen</button></div>
 <div id="scriptPanel">
 <details id="pairLab"><summary>Lautpaare · Satzversuch</summary>
 <footer><button id="learnLine">1 · Guten Morgen</button><button id="testLine">2 · Wir probieren</button></footer>
@@ -291,7 +246,82 @@ figure:has(.poseCard:not([hidden])) #face{max-height:42vh;object-fit:contain}
 <div id="sliders"></div>
 <footer><button id="play">▶ Lautfolge</button><button id="reset">Original</button><button id="lines">Konturen</button></footer>
 <p id="meshNote">Die neun Gesichtsaufnahmen liefern auch die Zähne. Die getrennte Zahnjustierung und Kantenfilter findest Du bei „2D-Puppe“. Die Lautfolge und die Mundformen stoppen die Tonspur.</p><div id="legacyNote"><p>Manuelle Mundformen und die stumme Lautfolge beenden die Sprachausgabe. „Original“ zeigt das unveränderte Videobild und behält den Zahnversatz für die nächste Mundform. Die Konturen markieren die berechneten Innenkanten der Lippen.</p>
-<small>PEXELS 8814493 · TEXTUR AUS BILD 304</small></div></div></div></section></main>
+<small>PEXELS 8814493 · TEXTUR AUS BILD 304</small></div></div></div>
+<div id="viewCard" class="card"><small id="viewTitle"></small>
+<div id="displayMode">
+<label hidden>Ansicht <select id="renderer">
+<option value="liquid">Verflüssigen · aktuelles Bild</option>
+<option value="motion">Bewegungskarte · 313 Bilder</option><option value="skin">Gesichtsnetz</option>
+<option value="original">Originalvideo</option>
+<option value="natural" id="natural" disabled>Mundbilder · 313 Aufnahmen</option>
+<option value="legacy">2D-Puppe · Foto 304</option>
+</select></label>
+<p id="motionError" hidden>Bewegungskarte nicht verfügbar. Prüfe WebGL 2 und die Bilddaten.</p>
+<p id="liquidError" hidden>Verflüssigen braucht WebGL 2. Die Originalansicht bleibt verfügbar.</p>
+<div id="liquidTools">
+<input type="checkbox" id="jawMode" hidden>
+<details id="jawPanel" hidden><summary>Gelenk und Zunge einstellen</summary>
+<p>Wähle unten einen Laut. Ziehe die Punkte in A seitlich für die Breite und vertikal für die Lippen. Die Korrektur gilt für alle Laute.</p>
+<label><input id="jawPins" type="checkbox"> Punkte bearbeiten</label>
+<label>Gelenkhöhe <input type="range" id="axis" min="-70" max="0" value="-32"></label>
+<label>Zungenspitze <input type="range" id="tip" min="-8" max="12" value="0"></label>
+<button id="resetJaw">Zurücksetzen</button> <output id="angle"></output>
+<p>Oberkiefer fest · Unterkiefer um eine Querachse · Zunge schematisch. Einstellungen gelten bis zum Neuladen.</p></details>
+<details id="poseTools"><summary>Kopfbewegung A–D vergleichen</summary>
+<label><input id="comparePose" type="checkbox"> Kopfbewegung vergleichen · A–D</label>
+<button id="focusPose">Bild 147 · Guten Morgen</button>
+<p id="poseInfo" hidden></p>
+</details>
+<footer><output id="soundLabel"></output><output id="liquidFrame"></output></footer>
+<canvas id="liquidCurve" width="600" height="90" aria-label="Lippenöffnung eine Sekunde vor und nach der aktuellen Zeit"></canvas>
+<footer id="liquidLegend"><span><em>Lautziel</em> · <strong>Verformung</strong></span><output id="liquidGap"></output></footer>
+<p id="liquidHint">Die weiße Linie zeigt den aktuellen Zeitpunkt. Grün zeigt die berechnete Öffnung im Hauptbild.</p>
+<label for="strength">Stärke <output id="strengthValue">100 %</output></label>
+<input id="strength" type="range" min="0" max="100" value="100">
+<footer><label><input id="unwarped" type="checkbox"> Original zeigen</label><label><input id="liquidMesh" type="checkbox"> Netz &amp; Kiefer</label><label><input id="showPull" type="checkbox"> SVG-Zugpunkte</label></footer>
+<p id="pullKey" hidden><span>○ Quelle</span> → <b>● Ziel</b> · <output id="pullDistance"></output></p>
+<p id="soundSource"></p>
+</div>
+<div id="motionTools" hidden>
+<label>Steuerung <select id="predictor"><option value="sound">Tonnetz + Bewegung</option><option value="arms">Bisheriges Mini-Netz</option><option value="linear">Linear</option><option value="hold">Ohne Vorhersage</option></select></label>
+<p id="driver"></p>
+<footer><label><input id="vectors" type="checkbox"> Bewegungskarte</label><output id="sourceFrame"></output></footer>
+<canvas id="curve" width="600" height="90" aria-label="Lippenöffnung eine Sekunde vor und nach der aktuellen Zeit"></canvas>
+<footer><span><em>Lautziel</em> · <strong>Bildauswahl</strong></span><button id="atP">P bei 1,68 s</button></footer>
+<p>Die weiße Linie zeigt den aktuellen Zeitpunkt. Wechsle die Steuerung auch im Standbild für einen direkten Vergleich.</p>
+</div>
+<p id="skinError" hidden>Gesichtsnetz nicht verfügbar. WebGL 2 und die Texturdaten werden benötigt.</p>
+<p id="meshTools"><label><span><input id="pins" type="checkbox"> Netz &amp; Kiefer zeigen</span></label><button id="inspect">P bei 1,68 s</button></p>
+</div>
+</div>
+<details id="diagnose"><summary>Aufnahmetext &amp; Lautdiagnose</summary>
+<div id="pauseCheck" hidden>
+<strong>Pausen &amp; Wiedereinstieg</strong>
+<p>Wortgrenzen mit mindestens 240 ms zwischen Buchstabenmarken. Das ist keine gemessene Stilledauer.</p>
+<div id="pauseList"></div>
+<p><label><span><input type="checkbox" id="pauseGuide" checked> LatentSync für Öffnung und Breite nutzen</span></label></p>
+<p>Nur in „Verflüssigen“ bei den Beispielen. Werte in normierten Pixeln zeigen Steuerziele vor der Verformung.</p>
+<output id="pauseInfo"></output><hr>
+</div>
+<p id="baseline"></p>
+<footer><select id="priority" aria-label="Schwerpunkt"><option value="lips">Lippenwechsel</option><option value="freq">Häufigkeit</option></select>
+<select id="budget" aria-label="Aufnahmezeit"><option value="5">5 Sekunden</option><option value="10" selected>10 Sekunden</option><option value="20">20 Sekunden</option><option value="40">40 Sekunden</option></select></footer>
+<p><label><span><input type="checkbox" id="pinPair"> „Text passend“ immer einplanen · t → p</span></label></p>
+<textarea readonly id="readout" rows="4" aria-label="Aufnahmevorschlag"></textarea>
+<output id="gain"></output>
+<p><button id="useReading">Als Sprechtext übernehmen</button></p>
+<details><summary>Welche Lautpaare kommen hinzu?</summary><ol id="reasons"></ol>
+<p>Aus 24 Sätzen gewinnt jeweils der größte Zusatznutzen pro Sekunde. Geschätzt mit 12 Lauten/s und 0,45 s Pause. Lippenwechsel gewichtet P, B, M, F und W sowie schwache Treffer stärker.</p>
+<p>Der Anteil zählt Vorkommen der erfassten Paare unter 2.020.522 Übergängen im <a href="https://www.bas.uni-muenchen.de/forschung/Bas/BasPHONSTATeng.html" target="_blank" rel="noopener">BAS-Korpus</a>. Zuwachs setzt gelungene Aufnahmen voraus. Aussprache und Wortübergänge sind geschätzt.</p></details>
+<details><summary>Häufige Lücken im Bildvergleich</summary>
+<p>Die zwölf häufigsten Lautpaare ohne ähnlichen Treffer. „Offen“ bedeutet, dass ein Vergleichsbeispiel fehlt. „Prüfen“ bedeutet über 3 px Abweichung.</p>
+<ol id="missing"></ol></details>
+<small>BEISPIEL IM PLAYER</small>
+<p><output id="livePair"></output></p><p id="matchInfo"></p>
+<p>Größte Abweichungen · zum Prüfen anklicken</p><div id="weak"></div>
+<p>Vergleich der LatentSync-Vorlage mit 313 Mundbildern, unabhängig vom aktiven Renderer. Ähnlich bedeutet höchstens 3 px quadratischer Mittelwert der Fehler (RMSE) für Öffnung und Breite über bis zu fünf Bilder bei 140 px Augenabstand. Prüfwert, kein Qualitätsurteil.</p>
+</details>
+</section></main>
 <section id="vergleich">
 <header><small>ORIGINAL UND LIVE-VERGLEICH</small><button id="motion">▶ Lautfolge</button></header>
 <p>„Original“ zeigt das Ausgangsfoto. Wähle eine Variante, um zur letzten Mundstellung zurückzukehren. Alle fünf Varianten folgen denselben Reglern. Die Konturen erscheinen nur oben.</p>
@@ -525,4 +555,40 @@ const photo=new Image()
 photo.onload=()=>{ctx.drawImage(photo,0,0);source=ctx.getImageData(0,0,540,600);frame=ctx.getImageData(0,0,540,600);choose(poses.M);ready()}
 
 </script><script src="web/puppe.js"></script><script src="daten/mundbilder.js"></script><script src="web/avatar.js"></script><script src="web/gesichtsnetz.js"></script><script src="daten/bewegungsdaten.js"></script><script src="daten/tondaten.js"></script><script src="web/tonnetz.js"></script><script src="web/bewegung.js"></script><script src="daten/lippenprofil.js"></script><script src="daten/lautdaten.js"></script><script src="web/laute.js"></script><script src="web/verfluessigen.js"></script><script src="web/wiedergabe.js">
-</script><script src="daten/lautabgleich.js"></script><script src="web/lautdiagnose.js"></script><script src="web/filme.js"></script></html>
+</script><script src="daten/lautabgleich.js"></script><script src="web/lautdiagnose.js"></script><script src="web/filme.js"></script><script>
+// Ansichtsleiste. #renderer und #jawMode bleiben der Zustand, den die
+// übrigen Skripte lesen; die Knöpfe setzen nur diese beiden Werte.
+// Verflüssigen 1 ist der Stand vom 13.12. (a62a668): derselbe Shader mit rig.x=0.
+// Verflüssigen 2 schaltet Kiefer, Zahnreihen und Zunge aus Atlasbild 291 zu.
+;(()=>{
+ const jaw=$('#jawMode'), buttons=[...document.querySelectorAll('#views [data-view]')]
+ const base=view=>view.replace(/[12]$/,'')
+ const current=()=>renderer.value==='liquid'?(jaw.checked?'liquid2':'liquid1'):renderer.value
+ function mark(){
+  const now=current()
+  for(const b of buttons){
+   b.disabled=!!renderer.querySelector('option[value="'+base(b.dataset.view)+'"]')?.disabled||(b.dataset.view==='liquid2'&&jaw.disabled)
+   if(b.dataset.view==='liquid2'&&jaw.disabled)b.title='Kiefermodus braucht das Studio über Mundstuhl.cmd, nicht die direkt geöffnete Datei.'
+   b.classList.toggle('active',b.dataset.view===now)
+   b.setAttribute('aria-pressed',b.dataset.view===now)
+  }
+  $('#viewTitle').textContent=buttons.find(b=>b.dataset.view===now)?.dataset.title||''
+ }
+ for(const b of buttons)b.onclick=()=>{
+  const view=b.dataset.view
+  if(base(view)==='liquid'&&jaw.checked!==(view==='liquid2')){
+   jaw.checked=view==='liquid2'
+   jaw.dispatchEvent(new Event('input'))
+  }
+  if(renderer.value!==base(view)){renderer.value=base(view);switchRenderer()}
+  mark()
+ }
+ // Andere Skripte wechseln die Ansicht über switchRenderer(); die Leiste folgt.
+ const inner=switchRenderer
+ switchRenderer=function(){inner();mark()}
+ renderer.onchange=switchRenderer
+ new MutationObserver(mark).observe(renderer,{subtree:true,attributes:true,attributeFilter:['disabled']})
+ new MutationObserver(mark).observe(jaw,{attributes:true,attributeFilter:['disabled']})
+ mark()
+})()
+</script></html>

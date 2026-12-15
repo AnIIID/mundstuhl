@@ -444,10 +444,15 @@ const liquidRig=(()=>{
    if(bones.checked&&!ready&&atlas.naturalWidth){
     brush.drawImage(atlas,3*176,18*112,176,112,0,0,176,112)
     gl.activeTexture(gl.TEXTURE1)
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,patch)
-    gl.activeTexture(gl.TEXTURE0)
-    gl.uniform2fv(loc.templateEdge,profiles[291])
-    ready=true
+    // Unter file:// ist der Atlas fremdherkünftig und der Upload wirft.
+    // Ohne Rücksetzen landet das Video danach in Einheit 1 und verdirbt auch
+    // das klassische Verflüssigen.
+    try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,patch);ready=true}
+    catch(err){
+     console.warn('Kiefermodus braucht Mundstuhl.cmd (http):',err.message)
+     bones.checked=false;bones.disabled=true;$('#jawPanel').hidden=true
+    }finally{gl.activeTexture(gl.TEXTURE0)}
+    if(ready)gl.uniform2fv(loc.templateEdge,profiles[291])
    }
    anchors.length=0
    const layered=ready&&bones.checked&&gain>0
