@@ -129,11 +129,18 @@ async function createNora(canvas,profile){
   const i=2*(65*Math.round(unit(y/512)*64)+Math.round(unit(x/512)*64))
   return [x+target[i]-rest.xy[i],y+target[i+1]-rest.xy[i+1]]
  }
- speak.transfer=({gap,width,brow=0,tilt=0,chin=1,cheek=1,corner=0,round=0})=>{
-  gap=Math.max(0,Math.min(wide.gap,gap))
-  width=Math.max(rest.width-15,Math.min(rest.width+12,width))
+ function shapeAt(gap){
   const next=stops.findIndex((s,i)=>i>0&&gap<=s.gap)
   const a=stops[next-1],b=stops[next],f=unit((gap-a.gap)/(b.gap-a.gap))
+  return {a,b,f}
+ }
+ speak.transfer=({gap,width,brow=0,tilt=0,chin=1,cheek=1,corner=0,round=0,tissue})=>{
+  gap=Math.max(0,Math.min(wide.gap,gap))
+  width=Math.max(rest.width-15,Math.min(rest.width+12,width))
+  const {a,b,f}=shapeAt(gap)
+  // Nur die äußeren Netzknoten nachführen. Der Texturwechsel im Mund
+  // und der Lippenschluss hängen ausschließlich am aktuellen Laut.
+  const outer=tissue&&cheek?shapeAt(Math.min(wide.gap,gap+Math.max(-4,Math.min(4,tissue.gap-gap)))):null
   const spread=width/(a.width+f*(b.width-a.width))-1
   const score=s=>Math.abs(gap-s.gap)
   const best=gap<3?rest:openPhotos.reduce((p,q)=>score(p)<=score(q)?p:q)
@@ -143,7 +150,11 @@ async function createNora(canvas,profile){
    const lips=unit((1.65-Math.hypot(x/64,y/46))/.8)
    const forehead=Math.exp(-((y+151)**2/580+x*x/10500))
    for(let j=i;j<=i+1;j++){
-    const pose=a.xy[j]+f*(b.xy[j]-a.xy[j])
+    let pose=a.xy[j]+f*(b.xy[j]-a.xy[j])
+    if(outer){
+     const delayed=outer.a.xy[j]+outer.f*(outer.b.xy[j]-outer.a.xy[j])
+     pose+=(delayed-pose)*(1-lips)*cheek
+    }
     target[j]=rest.xy[j]+lower*(pose-rest.xy[j])
    }
    const jaw=unit((y-10)/44)

@@ -16,4 +16,5 @@
 
 - ghoul-labor.mjs wie bildrig.mjs starten. Der Test benötigt den Export aus riglabor/ghoul.py und prüft Startseite, fünf Aufnahmen, Zeitachse, Gelenke und Archiv.
 
+- node tests/sprechform.mjs prüft Zahlen. ghoul-sprechbewegung.mjs wie bildrig.mjs starten. Er simuliert CTC und vergleicht drei getrennte Sprecher. qwen-abgleich.mjs prüft den echten Tonabgleich.
 - ghoul-lernen.mjs und ghoul-hals.mjs wie bildrig.mjs starten. Der Lerntest braucht den um CTC-Zeiten ergänzten Export und ein freies Studio für die Zuordnung des Testvideos.

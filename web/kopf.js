@@ -547,7 +547,7 @@ async function createHead(canvas,overlay){
   gl.bindTexture(gl.TEXTURE_2D,isNora?portraitTexture:stack[0]||ghoulTexture)
   gl.activeTexture(gl.TEXTURE0)
   if(isNora){
-   nora.transfer({gap,width:noraProfile.samples[0][1]+width,tilt,brow,chin,cheek,corner,round})
+   nora.transfer({gap,width:noraProfile.samples[0][1]+width,tilt,brow,chin,cheek,corner,round,tissue:p.tissue})
    gl.bindTexture(gl.TEXTURE_2D,noraTexture)
    gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,photo)
   }else gl.bindTexture(gl.TEXTURE_2D,stack[1]||ghoulTexture)
@@ -555,6 +555,9 @@ async function createHead(canvas,overlay){
   const ca=Math.cos(roll),sa=Math.sin(roll),cy=Math.cos(yaw),sy=Math.sin(yaw)
   const cp=Math.cos(pitch),sp=Math.sin(pitch)
   const opening=gap*1.72
+  // Die Naht selbst folgt dem Laut. Den Unterschied zur trägeren Haut
+  // begrenzen, damit kein zweiter Knick neben der Lippe entsteht.
+  const trail=p.tissue?clamp(p.tissue.gap-gap,-4,4)*1.72*cheek:0
   // Rotation um die Querachse durch beide Gelenke. Die Tiefe des
   // Unterkiefers nimmt zur Kinnspitze zu. Dahinter liegt der feste Hals.
   const jawDelta=[0,0,0]
@@ -589,7 +592,8 @@ async function createHead(canvas,overlay){
     dz=jaw*jawDelta[2]+round*lips*9
     dz+=v.skinZ
     v.tx+=x*(width/88-.085*round)*lips+v.skinX+jaw*jawDelta[0]
-    v.ty+=opening*aperture*(lower ? .78 : -.22)*smooth(1-Math.abs(y)/(lower?109:50))+
+    const lift=opening+trail*smooth((Math.abs(y)-8)/32)
+    v.ty+=lift*aperture*(lower ? .78 : -.22)*smooth(1-Math.abs(y)/(lower?109:50))+
      jaw*jawDelta[1]+v.skinY+
      lips*(tilt*x/46-corner*1.4*Math.abs(x)/74)-brow*1.9*bell((Math.abs(x)-94)/67,(y+224)/34)
    }
@@ -1020,14 +1024,15 @@ function createGhoulSkin({vertices,indices}){
   // Kinn im lokalen Raum, vor der Hals- und Schädelbewegung.
   const [x,y,z]=bones.jaw[2]
   const gain=p.editing?0:p.cheek
+  const muscle=p.tissue??p
   for(let i=0;i<nodes.length;i++){
    const {side,mouth,jaw,target,mask}=nodes[i]
    const j=i*3,q=side<0?0:2
    // Seitlicher und vertikaler Zug am Mundwinkel auch bei Lippenschluss.
-   const pull=side*p.tilt*74/46-p.corner*1.4
-   const dx=mouth*side*(p.width*.48-p.round*3)+jaw*(x-561)*.34
+   const pull=side*p.tilt*74/46-muscle.corner*1.4
+   const dx=mouth*side*(muscle.width*.48-muscle.round*3)+jaw*(x-561)*.34
    const dy=mouth*pull*.65+jaw*(y-662)*.19
-   const dz=mouth*(p.round*4-pull*.22)+jaw*(z-172)*.16
+   const dz=mouth*(muscle.round*4-pull*.22)+jaw*(z-172)*.16
    // Der Export enthält bereits die geschätzte Gesamtbewegung der
    // Wange. Sie ersetzt am Messpunkt den indirekten Zug in x und y.
    const t=p.cheeks?target:0

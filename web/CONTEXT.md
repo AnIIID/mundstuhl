@@ -15,7 +15,7 @@
 - Die Halskette sitzt auf dem Brustkorb. torsoPose folgt der Medienzeit. Haut und Körperplatte teilen den Versatz. PNG-Platten als 4∶5-Vollbilder, Kopf und Vorderhaar mit Alpha.
 - Rig-Punkte in Porträtpixeln je Figur speichern. parent ist ein Punktindex, dock eine feste Griff-ID. Beides schließt sich aus. Die Augenuhr läuft nur außerhalb der Wiedergabe.
 - Anzeige und Treffer nutzen dieselben Griffe. Korrekturen speichern dx/dy für Ruhe und volle Öffnung in Porträtpixeln.
-- Die Lippennaht hat einen gemeinsamen Griff für beide Kanten. Die Halsachse ändert die Rotation, die Schultermarken folgen dem Ghoul-Brustkorb.
+- Gemeinsamer Griff für beide Lippenkanten. Die Halsachse ändert die Rotation, Schultermarken folgen dem Brustkorb.
 
 - qwen.js nutzt für Synthese und /align dieselbe Sprechform. Sofortstart und Rückfall schätzen die Zeiten. Erneuter Abgleich nutzt den vorhandenen Ton.
 - Blickziel nur per Klick mit lokalem Tracker. Ohne Kamera Blick nach vorn. Verdeckter Tab beendet den Stream.
@@ -23,5 +23,5 @@
 - Frei versetzte Anker speichern u/v im gemeinsamen Modellraum. Beim Treffen im Relief die sichtbare Dreiecksfläche zurückprojizieren. Die Korrektur dx/dy bleibt in Porträtpixeln.
 - Augenanker f1/f2 verschieben die Lidmasken. Feinversatz in Bildpixeln, Seiten aus Bildsicht. Nur die Vorschau übersteuert den Lidwert ohne Medienzeit.
 
-- Ghoul lernt für Sätze und eigene Texte aus B oder vermessenen Videos mit Textzuordnung. Fehlende Messungen überspringen.
+- Beide Figuren lernen beim ersten eigenen Text aus B. Weitere Lehrer nur aus vermessenen Videos mit Text. Bewegung und Haut an der Medienzeit abtasten, nie aus dem letzten Bild.
 - Halshaut folgt dem mittleren Halsglied und Fixpunkten. Eigene Bildplatten nutzen Alpha statt Kinnkontur.

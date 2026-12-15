@@ -327,6 +327,7 @@ const articulation=(()=>{
    update(model.rhythm,key,samples.flatMap((r,i)=>axes.map(k=>
     r[k]-a[k]-(b[k]-a[k])*(i+1)/17)))
   }
+  learnRates(model,rows)
   model.clips.push(key)
   return true
  }
@@ -384,8 +385,7 @@ const articulation=(()=>{
   const fade=clamp(Math.min(t-phones[start].at,phones[end].at-t)/.06)
   return {id,n:model.pairs[id]?.n||0,fade,y:blend(from,to,k*k*(3-2*k))}
  }
- function apply(model,take,p,t,head=false,usePairs=true){
-  const goal=lautRig.target(take,t)
+ function apply(model,take,p,t,head=false,usePairs=true,goal=lautRig.target(take,t)){
   const hit=predict(model,take.marks,t,usePairs)
   // Die Wangen folgen in der ganzen Äußerung der lokalen Mechanik.
   // Kein Umschalten zwischen Videozielen und Muskeln an jeder Wortgrenze.
@@ -407,5 +407,88 @@ const articulation=(()=>{
   }
   return hit
  }
- return {empty,learn,predict,apply,track,gesture}
+ // Alle Clips haben 25 Hz und dieselben, am Augenabstand normierten
+ // Kanäle. Je Clip das 95. Perzentil statt einzelner Tracking-Ausreißer
+ // übernehmen. Lücken nicht als besonders schnelle Bewegung zählen.
+ const channels=['gap','width','round','corner','angle']
+ function learnRates(model,rows){
+  const rates=model.rates??={}
+  for(const key of channels){
+   const steps=[]
+   for(let i=1;i<rows.length;i++){
+    const d=Math.abs(rows[i]?.[key]-rows[i-1]?.[key])
+    if(Number.isFinite(d))steps.push(d)
+   }
+   if(steps.length<25)continue
+   const speed=steps.sort((a,b)=>a-b)[Math.floor(.95*(steps.length-1))]
+   if(!speed)continue
+   const rate=rates[key]??={n:0,step:0}
+   rate.step+=(speed-rate.step)/++rate.n
+  }
+ }
+
+ // Auf der Medienzeit arbeiten, nie ein vorheriges Bild überblenden.
+ // Vor- und Rücklauf begrenzen die Geschwindigkeit ohne den ganzen Mund
+ // hinter dem Ton herzuziehen. Die Lippennaht bleibt beim exakten Ziel.
+ const curves=new WeakMap()
+ function prepare(model,take){
+  const hz=50,dt=1/hz
+  const n=Math.ceil((take.marks.at(-1)[0]+.6)*hz)+1
+  const rows=Array.from({length:n},(_,i)=>{
+   const t=i*dt,goal=lautRig.target(take,t)
+   const [,width,round,corner]=goal.pose
+   const p=take.lab?schaedel.frame(take,t):{gap:goal[0],width:(width-98)*.68,round:round/100,corner,angle:goal[0]*.009}
+   apply(model,take,p,t,false,true,goal)
+   return p
+  })
+  // Auch ein sehr kurzer Kontakt soll bei 25 Hz mindestens ein Bild
+  // erreichen. Bei exakt halbem Abstand gilt das spätere Bild.
+  for(const {at,code} of track(take.marks).phones){
+   if('MBP'.includes(code))rows[clamp(Math.round(at*25)*2,0,n-1)].gap=0
+  }
+  const paths={}
+  for(const key of channels){
+   const target=rows.map(p=>p[key]),limited=target.slice(),skin=[]
+   const step=(model.rates?.[key]?.step??Infinity)*25/hz
+   let f=target[0],b=target[n-1]
+   for(let i=0;i<n;i++){
+    f=key==='gap'?Math.min(target[i],f+step):clamp(target[i],f-step,f+step)
+    limited[i]=f
+   }
+   for(let i=n-1;i>=0;i--){
+    b=key==='gap'?Math.min(target[i],b+step):clamp(target[i],b-step,b+step)
+    limited[i]=key==='gap'?Math.min(limited[i],b):(limited[i]+b)/2
+   }
+   // Nur passives Gewebe trägt Restspannung. Die hier gewählten
+   // Zeitkonstanten sind Modellannahmen, keine gelernten Materialwerte.
+   let x=limited[0]
+   for(const v of limited){
+    const relax=x*v>=0&&Math.abs(v)<Math.abs(x)
+    x+=(v-x)*(1-Math.exp(-dt/(relax ? .105 : .055)))
+    skin.push(x)
+   }
+   paths[key]={limited,skin}
+  }
+  return {model,count:model.clips.length,marks:take.marks,hz,n,paths}
+ }
+ function soften(model,take,p,t){
+  let track=curves.get(take)
+  if(track?.model!==model||track.count!==model.clips.length||track.marks!==take.marks){
+   track=prepare(model,take)
+   curves.set(take,track)
+  }
+  const pos=clamp(t*track.hz,0,track.n-1),i=Math.floor(pos),j=Math.min(i+1,track.n-1)
+  const at=a=>a[i]+(a[j]-a[i])*(pos-i)
+  const tissue=p.tissue={}
+  for(const key of channels){
+   const {limited,skin}=track.paths[key]
+   if(key==='gap')p.gap=p.gap===0?0:at(limited)
+   else if(key==='angle')p.angle=(at(limited)+at(skin))/2
+   else p[key]=at(limited)
+   if(key!=='angle')tissue[key]=at(skin)
+  }
+  // Keine seitliche Kieferbewegung aus einem fremden Vergleichswort.
+  if(!take.lab)p.side=p.forward=0
+ }
+ return {empty,learn,predict,apply,track,gesture,learnRates,soften}
 })()

@@ -326,8 +326,9 @@ function paint(t=media?.currentTime||0,eyeTime=t){
   sampleHead(p,active.gestures,t)
  }
  if(eyeTime!==t)p.blink=eyePose(eyeTime).blink
- if(!preview&&!isNora&&!editing&&learner.enabled(active)){
+ if(!preview&&!editing&&learner.enabled(active)){
   const hit=articulation.apply(learner.model,active,p,t,$('#useRhythm').checked&&!$('#useRhythm').disabled)
+  if($('#softTissue').checked)articulation.soften(learner.model,active,p,t)
   $('#transition').value=hit?hit.id.split('').join(' → ')+' · '+hit.n+' Beispiele':''
  }
  // Die Blickrichtung des Sprechers ist kein Ziel im Raum des Betrachters.
@@ -347,6 +348,10 @@ function paint(t=media?.currentTime||0,eyeTime=t){
   p.lookX=p.lookY=0
  }
  p.corner*=settings.tilt
+ if(p.tissue){
+  for(const key of ['gap','width','round'])p.tissue[key]*=settings[key]
+  p.tissue.corner*=settings.tilt
+ }
  p.gap=clamp(p.gap,0,24)
  p.width=clamp(p.width,-15,12)
  const drive=editing||isNora?0:settings.chin
@@ -675,9 +680,9 @@ $('#align').onclick=()=>run(async signal=>{
 })
 const learner=(()=>{
  const key='articulation.v1'
- const use=$('#useArt'),rhythm=$('#useRhythm')
+ const use=$('#useArt'),rhythm=$('#useRhythm'),soft=$('#softTissue')
  const saved=readLocal(key,null)
- let model=saved?.model||articulation.empty(),examples=[]
+ let model=saved?.model||articulation.empty(),examples=[],automatic=!saved
  const eligible=take=>take?.marks?.length&&!take.frames&&!take.lab?.B
  const enabled=take=>eligible(take)&&use.checked&&model.clips.length>0
  function coverage(){
@@ -695,27 +700,42 @@ const learner=(()=>{
    (rare.length?' Zum Üben z. B. '+rare.slice(0,3).map(id=>id.split('').join('→')).join(', ')+'.':'')
  }
  function sync(){
+  // Erst beim ersten eigenen Text. Ein abgeschaltetes oder zurückgesetztes
+  // Modell bleibt auch beim nächsten Start aus. Text ist kein Lehrer.
+  if(automatic&&eligible(active)&&!active.lab&&!active.demo&&examples.length){
+   automatic=false
+   for(const clip of examples)articulation.learn(model,clip)
+   use.checked=model.clips.length>0
+   save()
+  }
   coverage()
   const trained=model.clips.length>0
   use.disabled=$('#forgetArt').disabled=!trained
+  soft.disabled=!use.checked
   rhythm.disabled=!use.checked||!Object.keys(model.rhythm).length
   $('#learnExamples').disabled=examples.every(e=>model.clips.includes(e.key))
   $('#learnExamples').textContent=examples.length?'Aus '+examples.length+' Aufnahmen lernen':'Keine Laborzeitmarken'
   $('#learnVideo').hidden=!active?.file
   $('#learnVideo').disabled=!active?.marked||model.clips.includes(active?.learnKey)
   const pairs=Object.values(model.pairs)
+  $('#learning summary').textContent=enabled(active)?'Lernmodus aktiv · '+pairs.length+' Lautpaare':'Lernmodus · Lautpaare'
   $('#learnInfo').textContent=trained?model.clips.length+' Clips · '+pairs.length+' Lautpaare · '+
-   pairs.reduce((n,u)=>n+u.n,0)+' Übergänge':'Lautgruppen aus Buchstabenzeiten mit gemessenen Mundformen verbinden.'
-  $('#learnState').textContent=isNora?'Zum Anwenden Ghoul wählen.':
+   pairs.reduce((n,u)=>n+u.n,0)+' Übergänge':
+   automatic&&examples.length?'Lernt beim ersten eigenen Text aus '+examples.length+' vermessenen Aufnahmen.':'Mundformen und Tempo aus Videos lernen.'
+  $('#learnState').textContent=
    active?.file&&!active.marked?'Erst Text zuordnen.':
    !eligible(active)?'Video und Laborvergleich bleiben unverändert.':
    enabled(active)?'Lernwerte aktiv · '+(active.voice&&!active.aligned?'geschätzte Zeiten':'am Ton ausgerichtet'):
    'Grundbewegung aktiv'
   $('#transition').value=''
  }
+ function save(){
+  saveLocal(key,{model,on:use.checked,head:rhythm.checked,soft:soft.checked})
+ }
  function change(){
+  automatic=false
   sync()
-  saveLocal(key,{model,on:use.checked,head:rhythm.checked})
+  save()
   paint()
  }
  function train(clips){
@@ -730,7 +750,10 @@ const learner=(()=>{
   examples=schaedel.teachers()
   use.checked=!!saved?.on&&!!model.clips.length
   rhythm.checked=!!saved?.head
-  use.onchange=rhythm.onchange=change
+  soft.checked=saved?.soft??true
+  // Ältere Lernstände enthalten die Übergänge, aber noch keine Geschwindigkeiten.
+  if(!model.rates)for(const e of examples)if(model.clips.includes(e.key))articulation.learnRates(model,e.rows)
+  use.onchange=rhythm.onchange=soft.onchange=change
   $('#learnExamples').onclick=()=>train(examples)
   $('#learnVideo').onclick=async()=>{
    const take=active
