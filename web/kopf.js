@@ -195,15 +195,21 @@ async function createHead(canvas,overlay){
   if(m.warpKey===signature)return
   m.warpKey=signature
   const offsets=new Map()
+  m.support??=new Map()
   for(const [id,delta] of Object.entries(changes)){
    const handle=controlsById.get(id)
    if(!handle||id==='neck')continue
-   const [cx,cy]=handle.point
-   const radius=id.startsWith('g')?54:92
-   for(const v of m.vertices){
-    const d=Math.hypot(v.u-cx,v.v-cy)
-    if(d>=radius)continue
-    const weight=smooth(1-d/radius)
+   // Beim nächsten Mausereignis nur die betroffenen Dreiecke neu gewichten.
+   if(!m.support.has(id)){
+    const [cx,cy]=handle.point,radius=id.startsWith('g')?54:92
+    const nearby=[]
+    for(const v of m.vertices){
+     const d=Math.hypot(v.u-cx,v.v-cy)
+     if(d<radius)nearby.push([v,smooth(1-d/radius)])
+    }
+    m.support.set(id,nearby)
+   }
+   for(const [v,weight] of m.support.get(id)){
     let a=offsets.get(v)
     if(!a)offsets.set(v,a=[0,0,0,0])
     for(let i=0;i<4;i++)a[i]+=weight*delta[i]
@@ -312,14 +318,14 @@ async function createHead(canvas,overlay){
   const sinJaw=Math.sin(p.jawAngle),cosJaw=Math.cos(p.jawAngle)
   const left=hinges[0][0]+shift('f0',0)/k,right=hinges[1][0]+shift('f3',0)/k
   const leftY=hinges[0][1]+shift('f0',1)/k,rightY=hinges[1][1]+shift('f3',1)/k
-  const halfJaw=(right-left)/2
+  const halfJaw=(right-left)/2,jawOffset=(shift('f0',0)+shift('f3',0))/(2*k)
   function project(v){
    const x=v.u-562,y=v.localY
    if(!isNora&&Math.abs(x)<235&&Math.abs(y)<310){
     const lips=smooth((1.55-Math.hypot(x/86,y/58))/.74)
     const aperture=Math.max(0,1-(x/74)**2)
     const lower=y>0||y===0&&v.side>0
-    const jaw=smooth((y+5)/66)*smooth((218-y)/112)*smooth((halfJaw-Math.abs(x-(shift('f0',0)+shift('f3',0))/(2*k)))/90)
+    const jaw=smooth((y+5)/66)*smooth((218-y)/112)*smooth((halfJaw-Math.abs(x-jawOffset))/90)
     const axisY=leftY+(rightY-leftY)*unit((v.u-left)/(right-left))
     const jawShift=124*sinJaw+(v.v-axisY)*(cosJaw-1)
     const cheekArea=bell((Math.abs(x)-111)/53,(y+23)/68)

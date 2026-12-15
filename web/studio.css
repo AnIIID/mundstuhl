@@ -166,7 +166,8 @@ details:not([open]){height:auto!important}
 #delta{display:block;font:var(--mono);color:#82dece;margin:10px 0}
 #finishEdit{margin:12px 0 0;color:var(--lime)}
 #tools button:disabled{cursor:default}
-#overlay.editing{touch-action:none;cursor:crosshair}
+main:has(#layers input:checked) #overlay,#overlay.editing{touch-action:none}
+#overlay.editing{cursor:crosshair}
 #overlay.editing.dragging{cursor:grabbing}
 #sequence,#bas[open]{display:flex;flex-direction:column}
 #bas[open]::details-content{display:flex;flex-direction:column;min-height:0;flex:auto}

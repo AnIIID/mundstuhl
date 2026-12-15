@@ -11,3 +11,5 @@
 - spur.js zeigt IPA nur für kuratierte Paare. Serena-Aufnahmen nutzen CTC-Buchstabenanker (ß belegt zwei). Live zählt ß als ein Zeichen.
 - Im Bildrig bleiben Körper und Hals im Bildraum. Importierte PNG-Platten sind gleich große 4∶5-Vollbilder in der Ghoul-Kadrierung. Kopf und vordere Haare brauchen Alpha.
 - studio.js speichert Griffgrößen und eigene Rig-Punkte pro Browser. Punkte liegen in Porträtpixeln. Nur außerhalb der Wiedergabe darf die separate Augenuhr laufen.
+- kopf.js nutzt gemeinsame Griffe für Anzeige und Trefferprüfung. Korrekturen speichern je Punkt dx/dy in Porträtpixeln für das Ruhebild und zusätzlich für die volle Mundöffnung.
+- Die Lippennaht hat einen gemeinsamen Griff für beide Kanten. Die Halsachse ändert die Rotation, die Schultermarken bleiben fest.

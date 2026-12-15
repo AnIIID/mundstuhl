@@ -5,3 +5,5 @@
 - live.mjs braucht eine lokale deutsche Stimme. Der Test trennt den Test-Tab nach dem Laden vom Netz und prüft Abschicken, Wechsel, Spulen und Fehlerfälle. MUNDSTUHL_URL wie bei ghoul.mjs setzen.
 - bewegung-video.mjs schreibt mit FFmpeg nach ergebnis/vergleich/. Für Lautprofile MUNDSTUHL_LIQUID=1 setzen.
 - bildrig.mjs mit --acc --new --front ausführen. Er leitet localStorage im Test-Tab auf sessionStorage um und prüft Kiefer, Lider, Anfasser, Persistenz und PNG-Reihenfolge.
+- rig-ziehen.mjs wie bildrig.mjs starten. Der Test zieht Punkte im Zoom und vergleicht das WebGL-Bild ohne Overlay.
+- ghoul-ebenen.py prüft lokal die Anfrage. Nur --send nutzt GEMINI_API_KEY oder GOOGLE_API_KEY und überträgt das Porträt kostenpflichtig an Google. PNG-Ausgabe unter ergebnis/.

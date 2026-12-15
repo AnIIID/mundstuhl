@@ -626,6 +626,7 @@ function configureRig(){
   modes.forEach(b=>pressed(b,b.dataset.mode===mode))
   tools.forEach(b=>pressed(b,b.dataset.kind===tool))
   overlay.classList.toggle('editing',!$('#editPanel').hidden)
+  if(!drag)overlay.style.cursor=''
   $('#finishEdit').disabled=!editing
   if(save)saveLocal(isNora?'noraRig':'ghoulRig',nodes())
   paint()
@@ -719,7 +720,7 @@ function configureRig(){
   if($('#editPanel').hidden){
    const next=t.index!==undefined?'custom':t.id.startsWith('g')?'grid':'face'
    $('#editTab').click()
-   edit(next,'',false)
+   if(mode!==next)edit(next,'',false)
   }else if(!editing)edit(mode,'',false)
   if(t?.id){
    selected=t.id
@@ -756,7 +757,8 @@ function configureRig(){
   }else{
    const i=driven?2:0,d=before.slice()
    const x=d[i]+dx,y=d[i+1]+dy
-   const limit=(id==='neck'?48:id.startsWith('g')?19:33)*(isNora?.62:1)
+   // Begrenze den Zug relativ zum Radius, damit ein einzelner Griff das Netz nicht umklappt.
+   const limit=(id==='neck'?48:id.startsWith('g')?19:33)*(isNora ? .62 : 1)
    const scale=Math.min(1,limit/(Math.hypot(x,y)||1))
    d[i]=Math.round(x*scale);d[i+1]=Math.round(y*scale)
    set(id,d)
