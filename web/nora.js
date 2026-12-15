@@ -159,12 +159,13 @@ async function createNora(canvas,profile){
 
 // Gemeinsame Videovermessung. Im selben Skript belassen, damit bereits
 // laufende Studios mit fester Freigabeliste den Transfer weiter laden.
-async function openTracker(standalone){
+async function openTracker(standalone,localOnly=false){
  const local='../_tools/transfer/node_modules/@mediapipe/tasks-vision'
  const remote='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21'
  const installed=!standalone&&
   (await fetch(local+'/vision_bundle.mjs',{method:'HEAD'})).ok&&
   (await fetch('../_tools/face_landmarker.task',{method:'HEAD'})).ok
+ if(localOnly&&!installed)throw Error('Lokales Gesichtsmodell fehlt.')
  const base=installed?local:remote
  const model=installed?'../_tools/face_landmarker.task':
   'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'

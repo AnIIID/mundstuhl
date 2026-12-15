@@ -42,7 +42,39 @@ async function createHead(canvas,overlay){
  uniform bool nora;
  out vec4 color;
 
- // Iris und Oberlid in lokalen Bildkoordinaten, vor der Projektion des Kopfes.
+ // Orthographischer Strahl auf die vordere Hälfte einer Kugel in der
+ // Augenhöhle. Die inverse Rotation liefert die Stelle auf der Iris.
+ // Lidhaut, Augenwinkel und Schatten bleiben am Schädel.
+ vec3 eyeball(vec2 q,vec2 size,vec2 center,vec2 scale,vec3 original){
+  float radius=scale.x*1.08;
+  vec2 origin=center+vec2(0.,-.19*scale.y);
+  vec2 xy=(q-origin)/radius;
+  float z=sqrt(max(0.,1.-dot(xy,xy)));
+  vec2 s=sin(gaze),c=cos(gaze);
+  float d=xy.y*s.y+z*c.y;
+  vec3 local=vec3(xy.x*c.x-d*s.x,xy.y*c.y-z*s.y,xy.x*s.x+d*c.x);
+  float r=length(local.xy);
+  // Die Fotovorlage zeigt nur einen Ausschnitt der Iris. Den verdeckten
+  // Rand radial aus dem sichtbaren Ring ergänzen, ohne Lidtextur mitzudrehen.
+  vec2 texel=local.xy*radius;
+  float hidden=1.-smoothstep(-.74,-.45,texel.y/scale.y);
+  vec3 iris=texture(face,(origin+texel)/size).rgb;
+  vec2 mirror=vec2(texel.x,min(abs(texel.y),1.04*scale.y));
+  iris=mix(iris,.72*texture(face,(origin+mirror)/size).rgb,hidden);
+  float border=length(xy);
+  vec2 samplePoint=vec2(.08*xy.x*scale.x,.13*scale.y+.23*(q.y-center.y));
+  vec2 offset=vec2(.53*scale.x,0.);
+  vec3 one=texture(face,(center+samplePoint-offset)/size).rgb;
+  vec3 two=texture(face,(center+samplePoint+offset)/size).rgb;
+  vec3 white=mix(one,two,smoothstep(-.42,.42,xy.x));
+  white=mix(white*(.71+.28*z),original,smoothstep(.35,.47,border));
+  float irisMask=1.-smoothstep(.335,.39,r);
+  vec3 globe=mix(white,iris*(.93+.18*z),irisMask);
+  // Kleiner ortsfester Reflex der Lichtquelle auf der Hornhaut.
+  vec2 light=(xy-vec2(.085,-.075))*vec2(17.,22.);
+  globe+=vec3(.18,.16,.12)*exp(-dot(light,light));
+  return globe;
+ }
  vec4 skinAt(vec2 size){
   vec4 original=texture(face,uv);
   vec2 q=uv*size;
@@ -57,9 +89,12 @@ async function createHead(canvas,overlay){
   float slope=(left?lids.z:lids.w)*p.x;
   float top=.39+slope-1.42*arch, bottom=.39+slope+.60*arch;
   float aperture=smoothstep(-.09,.12,min(p.y-top,bottom-p.y))*smoothstep(0.,.17,arch);
-  vec2 shift=gaze*vec2(.19,.28)*scale;
-  vec4 iris=texture(face,uv-shift/size);
-  vec4 eye=mix(original,iris,aperture);
+  vec4 eye=original;
+  if(aperture>0.&&blink<1.){
+   vec3 ball=eyeball(q,size,center,scale,original.rgb);
+   float shadow=.74+.26*smoothstep(0.,.42,p.y-top);
+   eye.rgb=mix(original.rgb,ball*shadow,aperture);
+  }
   float closing=blink*arch;
   float lid=top+closing*1.76;
   float lower=bottom-closing*.26;
@@ -448,7 +483,9 @@ async function createHead(canvas,overlay){
   }
   eyeRegion(uniforms.eyeLeft,bindings.f1,eyeL,isNora?202:476,isNora?249:396)
   eyeRegion(uniforms.eyeRight,bindings.f2,eyeR,isNora?308:647,isNora?249:396)
-  gl.uniform2f(uniforms.gaze,p.lookX,p.lookY)
+  // Kleine Gegenrotation hält den Blick bei Kopfbewegungen vorn.
+  gl.uniform2f(uniforms.gaze,clamp(.24*p.lookX-.65*yaw,-.29,.29),
+   clamp(.145*p.lookY-.55*pitch,-.18,.18))
   gl.uniform4f(uniforms.lids,p.blink*eyeL.strength/100,p.blink*eyeR.strength/100,
    .1+eyeL.slope/100,-.1+eyeR.slope/100)
   gl.uniform1i(uniforms.nora,+isNora)

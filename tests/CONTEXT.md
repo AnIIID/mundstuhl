@@ -1,5 +1,6 @@
 # Browserprüfungen
 
+- ghoul-blick.mjs nutzt ein Testvideo statt der Kamera. qwen-abgleich.mjs braucht Qwen und das lokale CTC-Modell. Beide wie bildrig.mjs starten.
 - ghoul-haut.mjs prüft Wangenregler und Nachbarspannung im Porträt und Relief. node tests/hautmechanik.mjs prüft den Hautzug, mit --clips auch den lokalen Ghoul-Export.
 
 - Mit browser-script --acc --new ausführen. tonnetz-test.mjs braucht _tools/pred-a.txt aus synchron.py.

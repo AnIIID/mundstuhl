@@ -319,7 +319,10 @@ function paint(t=media?.currentTime||0,eyeTime=t){
   Object.assign(p,active.gestures[i])
   sampleHead(p,active.gestures,t)
  }
- if(eyeTime!==t)Object.assign(p,eyePose(eyeTime))
+ if(eyeTime!==t)p.blink=eyePose(eyeTime).blink
+ // Die Blickrichtung des Sprechers ist kein Ziel im Raum des Betrachters.
+ p.lookX=gazeTarget.x
+ p.lookY=gazeTarget.y
  if(editing){
   for(const [key] of controls)p[key]=0
   p.corner=0
@@ -632,6 +635,7 @@ async function init(){
  configure()
  configureRig()
  configureEyes()
+ configureTracking()
  configureLayout()
  configureVoices()
  showCorpus()
@@ -871,11 +875,85 @@ function blinkAt(ms,eyes,test=false){
   sampleBlink(now-last,eyes),sampleBlink(now+cycle-last,eyes))
 }
 function eyePose(t){
- const phase=t%9.4
- const blink=blinkAt(t*1000,eyeProfiles[+isNora])
- const glance=(a,b)=>clamp((phase-a)*12)*clamp((b-phase)*10)
- return {blink,lookX:.16*Math.sin(3*t)+.58*glance(.52,1.42)-.75*glance(3.21,4.82)+.48*glance(6.6,7.37),
-  lookY:.14*Math.sin(2*t)+.48*glance(1.33,1.94)-.38*glance(5.1,6.12)}
+ return {blink:blinkAt(t*1000,eyeProfiles[+isNora]),lookX:0,lookY:0}
+}
+
+const gazeTarget={x:0,y:0}
+function trackPosition(face){
+ // Frontkamera spiegeln. Iriszentren sind das Blickziel, nicht die
+ // Blickrichtung der aufgenommenen Person.
+ const a=face?.[468]??face?.[33],b=face?.[473]??face?.[263]
+ if(!a||!b||!Number.isFinite(a.x+a.y+b.x+b.y)||Math.abs(b.x-a.x)<.035)return null
+ const dead=v=>Math.sign(v)*clamp((Math.abs(v)-.025)/.32)
+ return {x:dead(.5-(a.x+b.x)/2),y:dead((a.y+b.y)/2-.44)}
+}
+function configureTracking(){
+ const button=$('#trackEyes'),info=$('#gazeState')
+ let session=null
+ function stop(message='Kamera aus · Blick nach vorn.'){
+  const current=session
+  session=null
+  if(current){
+   clearTimeout(current.timer)
+   for(const track of current.stream?.getTracks()||[])track.stop()
+   current.video.srcObject=null
+  }
+  gazeTarget.x=gazeTarget.y=0
+  pressed(button,false)
+  button.textContent='Mit Kamera folgen'
+  info.textContent=message
+  if(media?.paused)paint()
+ }
+ function sample(current,tracker){
+  if(current!==session)return
+  try{
+   const video=current.video
+   const face=video.readyState>=2?tracker.detect(video).faceLandmarks[0]:null
+   const target=trackPosition(face)
+   const status=target?'Kamera an · Folgt Deiner Augenposition lokal.':'Kamera an · Keine Augen erkannt. Blick nach vorn.'
+   if(info.textContent!==status)info.textContent=status
+   let moved=false
+   for(const key of ['x','y']){
+    const d=(target?.[key]||0)-gazeTarget[key]
+    if(Math.abs(d)<.003)continue
+    gazeTarget[key]+=d*.36
+    moved=true
+   }
+   // Die laufende Augenuhr malt schon mit der aktuellen Lidstellung.
+   if(moved&&media?.paused&&!idleTimer&&!editing&&!lidTest)paint()
+   current.timer=setTimeout(()=>sample(current,tracker),80)
+  }catch{stop('Erkennung unterbrochen · Kamera aus.')}
+ }
+ button.onclick=async()=>{
+  if(session)return stop()
+  const video=document.createElement('video')
+  video.muted=video.playsInline=true
+  const current=session={video}
+  pressed(button,true)
+  button.textContent='Kamera ausschalten'
+  info.textContent='Lokale Erkennung wird vorbereitet …'
+  try{
+   // Nur die lokale Installation verwenden, auch wenn der Videoimport
+   // für ein anderes Video bereits ein Modell vom CDN geladen hat.
+   const {tracker}=await (localTracker??=openTracker(false,true).catch(e=>{localTracker=null;throw e}))
+   if(current!==session)return
+   info.textContent='Warte auf Kamerafreigabe …'
+   const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:480},height:{ideal:360}},audio:false})
+   if(current!==session){stream.getTracks().forEach(t=>t.stop());return}
+   current.stream=stream
+   for(const track of stream.getVideoTracks())track.onended=()=>{
+    if(current===session)stop('Kameraverbindung beendet.')
+   }
+   video.srcObject=stream
+   await video.play()
+   sample(current,tracker)
+  }catch(e){
+   if(current===session)stop(e.name==='NotAllowedError'?'Keine Kamerafreigabe · Blick nach vorn.':'Kamera oder lokales Gesichtsmodell nicht verfügbar.')
+  }
+ }
+ let localTracker
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&session)stop()})
+ window.addEventListener('pagehide',()=>{if(session)stop()})
 }
 
 const nodeNames={pin:'Ankerpunkt',joint:'Gelenk',follow:'Folgepunkt'}

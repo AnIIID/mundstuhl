@@ -225,6 +225,9 @@ section{container-type:inline-size}
 .parameterGroup h2{margin-top:0;border:0;padding:0}
 #reposition{background:var(--fill);margin-top:8px}
 
+#trackEyes{width:100%;background:var(--fill);color:var(--lime)}
+#trackEyes[aria-pressed=true]{color:var(--base);background:var(--lime)}
+#syncOption label{display:flex;align-items:flex-start;gap:6px;cursor:pointer}
 #audition{margin-top:8px;color:var(--lime);background:var(--fill);width:100%}
 
 #figures h1{margin-bottom:16px}
