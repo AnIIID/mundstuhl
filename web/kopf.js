@@ -32,7 +32,8 @@ async function createHead(canvas,overlay){
  uniform sampler2D face;
  uniform float gap;
  uniform sampler2D bodyPlate,fringe;
- uniform vec3 eyes;
+ uniform vec2 gaze;
+ uniform vec4 eyeLeft,eyeRight,lids;
  uniform float chinDelta;
  uniform int plateCount;
  uniform bool nora;
@@ -42,21 +43,21 @@ async function createHead(canvas,overlay){
  vec4 skinAt(vec2 size){
   vec4 original=texture(face,uv);
   vec2 q=uv*size;
-  bool left=q.x<size.x*.5;
-  vec2 center=nora?(left?vec2(202.,249.):vec2(308.,249.)):
-                    (left?vec2(476.,396.):vec2(647.,396.));
-  vec2 local=q-center;
-  vec2 scale=nora?vec2(26.,10.):vec2(39.,14.);
-  vec2 p=local/scale;
+  vec2 a=(q-eyeLeft.xy)/eyeLeft.zw,b=(q-eyeRight.xy)/eyeRight.zw;
+  bool left=dot(a,a)<dot(b,b);
+  vec4 region=left?eyeLeft:eyeRight;
+  vec2 center=region.xy,scale=region.zw;
+  vec2 p=left?a:b;
+  float blink=left?lids.x:lids.y;
   if(abs(p.x)>1.1||abs(p.y)>1.8)return original;
   float arch=max(0.,1.-p.x*p.x);
-  float slope=(left?.10:-.10)*p.x;
+  float slope=(left?lids.z:lids.w)*p.x;
   float top=.39+slope-1.42*arch, bottom=.39+slope+.60*arch;
   float aperture=smoothstep(-.09,.12,min(p.y-top,bottom-p.y))*smoothstep(0.,.17,arch);
-  vec2 shift=eyes.yz*vec2(.19,.28)*scale;
+  vec2 shift=gaze*vec2(.19,.28)*scale;
   vec4 iris=texture(face,uv-shift/size);
   vec4 eye=mix(original,iris,aperture);
-  float closing=eyes.x*arch;
+  float closing=blink*arch;
   float lid=top+closing*1.76;
   float lower=bottom-closing*.26;
   float upperWeight=smoothstep(top-.65,top-.12,p.y)*(1.-smoothstep(lid-.09,lid+.04,p.y));
@@ -66,7 +67,7 @@ async function createHead(canvas,overlay){
   vec2 below=vec2(q.x,center.y+scale.y*(bottom+.12+max(0.,p.y-lower)*.6));
   vec4 skin=texture(face,above/size);
   skin.rgb*=1.08-.36*smoothstep(.74,1.,fold);
-  float strength=smoothstep(0.,.17,eyes.x)*smoothstep(0.,.18,arch);
+  float strength=smoothstep(0.,.17,blink)*smoothstep(0.,.18,arch);
   eye=mix(eye,texture(face,below/size),lowerWeight*strength);
   eye=mix(eye,skin,upperWeight*strength);
   eye.rgb*=1.-.56*strength*(1.-smoothstep(.0,.15,abs(lid-p.y)));
@@ -171,7 +172,7 @@ async function createHead(canvas,overlay){
  noraBase.src=noraProfile.portrait
  await noraBase.decode()
  const portraitTexture=texture(noraBase)
- const uniforms=Object.fromEntries(['inspect','eyes','chinDelta','nora','bodyPlate','fringe','plateCount'].map(name=>[name,gl.getUniformLocation(program,name)]))
+ const uniforms=Object.fromEntries(['inspect','gaze','eyeLeft','eyeRight','lids','chinDelta','nora','bodyPlate','fringe','plateCount'].map(name=>[name,gl.getUniformLocation(program,name)]))
  gl.uniform1i(uniforms.bodyPlate,1)
  gl.uniform1i(uniforms.fringe,2)
  let plates=[]
@@ -392,7 +393,16 @@ async function createHead(canvas,overlay){
   const neckX=neck[0]+shift('neck',0)/k,neckY=neck[1]+shift('neck',1)/k
   const {roll,yaw,pitch,gap,width,tilt,brow,chin,cheek,corner,round}=p
   const stack=isNora?[]:plates
-  gl.uniform3f(uniforms.eyes,p.blink,p.lookX,p.lookY)
+  const {left:eyeL,right:eyeR}=p.eyes
+  function eyeRegion(uniform,anchor,eye,x,y){
+   if(anchor){x=anchor[0]*k+ox;y=anchor[1]*k+oy}
+   gl.uniform4f(uniform,x+eye.x,y+eye.y,(isNora?26:39)*eye.width/100,(isNora?10:14)*eye.height/100)
+  }
+  eyeRegion(uniforms.eyeLeft,bindings.f1,eyeL,isNora?202:476,isNora?249:396)
+  eyeRegion(uniforms.eyeRight,bindings.f2,eyeR,isNora?308:647,isNora?249:396)
+  gl.uniform2f(uniforms.gaze,p.lookX,p.lookY)
+  gl.uniform4f(uniforms.lids,p.blink*eyeL.strength/100,p.blink*eyeR.strength/100,
+   .1+eyeL.slope/100,-.1+eyeR.slope/100)
   gl.uniform1i(uniforms.nora,+isNora)
   gl.uniform1i(uniforms.plateCount,stack.length)
   gl.activeTexture(gl.TEXTURE2)
@@ -527,7 +537,7 @@ async function createHead(canvas,overlay){
   function grip(id,fallback){
    return bindings[id]?projected(m,bindings[id]):at(fallback)
   }
-  const position=h=>h.id==='neck'&&!(depth&&p.placing)?pivot:grip(h.id,locationOf(h,isNora))
+  const position=h=>h.id==='neck'?pivot:grip(h.id,locationOf(h,isNora))
   pen.lineJoin=pen.lineCap='round'
   function path(points,color,size){
    pen.beginPath()
@@ -540,7 +550,8 @@ async function createHead(canvas,overlay){
    pen.strokeStyle='#151712';pen.lineWidth=1.6*k;pen.stroke()
   }
   const faceEdit=p.showRig&&p.mode==='face',gridEdit=p.showRig&&p.mode==='grid'
-  const pivot=depth?reference(neckX*k+ox,neckY*k+oy,0):[neckX*k+ox,neckY*k+oy]
+  const pivot=depth&&p.placing?grip('neck',[561,691]):
+   depth?reference(neckX*k+ox,neckY*k+oy,0):[neckX*k+ox,neckY*k+oy]
   function register(handle,[x,y]){
    const {id,label}=handle
    render.targets.push({id,label,x,y})
@@ -580,7 +591,7 @@ async function createHead(canvas,overlay){
    }
   }
   if(layers.rig||p.showRig&&!gridEdit){
-   const jaw=[grip("f0",hinges[0]),at([441,603]),grip("f9",[561,674]),at([682,603]),grip("f3",hinges[1])]
+   const jaw=[grip('f0',hinges[0]),at([441,603]),grip('f9',[561,674]),at([682,603]),grip('f3',hinges[1])]
    path(jaw,'#ffb24a',4)
    for(const j of [0,2,4])dot(jaw[j],'#ffb24a',10)
    const root=fixed.map(([x,y])=>[x*k+ox,y*k+oy])
@@ -588,7 +599,7 @@ async function createHead(canvas,overlay){
    if(!depth)path([root[0],root[2],root[1]],'#fbe5b9',4)
    path([...(depth?[]:[root[2]]),pivot,head,at([561,220])],'#fbe5b9',4)
    path([at([405,418]),head,at([717,418])],'#a7f2ce',4)
-   path([head,grip("f4",[568,481])],'#ff966b',5)
+   path([head,grip('f4',[568,481])],'#ff966b',5)
    for(const q of [...(depth?[]:root),head,pivot])dot(q,'#ffce67',10)
   }
   if(layers.rig||p.showRig||layers.points)p.nodes.forEach((node,index)=>{

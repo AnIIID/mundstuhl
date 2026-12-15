@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Avatarstudio · Mundstuhl</title>
-<link rel="stylesheet" href="studio.css?v=15">
+<link rel="stylesheet" href="studio.css?v=16">
 </head>
 <body>
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -59,6 +59,24 @@
    <label>Ohr rechts <output></output><input type="range" id="earRight" min="-100" max="100" value="0"></label>
    <small>Ohren im Bild einzeln abstellen. Unter Rig → Gesicht kannst Du Ohrspitze und Läppchen ziehen.</small>
   </div>
+  <details id="eyeTuning" class="block">
+   <summary>Augen feinjustieren</summary>
+   <div class="switchBar" role="group" aria-label="Lidvorschau">
+    <button id="blinkTest" aria-pressed="false">Blinzeln</button>
+    <button id="holdLids" aria-pressed="false">Geschlossen</button>
+   </div>
+   <small>Die Vorschau pausiert den Ton. Erneut klicken oder abspielen beendet sie.</small>
+   <div class="switchBar" role="group" aria-label="Auge im Bild">
+    <button id="eyeLeft" aria-pressed="true">Bildlinks</button>
+    <button id="eyeRight" aria-pressed="false">Bildrechts</button>
+   </div>
+   <div id="lidControls"></div>
+   <small>Die Mitte folgt dem Augenanker im Rig. Mit ↔ und ↕ korrigierst Du die Lage der Lider.</small>
+   <h2>Blinzelrhythmus</h2>
+   <div id="timingControls"></div>
+   <label><input id="doubleBlink" type="checkbox" checked> Doppelblinzeln</label>
+   <button id="resetEyes">Beide Augen zurücksetzen</button>
+  </details>
   <div id="recordings" class="block"><h2>Aufnahmen</h2>
   <nav id="takes"></nav>
   <button id="import"><svg><use href="#upload"/></svg>Video laden</button>
@@ -194,10 +212,10 @@
 <script src="../daten/lautdaten.js"></script>
 <script src="nora.js"></script>
 <script src="laute.js"></script>
-<script src="kopf.js?v=15"></script>
+<script src="kopf.js?v=16"></script>
 <script src="spur.js"></script>
 <script src="live.js"></script>
 <script src="qwen.js?v=14"></script>
-<script src="studio.js?v=15"></script>
+<script src="studio.js?v=16"></script>
 </body>
 </html>

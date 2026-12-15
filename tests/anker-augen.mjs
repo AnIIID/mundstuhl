@@ -1,7 +1,7 @@
 // browser-script --acc --new --front. Änderungen bleiben im Wegwerf-Tab.
 import assert from 'node:assert/strict'
 const base=process.env.MUNDSTUHL_URL||'http://127.0.0.1:8775/'
-export default async ({cdp,goto,eval:ev,sleep,click,press})=>{
+export default async ({cdp,goto,eval:ev,sleep,click})=>{
  await cdp('Emulation.setDeviceMetricsOverride',{width:1450,height:950,deviceScaleFactor:1,mobile:false})
  await cdp('Page.addScriptToEvaluateOnNewDocument',{source:"Object.defineProperty(window,'localStorage',{value:sessionStorage})"})
  async function load(){
@@ -65,6 +65,73 @@ export default async ({cdp,goto,eval:ev,sleep,click,press})=>{
  const saved=await snapshot()
  await load()
  assert.deepEqual(await snapshot(),saved)
+ await click('#rigTab')
+ await click('#tuneEyes')
+ assert.ok(await ev("$('#eyeTuning').open"))
+ const slide=(key,value)=>ev(`(()=>{const input=$('#lid-${key}');input.value=${value};input.dispatchEvent(new Event('input'))})()`)
+ for(const name of ['ghoul','nora']){
+  await click('#'+name)
+  await click('#editTab')
+  await click('#eyeLeft')
+  await ev('window.openEyes=pixels();void 0')
+  await click('#holdLids')
+  const delta=()=>ev('diff(openEyes,pixels())')
+  const both=await delta()
+  assert.ok(both.left>250&&both.total-both.left>250,JSON.stringify(both))
+  await slide('strength',0)
+  const right=await delta()
+  assert.equal(right.left,0)
+  assert.equal(right.total,both.total-both.left)
+  await click('#eyeRight')
+  await slide('strength',0)
+  assert.equal((await delta()).total,0)
+  await click('#eyeLeft')
+  await slide('strength',100)
+  const left=await delta()
+  assert.equal(left.left,left.total)
+  await ev('window.before=pixels();void 0')
+  for(const key of ['x','y','width','height','slope']){
+   await slide(key,{x:2,y:-2,width:106,height:95,slope:-9}[key])
+   const impact=await ev('diff(before,pixels())')
+   assert.ok(impact.total>100&&impact.left===impact.total,JSON.stringify({key,impact}))
+   await ev('window.before=pixels();void 0')
+  }
+  await slide('hold',100)
+  await slide('close',120)
+  await slide('open',200)
+  const rhythm=await ev('[1.26,1.32,1.42,1.52,5.23].map(t=>eyePose(t).blink)')
+  assert.deepEqual(rhythm,[.5,1,1,.5,1])
+  await click('#doubleBlink')
+  assert.equal(await ev('eyePose(5.23).blink'),0)
+  await slide('rate',0)
+  assert.equal(await ev('eyePose(1.32).blink'),0)
+  await slide('rate',name==='ghoul'?200:100)
+  assert.equal(await ev('eyePose('+(name==='ghoul'?.66:1.32)+').blink'),1)
+  await click('#blinkTest')
+  assert.equal(await ev('lidTest'),'blink')
+  await click('#holdLids')
+  await ev('jump(0);void 0')
+  assert.equal(await ev('lidTest'),'')
+  await click('#editTab')
+  await click('#placeAnchor')
+  await move(await point('f1'),-23,12)
+  await click('#holdLids')
+  const center=await delta()
+  assert.ok(center.x<left.x-10,JSON.stringify({left,center}))
+  report[name].eyes={left,right,center,rhythm}
+ }
+ const profiles=await ev('eyeProfiles')
+ await load()
+ assert.deepEqual(await ev('eyeProfiles'),profiles)
+ await click('#eyeTuning summary')
+ await click('#resetEyes')
+ assert.ok(await ev('eyeProfiles[0].right.strength===100&&eyeProfiles[1].right.strength===0'))
+ await click('#holdLids')
+ await ev('media.muted=true;void 0')
+ const pos=await ev('(()=>{const r=play.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()')
+ await move(pos)
+ await sleep(500)
+ assert.ok(await ev('!lidTest&&!media.paused&&media.currentTime>0'))
  return report
 }
 function screenPoint(id){

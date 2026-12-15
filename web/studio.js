@@ -50,13 +50,13 @@ function notice(message,error=false){
 }
 function selectAvatar(value){
  const changed=isNora!==value
- if(changed)configureRig.end()
+ if(changed){endLidTest();configureRig.end()}
  isNora=value
  if(changed)configureRig.end(true)
  pressed($('#ghoul'),!value);pressed($('#nora'),value)
  $('#model').textContent=value?'NO / 02':'GH / 01'
  $('#portrait').classList.toggle('nora',value)
- if(changed){configureView.home();showShape()}
+ if(changed){configureView.home();showShape();showEyes()}
  paint()
 }
 function progress(input){
@@ -230,6 +230,19 @@ function configure(){
    group.className='block parameterGroup'
    group.id=i===7?'eyes':'axes'
    group.append(h)
+   if(i===7){
+    const button=document.createElement('button')
+    button.id='tuneEyes'
+    button.textContent='Feinjustieren'
+    button.onclick=()=>{
+     if(compact.matches)right(false)
+     left(true)
+     $('#eyeTuning').open=true
+     $('#eyeTuning summary').focus()
+     $('#eyeTuning').scrollIntoView({block:'start'})
+    }
+    h.append(button)
+   }
    $('#rigPanel').insertBefore(group,$('#motion'))
   }
   const row=document.createElement('label')
@@ -289,6 +302,11 @@ function paint(t=media?.currentTime||0,eyeTime=t){
   p.corner=0
  }
  for(const [key] of controls)p[key]*=settings[key]
+ p.eyes=eyeProfiles[+isNora]
+ if(lidTest){
+  p.blink=lidTest==='hold'?1:blinkAt(performance.now()-lidStart,p.eyes,true)
+  p.lookX=p.lookY=0
+ }
  p.corner*=settings.tilt
  p.gap=clamp(p.gap,0,24)
  p.width=clamp(p.width,-15,12)
@@ -330,6 +348,7 @@ function clock(t){
  return Math.floor(cs/6000)+':'+(cs%6000/100).toFixed(2).padStart(5,'0')
 }
 function jump(t){
+ endLidTest()
  stopIdle()
  if(editing)configureRig.end()
  if(!media)return
@@ -339,7 +358,7 @@ function jump(t){
  paint(media.currentTime)
 }
 function playing(on){
- if(on)stopIdle()
+ if(on){endLidTest();stopIdle()}
  clearInterval(timer)
  play.setAttribute('aria-label',on?'Pause':'Abspielen')
  $('#play use').setAttribute('href',on?'#pause':'#start')
@@ -374,6 +393,7 @@ document.addEventListener('keydown',e=>{
 })
 
 function activate(take){
+ endLidTest()
  if(editing)configureRig.end()
  if(media){
   media.pause()
@@ -563,6 +583,7 @@ $('#align').onclick=()=>run(async signal=>{
 async function init(){
  configure()
  configureRig()
+ configureEyes()
  configureLayout()
  configureVoices()
  showCorpus()
@@ -695,15 +716,111 @@ function motionMeter(key,label,row){
  }
 }
 
-// Blinzeln und Blick werden pro Bild aus der Medienzeit erzeugt, auch beim Rückwärtsspulen.
+// Das Lid wird in Bildpixeln auf die jeweilige Vorlage kalibriert.
+const lidFields=[
+ ['strength','Lidschluss',0,100,100,'%'],['x','Lage ↔',-22,22,0,'px'],
+ ['y','Lage ↕',-16,16,0,'px'],['width','Breite',60,150,100,'%'],
+ ['height','Höhe',50,170,100,'%'],['slope','Schräglage',-55,55,0,'%']
+]
+const timingFields=[
+ ['rate','Häufigkeit',0,200,100,'%'],['close','Schließen',40,250,85,'ms'],
+ ['hold','Geschlossen',0,200,0,'ms'],['open','Öffnen',50,400,150,'ms']
+]
+function eyeProfile(saved){
+ const read=(fields,data)=>Object.fromEntries(fields.map(([key,,min,max,initial])=>
+  [key,Number.isFinite(data?.[key])?clamp(data[key],min,max):initial]))
+ return {...read(timingFields,saved),double:saved?.double!==false,
+  left:read(lidFields,saved?.left),right:read(lidFields,saved?.right)}
+}
+const eyeProfiles=['ghoul','nora'].map(id=>eyeProfile(readLocal(id+'Eyes',{})))
+let eyeSide='left',lidTest='',lidStart,lidTimer
+function endLidTest(){
+ lidTest=''
+ clearInterval(lidTimer)
+ pressed($('#blinkTest'),false)
+ pressed($('#holdLids'),false)
+}
+function showEyes(){
+ const eyes=eyeProfiles[+isNora]
+ pressed($('#eyeLeft'),eyeSide==='left')
+ pressed($('#eyeRight'),eyeSide==='right')
+ $('#doubleBlink').checked=eyes.double
+ for(const fields of [lidFields,timingFields]){
+  const group=fields===lidFields?eyes[eyeSide]:eyes
+  for(const [key,,min,max,,unit] of fields){
+   const el=$('#lid-'+key)
+   el.value=group[key]
+   el.previousElementSibling.value=el.value+' '+unit
+   el.style.setProperty('--progress',100*(el.value-min)/(max-min)+'%')
+  }
+ }
+}
+function configureEyes(){
+ function update(){
+  saveLocal((isNora?'nora':'ghoul')+'Eyes',eyeProfiles[+isNora])
+  showEyes()
+  paint()
+ }
+ for(const fields of [lidFields,timingFields]){
+  const local=fields===lidFields
+  for(const [key,label,min,max] of fields){
+   const row=document.createElement('label')
+   row.innerHTML=label+'<output></output><input type="range" id="lid-'+key+'" min="'+min+'" max="'+max+'">'
+   row.lastChild.setAttribute('aria-label',label)
+   row.lastChild.oninput=e=>{
+    const eyes=eyeProfiles[+isNora]
+    const group=local?eyes[eyeSide]:eyes
+    group[key]=+e.target.value
+    if(key==='rate'&&lidTest==='blink')lidStart=performance.now()
+    update()
+   }
+   $(local?'#lidControls':'#timingControls').append(row)
+  }
+ }
+ $('#eyeLeft').onclick=()=>{eyeSide='left';showEyes()}
+ $('#eyeRight').onclick=()=>{eyeSide='right';showEyes()}
+ $('#doubleBlink').onchange=e=>{eyeProfiles[+isNora].double=e.target.checked;update()}
+ $('#resetEyes').onclick=()=>{eyeProfiles[+isNora]=eyeProfile();update()}
+ function test(kind){
+  const done=kind===lidTest
+  endLidTest()
+  if(!done){
+   media?.pause()
+   stopIdle()
+   lidTest=kind
+   pressed($(kind==='hold'?'#holdLids':'#blinkTest'),true)
+   lidStart=performance.now()
+   if(kind==='blink')lidTimer=setInterval(()=>paint(),32)
+  }else if(!media?.currentTime||media.ended)startIdle()
+  paint()
+ }
+ $('#blinkTest').onclick=()=>test('blink')
+ $('#holdLids').onclick=()=>test('hold')
+ $('#eyeTuning').ontoggle=e=>{if(!e.target.open&&lidTest)test(lidTest)}
+ showEyes()
+}
+function sampleBlink(ms,eyes){
+ const s=clamp(ms<0?1+ms/eyes.close:1-Math.max(0,ms-eyes.hold)/eyes.open)
+ return s*s*(3-2*s)
+}
+// Die Medienzeit bestimmt auch beim Rückwärtsspulen die gleiche Lidstellung.
+// Der Abstand der beiden Schläge lässt Zeit zum vollständigen Öffnen.
+function blinkAt(ms,eyes,test=false){
+ const rate=eyes.rate/100
+ if(!rate)return 0
+ const cycle=9400/rate
+ const first=4760/rate
+ const second=first+Math.max(320,eyes.close+eyes.hold+eyes.open+50)
+ const now=(ms+(test?first-eyes.close-120:0))%cycle
+ // Auch der Ausklang eines langen Schlags am Ende des Zyklus zählt.
+ const last=8350/rate
+ return Math.max(sampleBlink(now-1320/rate,eyes),sampleBlink(now-first,eyes),
+  eyes.double?sampleBlink(now-second,eyes):0,
+  sampleBlink(now-last,eyes),sampleBlink(now+cycle-last,eyes))
+}
 function eyePose(t){
  const phase=t%9.4
- let blink=0
- for(const time of [1.32,4.76,5.08,8.35]){
-  const d=phase-time
-  const s=clamp(1-Math.abs(d)/(d<0?.085:.15))
-  blink=Math.max(blink,s*s*(3-2*s))
- }
+ const blink=blinkAt(t*1000,eyeProfiles[+isNora])
  const glance=(a,b)=>clamp((phase-a)*12)*clamp((b-phase)*10)
  return {blink,lookX:.16*Math.sin(3*t)+.58*glance(.52,1.42)-.75*glance(3.21,4.82)+.48*glance(6.6,7.37),
   lookY:.14*Math.sin(2*t)+.48*glance(1.33,1.94)-.38*glance(5.1,6.12)}
@@ -1003,7 +1120,7 @@ function stopIdle(){
 }
 function startIdle(){
  stopIdle()
- if(!$('#idle').checked||!media?.paused||preview||editing)return
+ if(lidTest||!$('#idle').checked||!media?.paused||preview||editing)return
  const origin=performance.now()+900
  idleTimer=setInterval(()=>{
   if(!media.paused||editing||preview)return stopIdle()

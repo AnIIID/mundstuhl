@@ -16,3 +16,5 @@
 
 - qwen.js verwendet die Web-Audio-Uhr und gepufferte PCM-Blöcke. Geschätzte Buchstabenanker nach Stream-Ende auf den hörbaren Abschnitt skalieren.
 - Porträt und Relief verwenden dieselben verformten Knoten. Die Reliefkamera folgt nach den Rig-Korrekturen. Ohrseiten sind Bildseiten. Beim Ziehen Zoom und Kameraprojektion zurückrechnen.
+- Frei versetzte Anker speichern u/v im gemeinsamen Modellraum. Beim Treffen im Relief die sichtbare Dreiecksfläche zurückprojizieren. Die Korrektur dx/dy bleibt in Porträtpixeln.
+- Augenanker f1/f2 verschieben die Lidmasken. Feinversatz in Bildpixeln, Seiten aus Bildsicht. Nur die Vorschau übersteuert den Lidwert ohne Medienzeit.

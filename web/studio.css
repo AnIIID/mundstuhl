@@ -209,10 +209,16 @@ section{container-type:inline-size}
 #audition{margin-top:8px;color:var(--lime);background:var(--fill);width:100%}
 
 #figures h1{margin-bottom:16px}
-#camera label,#shape label{display:block;font-size:13px;margin:12px 0 0}
-#camera output,#shape output{float:right;font:var(--mono);color:#82dece}
+#camera label,#shape label,#eyeTuning label{display:block;font-size:13px;margin:12px 0 0}
+#camera output,#shape output,#eyeTuning output{float:right;font:var(--mono);color:#82dece}
 #shape h2,#camera h2{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;gap:4px;flex-wrap:wrap}
 #shapeReset,#frontView{font:12px 'Segoe UI',sans-serif;letter-spacing:0;padding:4px;color:#c5cbc6}
+#eyes h2{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
+#tuneEyes{font-size:12px;padding:4px 6px;background:var(--fill);color:#82dece;letter-spacing:0}
+#eyeTuning summary{padding:5px 0;cursor:pointer;font-weight:600}
+#eyeTuning h2{border-top:1px solid var(--line);padding-top:14px;margin-top:12px}
+#eyeTuning input[type=range]{margin-top:3px}
+#resetEyes{margin:12px 0 2px;background:var(--fill);font-size:13px;width:100%}
 #camera{padding-top:2px}
 #camera[hidden]+.grip{display:none}
 #viewTools,#magnify{position:absolute;display:flex;align-items:center;padding:3px;gap:2px;border-radius:10px;background:#141816f0;border:1px solid #444d47}
