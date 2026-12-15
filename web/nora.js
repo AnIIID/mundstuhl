@@ -75,7 +75,13 @@ async function createNora(canvas,profile){
  gl.activeTexture(gl.TEXTURE1)
  upload(1,samples[0].xy)
  const target=new Float32Array(samples[0].xy.length)
- return (cues,t,strength,{opening=1,spread=1,chinGain=1,cheekGain=1}={})=>{
+ function draw(best){
+  upload(0,target)
+  upload(2,best.xy)
+  gl.bindTexture(gl.TEXTURE_2D,best.tex)
+  gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0)
+ }
+ function speak(cues,t,strength,{opening=1,spread=1,chinGain=1,cheekGain=1}={}){
   const weights=new Float32Array(shapes.length)
   for(let j=-2;j<=2;j++){
    const code=cues.findLast(([start])=>start<=t+j*.04+1e-6)?.[1]??'X'
@@ -105,9 +111,35 @@ async function createNora(canvas,profile){
    target[i]+=fade*(spread-1)*(target[i]-profile.center[0])
    target[i+1]+=fade*(opening-1)*(target[i+1]-profile.center[1])
   }
-  upload(0,target)
-  upload(2,best.xy)
-  gl.bindTexture(gl.TEXTURE_2D,best.tex)
-  gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0)
+  draw(best)
  }
+
+ // Stetige Geometrie zwischen Ruhe, B, D und maximaler Öffnung.
+ // Nur eine Mundtextur je Bild. Keine Augenbewegung aus den Sprachfotos übernehmen.
+ const rest=samples[0], wide=samples.reduce((a,b)=>a.gap>b.gap?a:b)
+ const stops=[rest,shapes[profile.codes.indexOf('B')],shapes[profile.codes.indexOf('D')],wide]
+ const unit=v=>Math.max(0,Math.min(1,v))
+ speak.transfer=({gap,width,brow=0,tilt=0})=>{
+  gap=Math.max(0,Math.min(wide.gap,gap))
+  width=Math.max(rest.width-15,Math.min(rest.width+12,width))
+  const next=stops.findIndex((s,i)=>i>0&&gap<=s.gap)
+  const a=stops[next-1],b=stops[next],f=unit((gap-a.gap)/(b.gap-a.gap))
+  const spread=width/(a.width+f*(b.width-a.width))-1
+  const score=s=>(gap-s.gap)**2+.12*(width-s.width)**2
+  const best=gap<1.6?rest:samples.reduce((p,q)=>score(p)<=score(q)?p:q)
+  for(let i=0;i<target.length;i+=2){
+   const x=rest.xy[i]-profile.center[0],y=rest.xy[i+1]-profile.center[1]
+   const lower=unit((y+85)/50)
+   const lips=unit((1.65-Math.hypot(x/64,y/46))/.8)
+   const forehead=Math.exp(-((y+151)**2/580+x*x/10500))
+   for(let j=i;j<=i+1;j++){
+    const pose=a.xy[j]+f*(b.xy[j]-a.xy[j])
+    target[j]=rest.xy[j]+lower*(pose-rest.xy[j])
+   }
+   target[i]+=lips*spread*x
+   target[i+1]+=lips*tilt*x/43-forehead*brow
+  }
+  draw(best)
+ }
+ return speak
 }
