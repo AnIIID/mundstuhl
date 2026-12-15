@@ -354,5 +354,13 @@ async function load() {
   $('take').replaceChildren(...takes.map((take,i)=>new Option(take.label,i)))
   $('take').onchange=()=>activate(+$('take').value)
   await activate(0)
+  // Eine Vergleichsstelle teilen, ohne beim Öffnen Ton zu starten.
+  const params=new URLSearchParams(location.search)
+  const tempo=Number(params.get('tempo'))
+  const speed=Array.from($('speed').options).find(o=>+o.value===tempo)
+  if (speed) {speed.selected=true;$('speed').onchange()}
+  if (params.get('nah')==='1') $('closeup').click()
+  const time=Number(params.get('zeit'))
+  if (time>0 && Number.isFinite(time)) jump(time)
 }
 load().catch(e=>{notice(e.message);console.error(e)})
