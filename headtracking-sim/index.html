@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kopftracking · Fenster in 3D</title><link rel="icon" href="data:,">
+<style>
+:root{font-family:Arial,Helvetica,sans-serif;color:#252725;background:#efefed;accent-color:#a9541b;color-scheme:light}
+*{box-sizing:border-box}body{margin:0}::selection{background:#edc4a6;color:#252725}button,input,select{font:inherit}
+header{padding:20px 28px;display:flex;gap:20px;justify-content:space-between;align-items:center;border-bottom:1px solid #c5c9c0}
+h1{font-size:22px;letter-spacing:-.025em;margin:0}header p{font-size:14px;margin:6px 0 0;color:#535b4f}
+main{padding:20px 28px 24px}.toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+button,select{border:1px solid #aab0a4;border-radius:5px;padding:11px 14px;color:#30372d;background:#f9faf6;min-height:44px;cursor:pointer}
+button:hover,select:hover{background:#e0e6d9}button.primary{background:#9d4a13;color:#fff;border-color:#9d4a13}button.primary:hover{background:#7d390d}
+button:disabled{opacity:.5;cursor:default}button[aria-pressed="true"]{background:#dce5d0;border-color:#536a39}
+:focus-visible{outline:3px solid #a9541b;outline-offset:3px}
+#stage{height:min(68vh,760px);min-height:320px;position:relative;background:#bfc8b4;border:10px solid #30372d;box-shadow:0 10px 26px #25301e25;overflow:hidden;touch-action:none}
+canvas{display:block;width:100%;height:100%}#tip{position:absolute;left:20px;bottom:18px;background:#f4f5eeed;padding:10px 14px;color:#30372d;font-size:14px;pointer-events:none;max-width:calc(100% - 40px)}
+#preview{position:absolute;right:14px;top:14px;width:140px;aspect-ratio:4/3;object-fit:cover;transform:scaleX(-1);border:2px solid #f4f5ee;background:#30372d}
+[hidden]{display:none!important}
+footer{display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;margin-top:18px;font-size:14px;line-height:1.5;color:#535b4f}
+#status{color:#30372d;margin:0 0 7px;min-height:21px}#settings{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+label{display:flex;gap:8px;align-items:center}input[type=range]{width:100px}output{font-variant-numeric:tabular-nums;min-width:38px}
+.note{max-width:66ch;margin:0}.measure{font-variant-numeric:tabular-nums}
+#stage:fullscreen{width:100vw;height:100vh;border-width:10px}#stage:fullscreen #tip{font-size:16px}
+@media(max-width:600px){header{padding:18px}header>span{display:none}main{padding:16px}h1{font-size:20px}#stage{height:56vh;min-height:300px;border-width:6px}#preview{width:90px}#tip{font-size:12px;left:10px;bottom:10px;padding:8px;max-width:calc(100% - 20px)}.toolbar{gap:7px}button,select{font-size:13px;padding:10px}footer{font-size:13px}}
+</style>
+</head>
+<body>
+<header><div><h1>Ein Fenster, das deinen Kopf kennt.</h1><p>Lehn dich zur Seite. Schau hinter den Würfel, in den Tunnel, bis zum Horizont.</p></div><span>3D / PERSPEKTIVTEST</span></header>
+<main>
+<div class="toolbar">
+<button id="webcam" class="primary">Webcam starten</button>
+<button id="center" disabled>Mitte kalibrieren</button>
+<button id="compare" aria-pressed="false">Perspektive einfrieren</button>
+<button id="fullscreen">Vollbild</button>
+<label for="scene">Szene <select id="scene"></select></label>
+<button id="next">Nächste Szene</button>
+</div>
+<p id="status" role="status" aria-live="polite">Mausmodus bereit. Bewege den Zeiger über das Fenster.</p>
+<div id="stage" aria-label="Räumliches Fenster. Mit Maus oder Webcam steuerbar." tabindex="0">
+<div id="tip">Erst Maus testen — dann Webcam starten und gerade vor den Bildschirm setzen.</div>
+<video id="preview" autoplay playsinline muted hidden aria-label="Gespiegelte Webcam-Vorschau"></video>
+</div>
+<footer>
+<div id="settings">
+<label for="gain">Wirkung <input id="gain" type="range" min="0.5" max="3" step="0.1" value="1"><output id="gainValue">1.0×</output></label>
+<label for="width">Bildschirmbreite <input id="width" type="range" min="25" max="100" step="1" value="52"><output id="widthValue">52 cm</output></label>
+<label for="fov">Kamerawinkel <input id="fov" type="range" min="40" max="110" step="1" value="65"><output id="fovValue">65°</output></label>
+<span id="readout" class="measure">x 0 · y 0 · Abstand 65 cm</span>
+</div>
+<p class="note">Für einen Zuschauer. Webcam-Verarbeitung bleibt im Browser; keine Aufzeichnung, kein Upload. Abstand wird über den Irisdurchmesser gemessen; stimmt er nicht, Kamerawinkel anpassen. Wirkung 1.0× ist geometrisch richtig. Für die stärkste Wirkung: Vollbild, ein Auge schließen, langsam seitlich lehnen. Tasten 1–6 oder N wechseln die Szene.</p>
+</footer>
+</main>
+<script src="vendor/three.min.js"></script>
+<script src="fan-model.js?v=20261215a"></script>
+<script src="scenes.js?v=20261215a"></script>
+<script src="app.js?v=20261215a"></script>
+</body></html>
