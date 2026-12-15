@@ -34,7 +34,7 @@ function buildScore(take){
   const first=take.voice&&marks[i-1]?.[1]==='|'
   anchors.push({time,start:first?prev:Math.max(time-.11,(prev+time)/2),entry})
  }
- if(!marks.length)track.textContent='Video ohne Textspur'
+ if(!marks.length)track.textContent=take.label||'Video ohne Textspur'
  const phones=lautRig.phonemes(marks)
  const used=new Set(phones.map(x=>x.code))
  for(const [code,label] of Object.entries(lautRig.labels)){
@@ -99,7 +99,7 @@ function buildScore(take){
    activeCode=code
   }
   $('#current').value=[preview?'Standbild':next?.word.textContent,
-   next?.node.textContent,code?lautRig.labels[code]:'Video',row?.button.lastChild.textContent].filter(Boolean).join(' · ')
+   next?.node.textContent,code?lautRig.labels[code]:take.label||'Video',row?.button.lastChild.textContent].filter(Boolean).join(' · ')
  }
 }
 

@@ -426,30 +426,40 @@ async function createHead(canvas,overlay){
   const left=l[0]+shift('f0',0)/k,right=r[0]+shift('f3',0)/k
   const leftY=l[1]+shift('f0',1)/k,rightY=r[1]+shift('f3',1)/k
   const halfJaw=Math.abs(right-left)/2,jawOffset=(left+right-1133)/2
+  const bones=isNora?null:skullRig(p,neckX,neckY,left,leftY,right,rightY)
+  render.bones=bones
+  const [px,py,pz]=bones?.pivot||[neckX,neckY,0]
+  const [tx,ty,tz]=bones?.top||[px,py,pz]
   function project(v){
    const x=v.u-562,y=v.localY
+   let dz=0
    if(!isNora&&Math.abs(x)<235&&Math.abs(y)<310){
     const lips=smooth((1.55-Math.hypot(x/86,y/58))/.74)
     const aperture=Math.max(0,1-(x/74)**2)
     const lower=y>0||y===0&&v.side>0
     const jaw=smooth((y+5)/66)*smooth((218-y)/112)*smooth((halfJaw-Math.abs(x-jawOffset))/90)
     const axisY=leftY+(rightY-leftY)*unit((v.u-left)/(right-left||1))
-    const jawShift=124*sinJaw+(v.v-axisY)*(cosJaw-1)
+    const radius=v.z-bones.hingeZ
+    const jawShift=radius*sinJaw+(v.v-axisY)*(cosJaw-1)+bones.slideY
+    dz=jaw*(bones.slideZ-(v.v-axisY)*sinJaw+radius*(cosJaw-1))+round*lips*9
     const cheekArea=bell((Math.abs(x)-111)/53,(y+23)/68)
-    v.tx+=x*(width/88-.085*round)*lips+Math.sign(x)*cheek*cheekArea*gap*.20
+    const q=x<0?0:2
+    const cheekX=p.cheeks?.[q]??(Math.sign(x)*gap*.20)
+    const cheekY=p.cheeks?.[q+1]??(gap*.16)
+    v.tx+=x*(width/88-.085*round)*lips+cheek*cheekArea*cheekX+jaw*bones.slideX
     v.ty+=opening*aperture*(lower ? .78 : -.22)*smooth(1-Math.abs(y)/(lower?109:50))+
-     jaw*jawShift+cheekArea*cheek*gap*.16+
+     jaw*jawShift+cheekArea*cheek*cheekY+
      lips*(tilt*x/46-corner*1.4*Math.abs(x)/74)-brow*1.9*bell((Math.abs(x)-94)/67,(y+224)/34)
    }
    const spread=v.auricle*(v.left?earLeft:earRight)/100
    v.tx+=spread*(v.left?-21:21)
-   const z=(v.z+spread*22)*curve/100
-   const dx=v.tx-neckX,dy=v.ty-neckY
-   const a=dx*cy+z*sy
-   const b=dy*cp+(z*cy-dx*sy)*sp
-   v.depth=depth?z+v.mask*((z*cy-dx*sy)*cp-dy*sp-z):0
-   v.x=(v.tx+v.mask*(ca*a-sa*b-dx))*k+ox
-   v.y=(v.ty+v.mask*(sa*a+ca*b-dy))*k+oy
+   const z=(v.z+spread*22+dz)*curve/100
+   const dx=v.tx-px,dy=v.ty-py
+   const a=dx*cy+(z-pz)*sy,d=(z-pz)*cy-dx*sy
+   const b=dy*cp+d*sp
+   v.depth=depth?z+v.mask*(tz+d*cp-dy*sp-z):0
+   v.x=(v.tx+v.mask*(tx+ca*a-sa*b-v.tx))*k+ox
+   v.y=(v.ty+v.mask*(ty+sa*a+ca*b-v.ty))*k+oy
   }
   // Nur bei Änderung des Rigs die Nachbarschaft der Werkzeuge neu suchen.
   const signature=JSON.stringify(p.nodes)
@@ -590,7 +600,34 @@ async function createHead(canvas,overlay){
     else if(!p.showRig&& (layers.net||moved))register(handle,q)
    }
   }
-  if(layers.rig||p.showRig&&!gridEdit){
+  if(layers.rig&&bones&&!p.showRig){
+   const camera=([x,y,z])=>depth?reference(x,y,z):[x,y]
+   const project=q=>camera(bones.head(q))
+   const mint='#96f6da',gold='#ffac64'
+   const neckLine=bones.neck.map(camera)
+   path(neckLine,'#102321bb',15)
+   path(neckLine,mint,5)
+   for(const pos of neckLine)dot(pos,mint,9)
+   for(let axis=0;axis<3;axis++){
+    const ring=Array.from({length:81},(_,i)=>{
+     const x=Math.cos(i*Math.PI/40),y=Math.sin(i*Math.PI/40)
+     return project([561+(axis===1?0:196*x),370+(axis===2?0:239*y),
+      20+(axis===0?0:182*(axis===1?x:y))])
+    })
+    path(ring,'#97ffdf99',3)
+   }
+   for(const [x,y] of [[left,leftY],[right,rightY]]){
+    const hinge=project([x,y,bones.hingeZ])
+    path([hinge,neckLine[2]],mint,4)
+    dot(hinge,mint,11)
+   }
+   const jaw=bones.jaw.map(project),teeth=bones.teeth.map(project)
+   path(jaw,'#321b118c',11)
+   path(jaw,gold,6)
+   path([jaw[2],teeth[1]],gold,4)
+   for(const pt of jaw)dot(pt,gold,7)
+   dot(teeth[0],mint,6);dot(teeth[1],gold,6)
+  }else if(layers.rig||p.showRig&&!gridEdit){
    const jaw=[grip('f0',hinges[0]),at([441,603]),grip('f9',[561,674]),at([682,603]),grip('f3',hinges[1])]
    path(jaw,'#ffb24a',4)
    for(const j of [0,2,4])dot(jaw[j],'#ffb24a',10)

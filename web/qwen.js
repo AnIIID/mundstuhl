@@ -179,6 +179,7 @@ async function speakQwen(text,id,audition=false){
   // Vorläufige Zeichenanker auf die endgültige Audiolänge skalieren.
   take.marks=take.marks.map(([t,c])=>[t*(player.speechEnd||player.duration)/(estimate-.22),c])
   take.cues=[[player.duration,'X']]
+  schaedel.match(take)
   register(take,name+' · '+text)
   if(active===take){
    pressed(take.button,true)

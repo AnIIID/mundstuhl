@@ -200,7 +200,8 @@ function measure(result,w,h){
  const m=result.facialTransformationMatrixes?.[0]?.data
  const yaw=m?Math.atan2(m[8],m[10]):0
  const pitch=m?Math.atan2(-m[9],Math.hypot(m[8],m[10])):0
- return {xy,distance,gap,width,tilt,brow,round,yaw,pitch,roll:Math.atan2(y,x)}
+ return {xy,distance,gap,width,tilt,brow,round,yaw,pitch,roll:Math.atan2(y,x),
+  angle:shape('jawOpen')*.46,side:(shape('jawLeft')-shape('jawRight'))*13,forward:shape('jawForward')*23}
 }
 
 function calibrate(frames){
@@ -212,7 +213,8 @@ function calibrate(frames){
  frames.forEach((f,i)=>{
   if(!f)return
   const smooth=k=>((frames[i-1]||f)[k]+4*f[k]+(frames[i+1]||f)[k])/6
-  f.pose={gap:f.gap<1.6?0:smooth('gap'),width:smooth('width')-width,
+  f.pose={angle:clamp(smooth('angle'),0,.39),side:smooth('side'),forward:smooth('forward'),
+   gap:f.gap<1.6?0:smooth('gap'),width:smooth('width')-width,
    round:smooth('round'),tilt:clamp(smooth('tilt')-tilt,-4,4),brow:clamp((smooth('brow')-brow)*10,-4,7)}
  })
  // Median als Ruhelage. Filter in beide Zeitrichtungen, unabhaengig von der Abspielrichtung.

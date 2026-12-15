@@ -54,7 +54,9 @@ function selectAvatar(value){
  isNora=value
  if(changed)configureRig.end(true)
  pressed($('#ghoul'),!value);pressed($('#nora'),value)
- $('#model').textContent=value?'NO / 02':'GH / 01'
+ $('#model').textContent=value?'NORA':'GHOUL'
+ $('.subtitle').textContent=value?'Archiv · Nora':'Ghoul'
+ document.title='Mundstuhl · '+(value?'Nora':'Ghoul')
  $('#portrait').classList.toggle('nora',value)
  if(changed){configureView.home();showShape();showEyes()}
  paint()
@@ -219,8 +221,13 @@ function configure(){
  $('#rigTab').onclick=()=>tab(false)
  for(const el of document.querySelectorAll('#layers input')){
   layers[el.id]=el.checked
-  el.onchange=()=>{layers[el.id]=el.checked;paint()}
+  el.onchange=()=>{
+   layers[el.id]=el.checked
+   if(el.id==='rig')pressed($('#skeleton'),el.checked)
+   paint()
+  }
  }
+ $('#skeleton').onclick=()=>$('#rig').click()
  let group=$('#controls')
  for(const [i,[key,label]] of controls.entries()){
   if(i===7||i===10){
@@ -296,7 +303,13 @@ function videoPose(data,t){
 }
 function paint(t=media?.currentTime||0,eyeTime=t){
  if(!render||!active)return
- const p=Object.assign(eyePose(eyeTime),preview|| (active.frames?videoPose(active,t):speechPose(active,t)))
+ const source=preview||(active.lab?schaedel.frame(active,t):active.frames?videoPose(active,t):speechPose(active,t))
+ const p=Object.assign(eyePose(eyeTime),source)
+ if(!preview&&!isNora&&active.gestures){
+  const i=clamp(Math.floor(t*25+.00001),0,active.gestures.length-1)
+  Object.assign(p,active.gestures[i])
+ }
+ if(eyeTime!==t)Object.assign(p,eyePose(eyeTime))
  if(editing){
   for(const [key] of controls)p[key]=0
   p.corner=0
@@ -310,7 +323,10 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  p.corner*=settings.tilt
  p.gap=clamp(p.gap,0,24)
  p.width=clamp(p.width,-15,12)
- p.jawAngle=clamp(p.gap*p.chin*.009,0,.39)
+ const drive=editing||isNora?0:settings.chin
+ p.jawAngle=p.angle==null||isNora?clamp(p.gap*p.chin*.009,0,.39):p.angle*drive
+ p.jawSide=(p.side||0)*drive
+ p.jawForward=(p.forward||0)*drive
  p.nodes=rigs[+isNora]
  p.changes=corrections[+isNora].changes
  p.bindings=corrections[+isNora].bindings
@@ -332,6 +348,7 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  progress(seek)
  $('#clock').value=(active.voice&&!media.completed?'≈ ':'')+clock(t)+' / '+clock(media.duration)
  lastFrame=Math.floor(t*25+.00001)
+ schaedel.cursor(lastFrame,p.jawAngle)
 }
 function previewSound(code){
  if(!media)return
@@ -400,6 +417,8 @@ function activate(take){
   media.onplay=media.onpause=media.onended=media.onseeked=null
  }
  active=take
+ if(!take.gestures)schaedel.match(take)
+ schaedel.sync()
  preview=null
  media=take.media
  playing(false)
@@ -425,12 +444,12 @@ function activate(take){
  score=buildScore(take)
  words.value=take.text||''
  $('#align').hidden=!take.file
- $('#source').textContent=take.frames?take.found+' / '+take.frames.length+' Bilder erkannt · Originalton':
+ $('#source').textContent=take.lab?.B?take.label+' · Originalton':take.frames?take.found+' / '+take.frames.length+' Bilder erkannt · Originalton':
   take.voice?take.voice.name+' · Live · Zeitangaben geschätzt':'Serena · Deutsch · '+clock(media.duration)
- $('#motion').textContent=take.frames?'Kopf und Mimik aus dem Video. Bei Lücken bleibt die Kopfpose erhalten.':
+ $('#motion').textContent=take.lab?'Die Kalibrierung steuert das Gesicht. Skelett zeigt Schädel, Hals, Kiefer und Zahnanker.':take.frames?'Kopf und Mimik aus dem Video. Bei Lücken bleibt die Kopfpose erhalten.':
  take.qwen?'Qwen3-TTS · Zeitmarken geschätzt. Springen ist bis zum geladenen Ton möglich.':
  take.voice?'Beim Fortsetzen oder Ändern des Tempos setzt die Stimme am Wortanfang ein.':
- 'Kopf und Brauen folgen einem synthetischen Rhythmus. „Gesicht“ schaltet die drei Kopfachsen aus.'
+ take.gestures?'Kiefer und Kopf folgen ähnlichen Bewegungen aus der Kalibrierung.':'Kopf und Brauen folgen einem synthetischen Rhythmus.'
  play.disabled=false
  paint()
  notice('Bereit')
@@ -454,7 +473,7 @@ async function run(fn){
  cancelStream()
  const controller=busy=new AbortController()
  media?.pause()
- const locked=document.querySelectorAll('#import,#align,#takes button')
+ const locked=document.querySelectorAll('#import,#align,#takes button,#reference:not(:disabled)')
  locked.forEach(el=>el.disabled=true)
  updateSubmit()
  try{await fn(controller.signal)}
@@ -471,8 +490,15 @@ async function prepare(take,signal){
  const el=document.createElement(video?'video':'audio')
  el.preload='auto'
  el.playsInline=true
- const url=take.file?URL.createObjectURL(take.file):null
+ let url=take.file?URL.createObjectURL(take.file):null
  try{
+  // Der lokale HTTP-Server liefert keine Bytebereiche. Die kurzen Ausschnitte
+  // als Blob laden, damit der Browser auch vor dem ersten Start spulen kann.
+  if(take.url){
+   const response=await fetch(take.url,{signal})
+   if(!response.ok)throw Error('Laborton fehlt. Studioexport erneuern.')
+   url=URL.createObjectURL(await response.blob())
+  }
   el.src=url||(video?'../lehrer/morgen.mp4':'data:audio/wav;base64,'+take.wav)
   await wait(el,'loadeddata',signal)
   if(!Number.isFinite(el.duration)||!el.duration)throw Error('Keine gültige Laufzeit.')
@@ -590,8 +616,9 @@ async function init(){
  lautRig.loadProfiles()
  render=await createHead($('#face'),$('#overlay'))
  configurePlates()
- register({...paarTest[0]},'Guten Morgen').click()
- register({...paarTest[1]},'Wir probieren')
+ await schaedel.load()
+ register({...paarTest[0],lab:schaedel.sentences[0]},'Guten Morgen').click()
+ register({...paarTest[1],lab:schaedel.sentences[1]},'Wir probieren')
  register({...paarTest[0],demo:true},'Video · Guten Morgen')
 }
 

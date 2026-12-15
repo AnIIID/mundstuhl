@@ -236,3 +236,21 @@ section{container-type:inline-size}
 #model,#hz{pointer-events:none}
 @container(max-width:580px){#viewHint{display:none}}
 @container(max-width:350px){#model,#hz{display:none}}
+
+#labor select{width:100%;padding:10px}
+#driveSource{display:block;color:var(--muted);font-size:12px;margin-top:12px}
+#driverMode{margin-top:5px}
+#labInfo{color:#a7e7d4;margin:9px 0 4px}
+#credits,footer summary{color:var(--muted);font-size:12px}
+#credits a{padding:4px 0}
+#skeleton[aria-pressed=true]{color:#ffbd80;background:#473422}
+@media(max-width:450px){#viewTools button{padding-inline:9px}}
+
+#gapChart{font:var(--mono);color:var(--muted);margin:7px 0}
+#gapChart span{margin-left:10px;color:#96f6da}
+#gapChart span+span{color:#ffac64}
+#labFrame{float:right;color:#eef6eb}
+#gapChart svg{display:block;width:100%;height:44px;background:#121715;cursor:pointer;margin-top:5px}
+#gapChart path{stroke:#96f6da;stroke-width:1.5;vector-effect:non-scaling-stroke}
+#gapChart #audioGap{stroke:#ffac64}
+#gapChart #playhead{stroke:white}
