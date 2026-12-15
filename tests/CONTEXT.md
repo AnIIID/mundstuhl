@@ -8,6 +8,7 @@
 - bewegung-video.mjs schreibt mit FFmpeg nach ergebnis/vergleich/. Für Lautprofile MUNDSTUHL_LIQUID=1 setzen.
 - bildrig.mjs mit --acc --new --front ausführen. Er leitet localStorage im Test-Tab auf sessionStorage um und prüft Kiefer, Lider, Anfasser, Persistenz und PNG-Reihenfolge.
 - rig-ziehen.mjs wie bildrig.mjs starten. Der Test zieht Punkte im Zoom und vergleicht das WebGL-Bild ohne Overlay.
+- rig-verbinden.mjs wie bildrig.mjs starten. Prüft Drag & Drop, Punktmenü, Verbindung, Rücknahme und die Wirkung eines Gelenks am Kettenende im WebGL-Bild.
 - ghoul-ebenen.py prüft lokal die Anfrage. Nur --send nutzt GEMINI_API_KEY oder GOOGLE_API_KEY und überträgt das Porträt kostenpflichtig an Google. PNG-Ausgabe unter ergebnis/.
 - relief.mjs wie rig-ziehen starten. Prüft Zoom, Tiefenprojektion, Ohrseiten und Mauszug im gedrehten Relief. qwen.mjs benötigt die lokale GPU und testet den Stream ohne Lautsprecherausgabe.
 - anker-augen.mjs wie rig-ziehen starten. Der Test trennt Griff und Hautzug, vergleicht beide Bildhälften ohne Overlay und prüft Blinzelzeiten, Rücknahme und Speicherung.

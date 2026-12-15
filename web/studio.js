@@ -872,7 +872,7 @@ function canConnect(nodes,from,to){
 }
 const rigs=['ghoulRig','noraRig'].map(key=>{
  const saved=readLocal(key,[])
- if(!Array.isArray(saved))return []
+ if(!Array.isArray(saved)||saved.some(n=>!n||!Object.hasOwn(nodeNames,n.kind)))return []
  // Alte Einzelpunkte bleiben gültig. Nur geprüfte Kanten wieder einsetzen.
  const nodes=saved.map(n=>({...n}))
  nodes.forEach(n=>delete n.parent)
@@ -941,8 +941,14 @@ function configureRig(){
   const y=r.top-stage.top+r.height/2+(node.y-overlay.height/2)*scale
   if(x<0||x>stage.width||y<0||y>stage.height)return
   const offset=Math.max(24,22*scale*(isNora?.62:1)+12)
-  grip.style.left=x+(x+offset+12<stage.width?offset:-offset)-12+'px'
-  grip.style.top=y+(y<35?16:-16)-12+'px'
+  // Den Plusgriff bei dicht gesetzten Punkten auf eine freie Seite legen.
+  const dx=x+offset+12<stage.width?offset:-offset,dy=y<35?16:-16
+  const side=[[dx,dy],[dx,-dy],[-dx,dy],[-dx,-dy]].find(([u,v])=>
+   x+u>=12&&x+u<=stage.width-12&&y+v>=12&&y+v<=stage.height-12&&
+   nodes().every(n=>Math.hypot((n.x-node.x)*scale-u,(n.y-node.y)*scale-v)>22))
+  if(!side)return
+  grip.style.left=x+side[0]-12+'px'
+  grip.style.top=y+side[1]-12+'px'
   grip.hidden=false
  }
  function update(save=false){
@@ -1124,7 +1130,7 @@ function configureRig(){
  function connect(){
   const {from,to,x,y,error}=link
   link=null
-  if(error)return notice(error,true)
+  if(error)return error
   if(to!=null)chosen=to
   else if(!inside({x,y})||!addNode('follow',{x,y}))return
   nodes()[chosen].parent=from
@@ -1204,14 +1210,17 @@ function configureRig(){
   return {x:Math.round((e.clientX-r.left-r.width/2)/scale+overlay.width/2),
    y:Math.round((e.clientY-r.top-r.height/2)/scale+overlay.height/2),scale}
  }
- function onRadius(p){
+ function onRadius(p,t){
   const g=render.radiusGrip
-  return g&&Math.hypot(g.x-p.x,g.y-p.y)*p.scale<10
+  if(!g||link)return false
+  const d=Math.hypot(g.x-p.x,g.y-p.y)
+  return d*p.scale<Math.max(10,10*p.scale)&&(!t||d<Math.hypot(t.x-p.x,t.y-p.y))
  }
  function inside(p){
   return p.x>=0&&p.y>=0&&p.x<overlay.width&&p.y<overlay.height
  }
  function hit(p,tolerance,except){
+  if(custom())tolerance=Math.max(tolerance,18*p.scale*(isNora?.62:1))
   let best
   for(const t of render.targets){
    if(except!=null&&t.index===except)continue
@@ -1242,6 +1251,10 @@ function configureRig(){
  }
  overlay.onpointerdown=e=>{
   if(!render?.targets||e.button!==0||drag||e.shiftKey)return
+  if(menu.matches(':popover-open')){
+   e.stopPropagation()
+   return closeMenu()
+  }
   const p=position(e)
   if(!inside(p))return
   const t=hit(p,e.pointerType==='touch'?18:12)
@@ -1262,7 +1275,7 @@ function configureRig(){
    if(link){
     aim(p,t?.index)
     drag={connect:true,before}
-   }else if(!t&&onRadius(p)){
+   }else if(onRadius(p,t)){
     drag={radius:true,node:nodes()[chosen],before}
    }else{
     if(t)chosen=t.index
@@ -1293,7 +1306,7 @@ function configureRig(){
   const p=position(e)
   if(!drag){
    const t=hit(p,12)
-   overlay.style.cursor=e.shiftKey?'grab':link?'crosshair':t?'grab':onRadius(p)?'ns-resize':''
+   overlay.style.cursor=e.shiftKey?'grab':link?'crosshair':onRadius(p,t)?'ns-resize':t?'grab':''
    if(link){
     aim(p,t?.index)
     paint()
@@ -1310,6 +1323,7 @@ function configureRig(){
    if(!drag.moved&&Math.hypot(dx,dy)*p.scale<2)return
    relocate(p)
   }else if(drag.radius){
+   if(Math.hypot(dx,dy)*p.scale<2)return
    node.radius=clamp(Math.round(Math.hypot(node.x-p.x,node.y-p.y)),20,200)
    $('#radius').value=node.radius
    $('#radiusValue').value=node.radius+' px'
@@ -1349,12 +1363,14 @@ function configureRig(){
    else commit(id,before,origin)
    return update()
   }
+  let warning
   if(cancel){
    rigs[+isNora]=before.nodes
    chosen=before.chosen
    link=null
-  }else if(link&&(!grip||moved))connect()
+  }else if(link&&(!grip||moved))warning=connect()
   record(before)
+  if(warning)hint.textContent=warning
  }
  document.addEventListener('keydown',e=>{
   if($('#editPanel').hidden)return

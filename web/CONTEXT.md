@@ -13,7 +13,7 @@
 - live.js nutzt ausschließlich lokale deutsche Browserstimmen. Wortmeldungen führen die geschätzte Zeitleiste nach. Sprünge starten die Stimme am Wortanfang.
 - spur.js zeigt IPA nur für kuratierte Paare. Serena-Aufnahmen nutzen CTC-Buchstabenanker (ß belegt zwei). Live zählt ß als ein Zeichen.
 - Die Halskette bewegt den Ghoul-Kopf über einem festen Körper. Importierte PNG-Platten sind gleich große 4∶5-Vollbilder in der Ghoul-Kadrierung. Kopf und vordere Haare brauchen Alpha.
-- studio.js speichert Griffgrößen und eigene Rig-Punkte pro Browser. Punkte liegen in Porträtpixeln. Nur außerhalb der Wiedergabe darf die separate Augenuhr laufen.
+- studio.js speichert Griffgrößen und Rig-Punkte im Browser. Koordinaten in Porträtpixeln, parent ist ein Index pro Figur. Die separate Augenuhr läuft nur außerhalb der Wiedergabe.
 - kopf.js nutzt gemeinsame Griffe für Anzeige und Trefferprüfung. Korrekturen speichern je Punkt dx/dy in Porträtpixeln für das Ruhebild und zusätzlich für die volle Mundöffnung.
 - Die Lippennaht hat einen gemeinsamen Griff für beide Kanten. Die Halsachse ändert die Rotation, die Schultermarken bleiben fest.
 

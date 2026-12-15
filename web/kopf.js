@@ -17,17 +17,20 @@ async function createHead(canvas,overlay){
  layout(location=1) in vec2 skin;
  layout(location=2) in vec2 inside;
  layout(location=3) in vec2 relief;
+ layout(location=4) in vec2 rigOffset;
+ out vec2 bodyOffset;
  out vec2 surface;
  out vec2 uv,oral;
  void main(){
   gl_Position=vec4((target-0.5)*vec2(2.,-2.),-relief.x/1024.,1.);
   surface=relief;
+  bodyOffset=rigOffset;
   uv=skin;
   oral=inside;
  }`)
  attach(gl.FRAGMENT_SHADER,`
  precision highp float;
- in vec2 uv,oral,surface;
+ in vec2 uv,oral,surface,bodyOffset;
  uniform bool inspect;
  uniform sampler2D face;
  uniform float gap;
@@ -99,7 +102,9 @@ async function createHead(canvas,overlay){
   }
   if(oral.y<0.){
    vec2 size=nora?vec2(512.):vec2(1122.,1402.);
-   vec2 screen=vec2(gl_FragCoord.x,size.y-gl_FragCoord.y);
+   // Der Körper bleibt bei Kopf- und Kieferbewegungen ruhig. Eigene
+   // Gelenke verschieben aber auch die Abtastung der Körperplatte.
+   vec2 screen=vec2(gl_FragCoord.x,size.y-gl_FragCoord.y)-bodyOffset;
    vec4 moving=skinAt(size);
    if(plateCount>0){
     vec4 hair=texture(fringe,uv);
@@ -310,9 +315,10 @@ async function createHead(canvas,overlay){
  const buffer=gl.createBuffer()
  gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer())
- for(let i=0;i<4;i++){
+ const attributes=5
+ for(let i=0;i<attributes;i++){
   gl.enableVertexAttribArray(i)
-  gl.vertexAttribPointer(i,2,gl.FLOAT,false,32,i*8)
+  gl.vertexAttribPointer(i,2,gl.FLOAT,false,attributes*8,i*8)
  }
  let model,stream
  function nearest(values,x){
@@ -368,8 +374,12 @@ async function createHead(canvas,overlay){
   nodes.forEach((node,i)=>{
    if(node.parent!=null)branches[node.parent].push(i)
   })
-  return nodes.map((node,index)=>{
-   if(node.kind==='follow')return []
+  // Beim Ziehen ruht das Rig. Die Gewichte erst bei der ersten
+  // tatsächlichen Drehung oder beim Festhalten eines Ankers berechnen.
+  const cache=[]
+  return index=>{
+   if(cache[index])return cache[index]
+   const node=nodes[index]
    const segments=[]
    function visit(i){
     const a=nodes[i]
@@ -392,8 +402,9 @@ async function createHead(canvas,overlay){
     }
     if(d2<1)nearby.push({v,x,y,weight:smooth(1-Math.sqrt(d2))})
    }
+   cache[index]=nearby
    return nearby
-  })
+  }
  }
  function render(isNora,p,layers){
   const m=models[+isNora]
@@ -403,7 +414,7 @@ async function createHead(canvas,overlay){
    overlay.height=canvas.height=m.h
    gl.viewport(0,0,m.w,m.h)
    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,m.indices,gl.STATIC_DRAW)
-   stream=new Float32Array(m.vertices.length*8)
+   stream=new Float32Array(m.vertices.length*attributes*2)
   }
   const {w,h,k,ox,oy}=m
   const {depth,yaw:orbit,pitch:elevation}=p.view
@@ -490,6 +501,7 @@ async function createHead(canvas,overlay){
    const dx=v.tx-px,dy=v.ty-py
    const a=dx*cy+(z-pz)*sy,d=(z-pz)*cy-dx*sy
    const b=dy*cp+d*sp
+   v.rigX=v.rigY=0
    v.depth=depth?z+v.mask*(tz+d*cp-dy*sp-z):0
    v.x=(v.tx+v.mask*(tx+ca*a-sa*b-v.tx))*k+ox
    v.y=(v.ty+v.mask*(ty+sa*a+ca*b-v.ty))*k+oy
@@ -515,14 +527,16 @@ async function createHead(canvas,overlay){
     const a=rotation(index),base=rotation(parent)
     if(a===base)return
     const c=Math.cos(a)-Math.cos(base),s=Math.sin(a)-Math.sin(base)
-    for(const {v,x,y,weight} of m.effects[index]){
-     v.x+=weight*(c*x-s*y)
-     v.y+=weight*(s*x+c*y)
+    for(const {v,x,y,weight} of m.effects(index)){
+     v.rigX+=weight*(c*x-s*y)
+     v.rigY+=weight*(s*x+c*y)
     }
    })
    p.nodes.forEach(({kind},index)=>{
     if(kind!=='pin')return
-    for(const {v,weight} of m.effects[index]){
+    for(const {v,weight} of m.effects(index)){
+     v.rigX*=1-weight
+     v.rigY*=1-weight
      v.x+=weight*(v.s*w-v.x)
      v.y+=weight*(v.t*h-v.y)
     }
@@ -554,11 +568,18 @@ async function createHead(canvas,overlay){
   }
   let i=0
   for(const v of m.vertices){
+   if(v.rigX||v.rigY){
+    // Am Bildrand weich auslaufen, damit keine offenen Dreiecke entstehen.
+    const fade=smooth(Math.min(v.s*w,(1-v.s)*w,v.t*h,(1-v.t)*h)/(64*k))
+    v.rigX*=fade;v.rigY*=fade
+    v.x+=v.rigX;v.y+=v.rigY
+   }
    if(depth)inspect(v)
    stream[i++]=v.x/w;stream[i++]=v.y/h
    stream[i++]=v.s;stream[i++]=v.t
    stream[i++]=(v.u-562)/74;stream[i++]=v.oral
    stream[i++]=v.depth;stream[i++]=v.edge
+   stream[i++]=v.rigX;stream[i++]=v.rigY
   }
   gl.bufferData(gl.ARRAY_BUFFER,stream,gl.DYNAMIC_DRAW)
   gl.uniform1f(aperture,opening)
@@ -705,16 +726,17 @@ async function createHead(canvas,overlay){
      if(custom&&p.editing){
       const yGrip=y+(y+node.radius+10*k<h?node.radius:-node.radius)
       render.radiusGrip={x,y:yGrip}
-      dot([x,yGrip],c,10)
+      dot([x,yGrip],c,Math.min(10,node.radius/k*.28))
      }
     }
     if(node.kind==='joint'&&!custom){
      const a=rotation(index)
      path([center,[x+.75*node.radius*Math.cos(a),y+.75*node.radius*Math.sin(a)]],c,4)
     }
-    if(custom&&(index===p.chosen||index===link?.to))dot(center,link?.error&&index===link.to?'#ff8b89':'white',23)
-    dot(center,c,custom?18:12)
-    pen.fillStyle='#101311';pen.font='bold '+((custom?21:15)*k)+'px sans-serif'
+    const radius=custom?Math.min(18,node.radius/k*.55):12
+    if(custom&&(index===p.chosen||index===link?.to))dot(center,link?.error&&index===link.to?'#ff8b89':'white',radius+4)
+    dot(center,c,radius)
+    pen.fillStyle='#101311';pen.font='bold '+(radius*1.2*k)+'px sans-serif'
     pen.textAlign='center';pen.textBaseline='middle';pen.fillText(index+1,x,y)
    })
   }
