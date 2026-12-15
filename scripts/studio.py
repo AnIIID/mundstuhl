@@ -18,10 +18,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 os.chdir(ROOT)
 os.environ.update(HF_HUB_OFFLINE="1", PYTHONUTF8="1")
-PORTS = (8764, 8766, 8767)
+PORTS = (8764, 8766, 8767, 8768)
 busy = threading.Lock()
 assets = {"/" + p.relative_to(ROOT).as_posix()
           for folder in ("web", "daten") for p in (ROOT / folder).glob("*.js")}
+assets.update("/ergebnis/" + name + ".mp4" for name in (
+    "morgen-v8", "morgen-v10-vace", "vergleich/morgen-kiefer-v10",
+    "baecker-v8", "baecker-v9-vace", "baecker-v10-vace", "mama-v10-vace", "bruecke-v8"))
 assets.update({"/mundstuhl.html", "/daten/sprecherin.webp", "/ergebnis/vergleich/lippenkante.png",
                "/ergebnis/vergleich/mundmasken.png", "/audio/qwen-de-a.wav", "/audio/qwen-de-b.wav"})
 
@@ -54,7 +57,7 @@ def render(text, movie=False, vace=False):
 
 
 class Studio(SimpleHTTPRequestHandler):
-    server_version = "Mundstuhl/4"
+    server_version = "Mundstuhl/5"
 
     def send_head(self):
         if self.path == "/":
@@ -125,7 +128,7 @@ def ready(port):
     try:
         conn.request("HEAD", "/mundstuhl.html")
         response = conn.getresponse()
-        return response.status == 200 and response.getheader("Server", "").startswith("Mundstuhl/4 ")
+        return response.status == 200 and response.getheader("Server", "").startswith("Mundstuhl/5 ")
     except (OSError, http.client.HTTPException):
         return False
     finally:

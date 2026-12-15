@@ -129,8 +129,20 @@ figure:has(.poseCard:not([hidden])) #face{max-height:42vh;object-fit:contain}
 #pairList{display:flex;flex-wrap:wrap;gap:4px;max-height:155px;overflow:auto}
 #pairList .missing{border-color:#ffbb62}
 #pairNow{display:block;color:#c5ed97;margin:8px 0}
+#films{background:#171a1c;color:inherit;width:min(940px,96vw);border:1px solid #44484a;border-radius:20px;padding:20px}
+#films::backdrop{background:#090a0be8}
+#films video{display:block;width:100%;height:min(60vh,680px);background:#101112;border-radius:12px;margin:12px 0}
+#films select{max-width:100%}
+#films p{margin:8px 0}
+#sides{display:grid;grid-template-columns:1fr 1fr;text-align:center;margin-top:12px}
+#sides b{color:#8ce5c5}
+#films button{padding:7px 12px;font-size:14px}
+#filmSteps{justify-content:center}
+#openFilms{border-color:#c5ed97;color:#c5ed97}
+#openFilms:hover{color:#121416}
+#displayMode input[type=checkbox]{width:auto;margin:0 6px}
 </style>
-<header><h1>Mundstuhl</h1><small>11 / LAUTSTUDIO</small></header>
+<header><h1>Mundstuhl</h1><button id="openFilms">▶ Filme &amp; Vergleich</button></header>
 <main><figure><div id="portrait"><canvas id="face" width="540" height="600"></canvas>
 <svg id="skeleton" viewBox="0 0 540 600" aria-hidden="true" fill="none" stroke-linejoin="round">
 <path id="skinLines" stroke="#adf8d7" stroke-opacity=".62" stroke-width=".58"/>
@@ -176,6 +188,7 @@ figure:has(.poseCard:not([hidden])) #face{max-height:42vh;object-fit:contain}
 <p>Größte Abweichungen · zum Prüfen anklicken</p><div id="weak"></div>
 <p>Vergleich der LatentSync-Vorlage mit 313 Mundbildern, unabhängig vom aktiven Renderer. Ähnlich bedeutet höchstens 3 px quadratischer Mittelwert der Fehler (RMSE) für Öffnung und Breite über bis zu fünf Bilder bei 140 px Augenabstand. Prüfwert, kein Qualitätsurteil.</p>
 </details>
+<details><summary>Ansicht, Kiefer &amp; Analyse</summary>
 <div id="displayMode">
 <label>Ansicht <select id="renderer">
 <option value="liquid">Verflüssigen · aktuelles Bild</option>
@@ -219,9 +232,9 @@ figure:has(.poseCard:not([hidden])) #face{max-height:42vh;object-fit:contain}
 <p id="skinError" hidden>Gesichtsnetz nicht verfügbar. WebGL 2 und die Texturdaten werden benötigt.</p>
 <p id="meshTools"><label><span><input id="pins" type="checkbox"> Netz &amp; Kiefer zeigen</span></label><button id="inspect">P bei 1,68 s</button></p>
 </div>
-<div class="tabs"><button class="active" id="writing" aria-pressed="true">Text & Ton</button><button id="options" aria-pressed="false">Einstellungen</button></div>
+</details><div class="tabs"><button class="active" id="writing" aria-pressed="true">Text & Ton</button><button id="options" aria-pressed="false">Einstellungen</button></div>
 <div id="scriptPanel">
-<details id="pairLab" open><summary>Lautpaare · Satzversuch</summary>
+<details id="pairLab"><summary>Lautpaare · Satzversuch</summary>
 <footer><button id="learnLine">1 · Guten Morgen</button><button id="testLine">2 · Wir probieren</button></footer>
 <div id="pairView" hidden>
 <label><span><input type="checkbox" id="applyPairs" checked> Mundmaße aus Satz 1 übernehmen</span></label>
@@ -242,7 +255,7 @@ figure:has(.poseCard:not([hidden])) #face{max-height:42vh;object-fit:contain}
 <p id="voiceState" role="status">Dieselbe Stimme wie in beiden Beispielen · lokale Berechnung mit Buchstabenzeiten.</p>
 <select hidden id="takes" aria-label="Vertonungen dieser Sitzung"><option value="">Weitere Vertonungen dieser Sitzung</option></select>
 <button id="speak" disabled>▶ Sprechen</button>
-<details open><summary>Audiospur</summary>
+<details><summary>Audiospur</summary>
 <audio id="sound" controls preload="auto"></audio>
 <label>Eigene Aufnahme<input type="file" id="file" accept="audio/*"></label>
 <label>Optional · Rhubarb JSON<input type="file" id="marks" disabled accept=".json"></label>
@@ -285,6 +298,23 @@ figure:has(.poseCard:not([hidden])) #face{max-height:42vh;object-fit:contain}
 <div id="variants"></div>
 <footer><a href="#face">↑ Zur Großansicht</a><a href="ergebnis/vergleich/lippenkante.png" target="_blank">Oberlippen-Test · 3 px</a><a href="ergebnis/vergleich/mundmasken.png" target="_blank">Freistellungen</a></footer>
 </section>
+<dialog id="films" aria-label="Gerenderte Filme">
+<header><select id="filmChoice" aria-label="Film wählen">
+<option value="vergleich/morgen-kiefer-v10">Guten Morgen · Direktvergleich</option>
+<option value="morgen-v10-vace">Guten Morgen · Wan VACE</option>
+<option value="morgen-v8">Guten Morgen · Basis</option>
+<option value="baecker-v8">Bäcker · Basis</option>
+<option value="baecker-v9-vace">Bäcker · Wan VACE</option>
+<option value="baecker-v10-vace">Bäcker · Wan VACE mit Lippenschutz</option>
+<option value="mama-v10-vace">Mama · Wan VACE</option>
+<option value="bruecke-v8">Brücken · Basis</option>
+</select><button id="closeFilms">Zurück zum Studio ×</button></header>
+<p id="filmCaption"></p>
+<small id="sides"><span>LINKS · BROWSER / KIEFER</span><b>RECHTS · WAN VACE / LIPPENSCHUTZ</b></small>
+<video id="resultFilm" controls playsinline preload="metadata"></video>
+<footer id="filmSteps"><button data-frame="10">M · Morgen</button><button data-frame="42">P · probieren</button><button data-frame="78">A · aus</button><button data-frame="195">A · habe</button></footer>
+<footer><span><button data-step="-1">−1 Bild</button> <button data-step="1">+1 Bild</button></span><output id="filmFrame"></output><a id="saveFilm" download>MP4 herunterladen</a></footer>
+</dialog>
 <video id="clip" hidden muted playsinline loop preload="auto"></video>
 <script src="daten/gesichtsdaten.js"></script>
 <script src="daten/videodaten.js"></script>
@@ -495,4 +525,4 @@ const photo=new Image()
 photo.onload=()=>{ctx.drawImage(photo,0,0);source=ctx.getImageData(0,0,540,600);frame=ctx.getImageData(0,0,540,600);choose(poses.M);ready()}
 
 </script><script src="web/puppe.js"></script><script src="daten/mundbilder.js"></script><script src="web/avatar.js"></script><script src="web/gesichtsnetz.js"></script><script src="daten/bewegungsdaten.js"></script><script src="daten/tondaten.js"></script><script src="web/tonnetz.js"></script><script src="web/bewegung.js"></script><script src="daten/lippenprofil.js"></script><script src="daten/lautdaten.js"></script><script src="web/laute.js"></script><script src="web/verfluessigen.js"></script><script src="web/wiedergabe.js">
-</script><script src="daten/lautabgleich.js"></script><script src="web/lautdiagnose.js"></script></html>
+</script><script src="daten/lautabgleich.js"></script><script src="web/lautdiagnose.js"></script><script src="web/filme.js"></script></html>

@@ -52,7 +52,7 @@ function update(){
  speak.disabled=!source||clip.readyState<2||(!track&&!words.value.trim())
 }
 const takes=$('#takes'), renderVoice=$('#serena'), voiceState=$('#voiceState')
-const localStudio=['http://127.0.0.1:8764','http://127.0.0.1:8766','http://127.0.0.1:8767'].includes(location.origin)
+const localStudio=['http://127.0.0.1:8764','http://127.0.0.1:8766','http://127.0.0.1:8767','http://127.0.0.1:8768'].includes(location.origin)
 if(!localStudio){
  renderVoice.hidden=true
  voiceState.textContent='Für freie Texte mit Serena das Mundstuhl über Mundstuhl.cmd starten.'
@@ -75,6 +75,7 @@ filmButton.onclick=async()=>{
   link.download=vace?'Mundstuhl-Serena-VACE.mp4':'Mundstuhl-Serena.mp4'
   link.textContent='MP4 herunterladen'
   voiceState.replaceChildren(link)
+  showFilm(filmUrl, text, link.download)
   link.click()
  }catch(err){voiceState.textContent=err.message}
  finally{filmButton.disabled=renderVoice.disabled=false}

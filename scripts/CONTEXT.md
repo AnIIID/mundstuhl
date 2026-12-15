@@ -1,6 +1,6 @@
 # Lip-Sync-Skripte
 
-- Mundstuhl.cmd startet entkoppelt mit der Qwen-venv auf 127.0.0.1:8764, 8766 oder 8767. Für Tests studio.py ohne --open aufrufen. --serve ist intern.
+- Mundstuhl.cmd startet entkoppelt mit der Qwen-venv auf 127.0.0.1:8764, 8766, 8767 oder 8768. Für Tests studio.py ohne --open aufrufen. --serve ist intern.
 - Serena (CustomVoice) und CTC laufen nacheinander. Neue Aufnahmen bleiben im Browser bis zum Neuladen.
 
 - Aus dem Elternordner starten. Renderer und Prüfung nutzen Python aus der lokalen venv mit -I.
