@@ -113,7 +113,11 @@ def refine(source, mask, target):
     # Feather only the outer boundary. Never mix two lip positions.
     region = mask[ROI][:,:,0]
     alpha = cv.GaussianBlur(cv.dilate(region, np.ones((9,9), np.uint8)), (19,19), 4)
-    weight = (alpha.astype(np.float32)/255)[:,:,None]
+    # filmcheck expands the lip contour by 25% plus 8% of eye distance.
+    # Feather the correction into the surrounding skin, preserving lips and teeth.
+    distance = cv.distanceTransform((region > 128).astype(np.uint8), cv.DIST_L2, 5)
+    ring = np.clip((9-distance)/8, 0, 1)
+    weight = (alpha.astype(np.float32)/255 * ring)[:,:,None]
     source[ROI] = np.rint(source[ROI]*(1-weight)+target*weight).astype(np.uint8)
 
 

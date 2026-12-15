@@ -31,7 +31,7 @@ Comfy Desktop starten und die Option **Wan VACE für die Mundregion testen** vor
 - `C:\Users\User\AppData\Local\Comfy-Desktop\ComfyUI-Shared\models\text_encoders\umt5_xxl_fp8_e4m3fn_scaled.safetensors`
 - `C:\Users\User\AppData\Local\Comfy-Desktop\ComfyUI-Shared\models\vae\wan_2.1_vae.safetensors`
 
-Das Kontrollvideo gibt die artikulierte Bewegung vor. Wan bearbeitet einen 384 × 288 Pixel großen Ausschnitt in Fenstern von bis zu 49 Bildern mit acht Bildern Vorlauf ab dem zweiten Fenster. Nur die maskierte Mundregion mit weichem Rand gelangt zurück in den Film. Gestik und Blick bleiben unverändert. VACE kann kurze Verschlüsse verschleifen. Deshalb bleibt der Modus optional.
+Das Kontrollvideo gibt die artikulierte Bewegung vor. Wan bearbeitet einen 384 × 288 Pixel großen Ausschnitt in Fenstern von bis zu 49 Bildern mit acht Bildern Vorlauf ab dem zweiten Fenster. Zurück in den Film gelangt nur ein weicher Ring um die Lippen. Der Kern der Mundmaske bleibt aus dem Originalrender erhalten. Gestik und Blick bleiben unverändert. VACE kann kurze Verschlüsse verschleifen. Deshalb bleibt der Modus optional.
 
 Für einen direkten Vergleich ohne erneute Sprachsynthese aus dem Projektstamm ausführen. Ein freies Ausgabeziel wählen.
 

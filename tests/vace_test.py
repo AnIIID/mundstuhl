@@ -48,7 +48,8 @@ class VideoTest(unittest.TestCase):
         region = src.copy()
         region[420:460,240:340] = 255
         vace["refine"](src, region, np.full((288,384,3), 255, np.uint8))
-        self.assertTrue(np.all(src[441,270] == 255))
+        self.assertTrue(np.all(src[441,270] == 0))
+        self.assertTrue(np.all(src[420,270] > 100))
         src[405:475,225:355] = 0
         self.assertFalse(src.any())
 
