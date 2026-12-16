@@ -232,6 +232,19 @@ function torsoPose(p){
  }
 }
 
+// Die Kalibrierung liefert Winkel für einen kürzeren Hebel. Gleicher
+// vertikaler Kinnweg am Referenzpunkt, jetzt auf einem Kreisbogen.
+// Der Abstand vom Gelenk bis zur Kinnfront in z entspricht einer
+// Augenbreite des Referenzmodells (äußere Augenwinkel).
+const jawReach=242
+function jawRotation(source){
+ if(!source)return 0
+ const height=662-452
+ const drop=124*Math.sin(source)-(height-.25*jawReach)*(1-Math.cos(source))
+ const radius=Math.hypot(jawReach,height)
+ return Math.asin(clamp((height+drop)/radius,-1,1))-Math.atan2(height,jawReach)
+}
+
 // Der Hals beginnt am bewegten Schultergürtel.
 function skullRig(p,neckX,neckY,left,leftY,right,rightY){
  const {pitch,yaw,roll,jawAngle}=p
@@ -252,18 +265,31 @@ function skullRig(p,neckX,neckY,left,leftY,right,rightY){
  const mid=add(root,rotate(neckX-561,neckY-866,0,.25))
  const top=add(mid,rotate(0,-190,16,.55))
  const head=([x,y,z])=>add(top,rotate(x-pivot[0],y-pivot[1],z-pivot[2],1))
- // Öffnungswinkel in den bisherigen Hub der Kinnspitze übersetzen.
- // Im Frontalrig gleitet der ganze Unterkiefer in der lokalen x/y-Ebene.
- // Die aus dem Video geschätzte Tiefe ist kein Vorschub des Knochens.
- const hingeZ=48,axisY=(leftY+rightY)/2
- const slideX=p.jawSide
- const slideY=(172-hingeZ)*Math.sin(jawAngle)-(662-axisY-242*.25)*(1-Math.cos(jawAngle))
- const motion=[slideX,slideY,0]
- const mandible=point=>add(point,motion)
- const jaw=[[left,leftY,hingeZ],[left+27,575,68],[561,662,172],
-  [right-27,575,68],[right,rightY,hingeZ]].map(mandible)
- const teeth=[[561,573,183],mandible([561,579,180])]
- return {pivot,top,torso,shoulders,sternum,neck:[root,mid,top],head,jaw,teeth,motion,hingeZ}
+ // Im Kopfkoordinatensystem zeigt y nach unten, z zum Betrachter.
+ // Im Schnitt senkrecht zur Achse drehen. Die Achse darf im Rig schräg
+ // liegen. Ein eigener Seitentrack verschiebt bei Bedarf beide Gelenke.
+ const chinZ=172*(p.shape?.curve??100)/100,hingeZ=chinZ-jawReach
+ const span=Math.hypot(right-left,rightY-leftY)
+ const nx=span?(leftY-rightY)/span:0,ny=span?(right-left)/span:1
+ const sin=Math.sin(jawAngle),loss=1-Math.cos(jawAngle)
+ const slide=p.jawSide||0
+ function rotateJaw(v,weight,depthWeight=weight){
+  const down=(v.rx-left)*nx+(v.ry-leftY)*ny,front=v.tz-hingeZ
+  const lift=front*sin-down*loss
+  v.tx+=weight*(slide+nx*lift)
+  v.ty+=weight*ny*lift
+  v.tz-=depthWeight*(down*sin+front*loss)
+ }
+ function mandible([x,y,z]){
+  const v={rx:x,ry:y,tx:x,ty:y,tz:z}
+  rotateJaw(v,1)
+  return [v.tx,v.ty,v.tz]
+ }
+ const jaw=[[left,leftY,hingeZ],[left+27,575,hingeZ+20],[561,662,chinZ],
+  [right-27,575,hingeZ+20],[right,rightY,hingeZ]].map(mandible)
+ const teeth=[[561,573,chinZ+11],mandible([561,579,chinZ+8])]
+ const motion=[slide,jaw[2][1]-662,jaw[2][2]-chinZ]
+ return {pivot,top,torso,shoulders,sternum,neck:[root,mid,top],head,jaw,teeth,motion,hingeZ,rotateJaw}
 }
 
 // Kleine lineare Ausgabeneuronen pro Lautgruppe und gerichtetem Übergang.

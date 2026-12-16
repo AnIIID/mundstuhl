@@ -386,7 +386,11 @@ async function createHead(canvas,overlay){
     for(let i=0;i<4;i++)a[i]+=weight*delta[i]
    }
   }
+  for(const v of m.vertices){v.rx=v.u;v.ry=v.v}
   m.warp=[...offsets]
+  // Ruhekorrekturen mitdrehen. Ein nachträglicher Versatz in Bildachsen
+  // würde die Abstände auf der gekippten Kinnfläche verändern.
+  for(const [v,a] of m.warp){v.rx+=a[0]/m.k;v.ry+=a[1]/m.k}
  }
  const axis=(n,a,b,step)=>{
   const v=[]
@@ -413,6 +417,9 @@ async function createHead(canvas,overlay){
    const hair=smooth((1.66-Math.hypot(dx/291,dy/383))/.56)
    const top=smooth((y-(isNora?0:48))/(isNora?46:50))
    const jaw=jawWeight(u-562,v-574)
+   // Das Gewebe vor dem Kiefer gleitet nach unten. In der Tiefe
+   // verteilt sich sein Zug vom Kinn bis unter das Jochbein.
+   const glide=Math.max(jaw,smooth((v-480)/150)*smooth((203-Math.abs(dx))/88)*smooth((793-v)/109))
    const mask=Math.max(jaw,hair*top*smooth((815-v)/126)*smooth((855-v-Math.abs(dx)*.81)/130))
    // Ellipsoid mit Stirn, Augenhöhlen, Jochbein, Nasenrücken und Kinn.
    // Das Tiefenfeld wird nur einmal aufgebaut, die Regler skalieren es live.
@@ -431,7 +438,7 @@ async function createHead(canvas,overlay){
     +42*bell(dx/42,(sy-482)/29)+23*bell(dx/72,(sy-572)/42)+35*bell(dx/79,(sy-642)/43)
    const z=71+dome+detail+auricle*(14-22*bell(ex/.53,ey/.7))
    const torso=isNora?null:torsoWeights(u,sy,mask)
-   vertices.push({u,v:sy,torso,jaw,strain:0,localY:v-574,side,mask,z,edge,auricle,left,s: x/w,t:(sy*k+oy)/h,oral})
+   vertices.push({u,v:sy,torso,jaw,glide,strain:0,localY:v-574,side,mask,z,edge,auricle,left,s: x/w,t:(sy*k+oy)/h,oral})
   }
   function quad(i,n){indices.push(i,i+1,i+n,i+1,i+n+1,i+n)}
   ys.forEach((y,j)=>xs.forEach((x,i)=>{
@@ -630,9 +637,8 @@ async function createHead(canvas,overlay){
   const tx=topX-(bones?.torso.dx||0),ty=topY-(bones?.torso.dy||0)
   function deform(v){
    const x=v.u-562,y=v.localY,free=1-v.jaw
-   v.tx=v.rx=v.u;v.ty=v.ry=v.v
-   v.tx+=v.jaw*rig.motion[0]
-   v.ty+=v.jaw*rig.motion[1]
+   v.tx=v.rx;v.ty=v.ry;v.tz=v.z*curve/100
+   if(v.glide)rig.rotateJaw(v,v.jaw,v.glide)
    let dz=0
    if(!isNora&&Math.abs(x)<235&&Math.abs(y)<310){
     const radius=Math.hypot(x/86,y/58)
@@ -653,7 +659,7 @@ async function createHead(canvas,overlay){
    }
    const spread=v.auricle*(v.left?earLeft:earRight)/100
    v.tx+=spread*(v.left?-21:21)
-   v.tz=(v.z+spread*22+dz)*curve/100
+   v.tz+=(spread*22+dz)*curve/100
   }
   function project(v){
    const z=v.tz
@@ -676,7 +682,7 @@ async function createHead(canvas,overlay){
    m.signature=signature
    m.effects=rigWeights(m,p.nodes)
   }
-  const drivers={chin:p.jawAngle/.39,roll:roll/.105,yaw:yaw/.21,pitch:pitch/.21,blink:p.blink}
+  const drivers={chin:p.sourceAngle/.39,roll:roll/.105,yaw:yaw/.21,pitch:pitch/.21,blink:p.blink}
   const angles=[]
   function rotation(i){
    if(i==null||p.nodes[i].kind==='pin')return 0
@@ -746,7 +752,7 @@ async function createHead(canvas,overlay){
    })
   }
   for(const v of m.vertices)deform(v)
-  if(!p.editing&&p.limitStretch!==false)m.surface.relax(curve)
+  if(!p.editing&&p.limitStretch!==false)m.surface.relax(curve,m.warp)
   // Auch das letzte Dreieck am Mundwinkel muss an der korrigierten
   // Naht enden. Der Innenraum besitzt dafür zwei Kopien der Lippen.
   if(m.cut>=0)for(let j=0;j<2*m.cols;j++){
@@ -754,13 +760,11 @@ async function createHead(canvas,overlay){
    inside.tx=lip.tx;inside.ty=lip.ty;inside.tz=lip.tz
   }
   for(const [v,a] of m.warp){
-   // Die Korrektur der Ruheform ist Teil der Referenzlänge.
-   v.rx+=a[0]/k;v.ry+=a[1]/k
    const drive=amount*(1-v.jaw)
-   v.tx+=(a[0]+drive*a[2])/k
-   v.ty+=(a[1]+drive*a[3])/k
+   v.tx+=drive*a[2]/k
+   v.ty+=drive*a[3]/k
   }
-  render.strain=layers.strain?m.surface.measure(curve,m.warp.length>0):null
+  render.strain=layers.strain?m.surface.measure(curve,m.warp):null
   for(const v of m.vertices)project(v)
   applyTools()
   // Erst nach den Verformungen die unabhängige Inspektionskamera anwenden.
@@ -1218,17 +1222,21 @@ function cheekSurface({vertices,indices}){
   link(a,b);link(b,c);link(c,a)
  }
  const soft=edges.filter(e=>e.wa||e.wb)
- let lastCurve
- function prepare(curve){
-  if(curve===lastCurve)return
-  lastCurve=curve
-  for(const e of edges)e.rest=Math.sqrt(e.planar+e.height*(curve/100)**2)
+ let lastCurve,lastWarp
+ function prepare(curve,warp){
+  if(curve===lastCurve&&warp===lastWarp)return
+  lastCurve=curve;lastWarp=warp
+  for(const e of edges){
+   const {p,q}=e
+   const planar=warp.length?(p.rx-q.rx)**2+(p.ry-q.ry)**2:e.planar
+   e.rest=Math.sqrt(planar+e.height*(curve/100)**2)
+  }
  }
  // Weiche Schranken, keine Annahme über echte Materialkonstanten.
  // Stauchung eher zulassen als Dehnung. Die Randbedingungen können
  // größere Ausschläge erzwingen, deshalb die Restfehler separat messen.
- function relax(curve){
-  prepare(curve)
+ function relax(curve,warp){
+  prepare(curve,warp)
   // Zuerst auch kleine Spannungen verteilen, dann die größten
   // Restfehler ausgleichen. Reihenfolge je Durchlauf umkehren.
   for(let step=0;step<12;step++){
@@ -1240,24 +1248,27 @@ function cheekSurface({vertices,indices}){
     if(length<1e-8||length>=min*rest&&length<=max*rest)continue
     const correction=.62*(length-(length<rest?min:max)*rest)/length
     const a=wa*correction,b=wb*correction
-    p.tx+=a*x;p.ty+=a*y;p.tz+=a*z
-    q.tx-=b*x;q.ty-=b*y;q.tz-=b*z
+    // Die Wange darf vorhandenen Querzug abbauen. Die reine Öffnung
+    // erzeugt selbst bei schrägen Dreieckskanten keinen neuen Querzug.
+    const extra=x-(q.rx-p.rx),pull=correction*x
+    const release=pull*extra>0?Math.sign(extra)*Math.min(Math.abs(extra),Math.abs(pull)):0
+    p.tx+=wa*release;p.ty+=a*y;p.tz+=a*z
+    q.tx-=wb*release;q.ty-=b*y;q.tz-=b*z
    }
   }
   for(const {v,twin} of nodes)if(twin){
    twin.tx=v.tx;twin.ty=v.ty;twin.tz=v.tz
   }
  }
- function measure(curve,corrected){
-  prepare(curve)
+ function measure(curve,warp){
+  prepare(curve,warp)
   const peak={left:0,right:0,chin:0}
   let min=0,max=0
   for(const {v} of nodes)v.strain=0
   for(const {p,q,rest,region} of edges){
    const x=q.tx-p.tx,y=q.ty-p.ty,z=q.tz-p.tz
-   const base=corrected?Math.hypot(p.rx-q.rx,p.ry-q.ry,(p.z-q.z)*curve/100):rest
-   if(base<1e-8)continue
-   const value=Math.sqrt(x*x+y*y+z*z)/base-1
+   if(rest<1e-8)continue
+   const value=Math.sqrt(x*x+y*y+z*z)/rest-1
    if(Math.abs(value)>Math.abs(p.strain))p.strain=value
    if(Math.abs(value)>Math.abs(q.strain))q.strain=value
    peak[region]=Math.max(peak[region],Math.abs(value))

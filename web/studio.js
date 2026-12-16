@@ -292,10 +292,13 @@ function configure(){
  $('#strainPanel').hidden=!layers.strain
  const limitStretch=$('#limitStretch')
  limitStretch.onchange=()=>paint()
+ const sideTrack=$('#sideTrack')
+ sideTrack.onchange=()=>paint()
  const regulateSkin=$('#regulateSkin')
  regulateSkin.onchange=()=>paint()
  $('#reset').onclick=()=>{
   regulateSkin.checked=limitStretch.checked=true
+  sideTrack.checked=false
   presets[0].click()
  }
  refresh()
@@ -370,8 +373,9 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  p.gap=clamp(p.gap,0,24)
  p.width=clamp(p.width,-15,12)
  const drive=neutral?0:settings.chin
- p.jawAngle=p.angle==null?clamp(p.gap*p.chin*.009,0,.39):p.angle*drive
- p.jawSide=(p.side||0)*drive
+ p.sourceAngle=p.angle==null?clamp(p.gap*p.chin*.009,0,.39):p.angle*drive
+ p.jawAngle=jawRotation(p.sourceAngle)
+ p.jawSide=$('#sideTrack').checked?(p.side||0)*drive:0
  p.nodes=rigs[avatarIndex]
  p.changes=corrections[avatarIndex].changes
  p.bindings=corrections[avatarIndex].bindings

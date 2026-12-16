@@ -48,7 +48,8 @@ export default async ({goto,eval:ev,sleep,click,cdp} )=>{
  await goto(base+'web/ghoul.html?aufnahme=Diego0&modus=D&bild=332&tempo=.5&skelett=1&zoom=1')
  await wait('!busy&&lastFrame===332&&!media.seeking')
  assert.ok(await ev('active.label==="Diego · Deutsch"&&layers.rig&&media.playbackRate===.5&&view.zoom>1'))
- assert.equal(await ev('$("#labFrame").value'),'#332 · Kiefer 7.3°')
+ // Der Laborwinkel von 7,3° ist auf den Hebel des Porträts umgerechnet.
+ assert.equal(await ev('$("#labFrame").value'),'#332 · Kiefer 3.6°')
  await goto(base+'mundstuhl.html')
  assert.ok(await ev('document.title.includes("Bewegungsprobe")'))
  return {clips,data}

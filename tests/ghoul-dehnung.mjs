@@ -18,7 +18,8 @@ export default async ({cdp,goto,eval:ev,sleep})=>{
  for(const test of data.rigs){
   assert.ok(test.core>50&&test.error<.001&&test.corrected<.001,JSON.stringify(test))
   assert.ok(test.restCorrection<1e-10&&test.openCorrection<1e-10)
-  assert.ok(test.lift>20&&test.shift>6)
+  assert.ok(test.lift>20&&test.shift>6,JSON.stringify(test))
+  assert.ok(test.arc<.001&&test.back>10&&test.lateral===0,JSON.stringify(test))
   assert.equal(test.forward,0)
   assert.ok(test.seam<.001&&test.rest<1e-10)
  }
@@ -90,6 +91,22 @@ function check(){
   const a=read({})
   const rest=render.strain.max
   const pose={angle:.32,side:10,tilt:2,width:12,corner:5,round:.7,cheeks:[-9,6,9,10]}
+  // Ohne aktive Mimik darf weder die Seitenspur noch die Relaxation
+  // einen einzigen Hautpunkt horizontal verschieben.
+  const pure=read({angle:.32,gap:18,side:10})
+  let lateral=0
+  const stride=gl.getVertexAttrib(0,gl.VERTEX_ATTRIB_ARRAY_STRIDE)/4
+  for(let i=13;i<a.buffer.length;i+=stride)lateral=Math.max(lateral,Math.abs(a.buffer[i]-pure.buffer[i]))
+  const scale=render.cameraScale*(nora?.62:1),angle=jawRotation(.32)
+  const back=(a.points[0][2]-pure.points[0][2])/scale
+  // Unabhängig vom Drehpunkt muss jeder Vektor des Kinns genau um
+  // den angezeigten Winkel drehen. Bloße Translation reicht nicht.
+  const relativePoint=(r,i)=>r.points[i].map((x,j)=>x-r.points[0][j])
+  const arc=Math.max(...a.points.map((_,i)=>{
+   const [x,y,z]=relativePoint(a,i),c=Math.cos(angle),s=Math.sin(angle)
+   return distance(relativePoint(pure,i),[x,c*y+s*z,c*z-s*y])
+  }))
+  $('#sideTrack').click()
   const b=read(pose),c=read({...pose,forward:31})
   const d=read({...pose,gap:20,roll:.105,pitch:-.15,yaw:.18})
   const delta=b.points[0].map((v,i)=>v-a.points[0][i])
@@ -105,8 +122,9 @@ function check(){
   const corrected=Math.max(...e.points.map((_,i)=>Math.abs(relative(e.points,i)-relative(f.points,i))))
   state.changes=saved
   rigs[avatarIndex].pop()
+  $('#sideTrack').click()
   return {nora,core:a.points.length,rest,seam:b.contact,error,corrected,restCorrection,openCorrection,
-   shift:delta[0],lift:delta[1],forward:diff(b.buffer,c.buffer)}
+   shift:delta[0],lift:(pure.points[0][1]-a.points[0][1])/scale,forward:diff(b.buffer,c.buffer),lateral,back,arc}
  }
  const models=[rig(false),rig(true)]
  selectAvatar(false)

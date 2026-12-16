@@ -8,10 +8,10 @@ const head=read('web/kopf.js')
 const clamp=(v,min=0,max=1)=>Math.max(min,Math.min(max,v))
 let mode='B'
 // Nur den originalen Netzaufbau ohne WebGL und die lokalen Rig-Funktionen laden.
-const {mesh,solve,skullRig,schaedel}=runInNewContext([
+const {mesh,solve,skullRig,schaedel,jawRotation}=runInNewContext([
  read('web/schaedel.js'),head.slice(head.indexOf('function createGhoulSkin(')),
  head.slice(head.indexOf(' const unit='),head.indexOf(' const models=')),
- 'const mesh=grid(false); ({mesh,solve:createGhoulSkin(mesh),skullRig,schaedel})'
+ 'const mesh=grid(false); ({mesh,solve:createGhoulSkin(mesh),skullRig,schaedel,jawRotation})'
 ].join('\n'),{clamp,$:()=>({value:mode}),render:{}})
 const neutral={pitch:0,yaw:0,roll:0,jawAngle:0,jawSide:0,jawForward:0,
  width:0,corner:0,round:0,tilt:0,cheek:1}
@@ -50,16 +50,30 @@ const opening=field()
 pose({jawAngle:.23,jawForward:31})
 assert.deepEqual(field(),opening,'Vorschub zieht Wangen')
 const jaw=p=>skullRig({...neutral,...p},561,691,393,452,740,452)
-const rest=jaw({}),moved=jaw({jawAngle:.35,jawSide:7,jawForward:31})
-assert.ok(moved.motion[1]>25&&moved.motion[1]<40)
-assert.equal(moved.motion[0],7)
-assert.equal(moved.motion[2],0)
-assert.deepEqual(jaw({jawForward:-31}).jaw,rest.jaw)
-assert.deepEqual(moved.teeth[0],rest.teeth[0])
-for(const [i,point] of [...rest.jaw,rest.teeth[1]].entries()){
- const end=moved.jaw[i]||moved.teeth[1]
- assert.deepEqual(end,point.map((v,j)=>v+moved.motion[j]))
+const rest=jaw({})
+const distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]))
+const moving=r=>[...r.jaw,r.teeth[1]]
+for(const source of [0,.02,.1,.2,.35,.39]){
+ const angle=jawRotation(source)
+ const moved=jaw({jawAngle:angle}),shifted=jaw({jawAngle:angle,jawSide:7})
+ assert.deepEqual(jaw({jawAngle:angle,jawForward:31}).jaw,moved.jaw)
+ assert.deepEqual(moved.teeth[0],rest.teeth[0])
+ for(const i of [0,4])assert.deepEqual(moved.jaw[i],rest.jaw[i])
+ for(const [i,a] of moving(rest).entries()){
+  const b=moving(moved)[i]
+  assert.equal(a[0],b[0])
+  assert.deepEqual([...moving(shifted)[i]],[b[0]+7,b[1],b[2]])
+  for(const [j,c] of moving(rest).entries()){
+   assert.ok(Math.abs(distance(a,c)-distance(b,moving(moved)[j]))<1e-10)
+  }
+ }
+ if(source){
+  assert.ok(moved.motion[1]>0&&moved.motion[2]<0)
+  assert.ok(distance(rest.jaw[2],moved.jaw[2])>distance(rest.jaw[1],moved.jaw[1]))
+ }
 }
+const skew=skullRig({...neutral,jawAngle:.14},561,691,392,449,729,461)
+for(const [i,x,y] of [[0,392,449],[4,729,461]])assert.ok(distance(skew.jaw[i],[x,y,skew.hingeZ])<1e-10)
 pose({cheeks:[-4,-6,0,0]})
 assert.ok(left.skinY<-5&&right.skinY===0,'Seiten vermischt')
 pose({...smile,cheek:0})
@@ -98,7 +112,7 @@ if(process.argv.includes('--clips')){
  for(const lab of clips)for(mode of lab.B?['B','D']:['D']){
   for(let i=0;i<lab.D.length;i++){
    const p=schaedel.frame({lab},i/25)
-   pose({...p,width:clamp(p.width,-15,12),jawAngle:p.angle,jawSide:p.side,jawForward:p.forward})
+   pose({...p,width:clamp(p.width,-15,12),jawAngle:jawRotation(p.angle),jawSide:p.side,jawForward:p.forward})
    frames++
    error+=Math.hypot(left.skinX-p.cheeks[0],left.skinY-p.cheeks[1])
    error+=Math.hypot(right.skinX-p.cheeks[2],right.skinY-p.cheeks[3])
