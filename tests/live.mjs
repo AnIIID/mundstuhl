@@ -60,7 +60,7 @@ export default async ({goto,eval:ev,sleep,fill,cdp} )=>{
  speechSynthesis.dispatchEvent(new Event('voiceschanged'))
  $("#generate").click();void 0`)
  assert.ok(await ev('events.length===5&&requests===0&&statusNode.textContent.includes("Keine lokale")'))
- await ev('voiceSelect.value="serena";$("#generate").click();void 0')
+ await ev('voiceSelect.value="qwen:serena";$("#generate").click();void 0')
  await until('!busy&&statusNode.textContent.includes("Studio-Server nicht erreichbar")')
  return ev('({offline:!navigator.onLine,voices:events.map(e=>e.voice),start:events.map(e=>e.start),firstWord:events.map(e=>e.words[0]),seen,openings:openings.size})')
 }

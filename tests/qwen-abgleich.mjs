@@ -5,9 +5,12 @@ export default async ({cdp,goto,eval:ev,sleep})=>{
  await cdp('Page.addScriptToEvaluateOnNewDocument',{source:"Object.defineProperty(window,'localStorage',{value:sessionStorage})"})
  await goto((process.env.MUNDSTUHL_URL||'http://127.0.0.1:8775/')+'web/ghoul.html')
  for(let i=0;i<100&&await ev('play.disabled||!!busy');i++)await sleep(60)
- assert.ok(await ev('!play.disabled&&$("#syncVoice").checked'))
+ assert.ok(await ev('!play.disabled&&!$("#syncVoice")'))
  await cdp('Runtime.evaluate',{expression:'('+check.toString()+')('+JSON.stringify(text)+');void 0',userGesture:true})
  for(let i=0;i<500&&await ev('!!streamRequest');i++)await sleep(200)
+ assert.ok(await ev('window.first&&media.completed&&!active.aligned'))
+ await ev('media.pause();$("#align").click();void 0')
+ for(let i=0;i<500&&await ev('!!busy');i++)await sleep(200)
  const report=await ev('('+measure.toString()+')()')
  assert.ok(report.aligned&&report.first&&report.count>200&&report.delta>.05,JSON.stringify(report))
  assert.equal(report.gap,0)
@@ -30,8 +33,9 @@ async function fallback(){
  }
  try{
   await speakQwen('Probe','qwen:ryan')
-  const estimated=!!active.fallback&&!active.aligned&&media.duration===1&&active.marks.at(-1)[0]<=1
-  $('#syncVoice').checked=false
+  $('#align').click()
+  while(busy)await new Promise(resolve=>setTimeout(resolve,10))
+  const estimated=!active.aligned&&media.duration===1&&active.marks.at(-1)[0]<=1
   const start=AudioBufferSourceNode.prototype.start
   AudioBufferSourceNode.prototype.start=function(...args){
    if(!media.completed)quick=true
@@ -55,7 +59,7 @@ function check(text){
  const start=AudioBufferSourceNode.prototype.start
  AudioBufferSourceNode.prototype.start=function(...args){
   if(this.context instanceof AudioContext){
-   window.first??=!!active.aligned&&media.completed
+   window.first??=!active.aligned&&!media.completed
    this.disconnect()
   }
   start.apply(this,args)

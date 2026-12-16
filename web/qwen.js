@@ -34,7 +34,7 @@ async function qwenRequest(id,text,signal,receive){
 function prepareQwen(){
  const id=voiceSelect.value,hint=$('#voiceHint')
  if(!id.startsWith('qwen:'))return
- const ready=()=>'Qwen3-TTS · lokal bereit · '+(!skinLabActive&&$('#syncVoice').checked?'Tonabgleich braucht Vorlauf':'Sofortstart mit geschätzten Zeiten')
+ const ready=()=>'Qwen3-TTS · lokal bereit · Streaming mit geschätzten Lautzeiten'
  if(performance.now()<warmUntil){hint.textContent=ready();return}
  hint.textContent='Qwen3-TTS · Modell wird vorbereitet. Du kannst schon abschicken.'
  warming??=qwenRequest(id,'',AbortSignal.timeout(60000)).finally(()=>{warming=null})
@@ -203,7 +203,6 @@ async function alignQwen(take,signal){
 }
 
 async function speakQwen(text,id,audition=false,sent=null,originalText=text){
- const sync=sent==null&&!audition&&$('#syncVoice').checked
  const name=qwenVoices.find(v=>qwenId(v)===id)
  const form=germanSpeech(text),spoken=form?.spoken??text
  const take={...liveTrack(spoken,{name:'Qwen · '+name}),text,form,originalText}
@@ -232,39 +231,24 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text){
    }
    seek.max=player.duration
   }
-  if(sent!=null&&warming)await warming
+  if(warming)await warming
   stream.signal.throwIfAborted()
   await qwenRequest(id,spoken,stream.signal,msg=>{
    warmUntil=performance.now()+270000
    player.append(msg)
-   if(!sync&&player.bufferedTime>=.18)start()
-   if(sync)notice(name+' · '+clock(player.bufferedTime)+' Ton erzeugt …')
+   if(player.bufferedTime>=.18)start()
   })
   stream.signal.throwIfAborted()
   if(!player.bufferedTime)throw Error('Qwen hat keinen Ton geliefert.')
   player.seal()
-  if(sync){
-   notice('Lippen am Ton ausrichten …')
-   // Der Studio-Server gibt das Sprachmodell für den CTC-Lauf frei.
-   warmUntil=0
-   if(voiceSelect.value===id)$('#voiceHint').textContent='Qwen3-TTS · Modell lädt beim nächsten Text neu'
-   try{await alignQwen(take,stream.signal)}
-   catch(error){
-    stream.signal.throwIfAborted()
-    take.fallback=error.message+' Zeitangaben geschätzt.'
-   }
-  }
-  if(!take.aligned){
-   take.marks=take.marks.map(([t,c])=>[t*(player.speechEnd||player.duration)/(estimate-.22),c])
-   take.cues=[[player.duration,'X']]
-  }
+  take.marks=take.marks.map(([t,c])=>[t*(player.speechEnd||player.duration)/(estimate-.22),c])
+  take.cues=[[player.duration,'X']]
   // Keine neue Kopfspur mitten im Satz einsetzen.
   if(active!==take)start()
-  if(take.fallback)notice(take.fallback)
   register(take,name+' · '+text)
   if(active===take){
    pressed(take.button,true)
-   if(!sync)score=buildScore(take)
+   score=buildScore(take)
    showTiming(take)
    seek.max=player.duration
    paint()

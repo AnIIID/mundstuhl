@@ -10,11 +10,8 @@ function configureVoices(){
   updateSubmit()
   const neural=voiceSelect.value.startsWith('qwen:')
   $('#audition').hidden=!neural
-  $('#syncOption').hidden=!neural||skinLabActive
-  voiceSelect.querySelector('[value="serena"]').disabled=skinLabActive
   if(neural)return prepareQwen()
-  $('#voiceHint').textContent=voiceSelect.value==='serena'?'Aufnahme mit Zeitmarken. Dauert länger und benötigt den Studio-Server.':
-   voiceSelect.value?'Live im Browser · Enter zum Abschicken':'Keine lokale deutsche Stimme gefunden.'
+  $('#voiceHint').textContent=voiceSelect.value?'Live im Browser · Enter zum Abschicken':'Keine lokale deutsche Stimme gefunden.'
  }
  function refresh(){
   const last=voiceSelect.value
@@ -26,12 +23,10 @@ function configureVoices(){
   group.label='Qwen3-TTS · 0,6B · lokal'
   for(const name of qwenVoices)group.append(new Option('Qwen · '+name,qwenId(name)))
   voiceSelect.append(group)
-  voiceSelect.add(new Option('Aufnahme · Serena','serena'))
   if(last&&[...voiceSelect.options].some(o=>o.value===last))voiceSelect.value=last
   describe()
  }
  voiceSelect.onchange=describe
- $('#syncVoice').onchange=describe
  $('#audition').onclick=()=>speakQwen('Hallo André. So klingt meine Stimme. Wie gefällt sie dir?',voiceSelect.value,true).catch(e=>notice(e.message,true))
  window.speechSynthesis?.addEventListener('voiceschanged',refresh)
  refresh()
@@ -39,7 +34,7 @@ function configureVoices(){
 let render,active,media,score,trackerReady,timer,preview,lastFrame=-1
 let isNora=false,busy=null
 function updateSubmit(){
- $('#generate').disabled=!render||!!busy&&voiceSelect.value==='serena'
+ $('#generate').disabled=!render
 }
 const controls=[
  ['gap','Lippenöffnung'],['width','Breite'],['round','Rundung'],['tilt','Asymmetrie'],
@@ -335,7 +330,7 @@ function paint(t=media?.currentTime||0,eyeTime=t){
   $('#transition').value=hit?hit.id.split('').join(' → ')+' · '+hit.n+' Beispiele':''
  }
  // Stille im bereits gepufferten Ton auch vor dem Satzende berücksichtigen.
- if(skinLabActive&&active.qwen&&!active.aligned&&!preview&&!neutral){
+ if(active.qwen&&!active.aligned&&!preview&&!neutral){
   const gain=media.speechGain(t)
   p.gap*=gain
   if(p.tissue)p.tissue.gap*=gain
@@ -662,32 +657,19 @@ $('form').onsubmit=e=>{
   return
  }
  cancelStream()
- if(voiceSelect.value!=='serena'){
-  const voice=localVoices().find(v=>v.voiceURI===voiceSelect.value)
-  if(!voice)return notice('Keine lokale deutsche Stimme. Bitte eine deutsche Systemstimme installieren.',true)
-  try{
-   const take=liveTrack(text,voice)
-   take.originalText=originalText
-   take.sent=sent
-   // Der neue Text hat Vorrang vor noch ladenden Videos oder Aufnahmen.
-   busy?.abort()
-   register(take,text)
-   activate(take)
-   play.click()
-  }catch(e){notice(e.message,true)}
-  return
- }
- run(async signal=>{
-  notice('Serena erzeugt Sprache und Zeitmarken …')
-  const form=germanSpeech(text)
-  if(!form)throw Error('Bis zu 500 Zeichen in deutscher Sprechform eingeben.')
-  const take={text,form,...await request('/serena',form.spoken,signal)}
-  await prepare(take,signal)
-  signal.throwIfAborted()
+ const voice=localVoices().find(v=>v.voiceURI===voiceSelect.value)
+ if(!voice)return notice('Keine lokale deutsche Stimme. Bitte eine deutsche Systemstimme installieren.',true)
+ try{
+  const take=liveTrack(text,voice)
+  take.originalText=originalText
+  take.sent=sent
+  // Der neue Text hat Vorrang vor noch ladenden Videos oder Aufnahmen.
+  busy?.abort()
   register(take,text)
-  if(words.value.trim()===text)activate(take)
-  else notice('Neue Aufnahme links verfügbar')
- })
+  activate(take)
+  play.click()
+ }catch(e){notice(e.message,true)}
+ return
 }
 function alignSamples(text,samples,signal){
  const pcm=new Int16Array(samples.length)
@@ -993,7 +975,7 @@ function configureLayout(){
   skinLabActive=on
   $('#normalizeOption').hidden=!on
   voiceSelect.value=on?(labVoice||standardVoice):standardVoice
-  if(!voiceSelect.value||on&&voiceSelect.value==='serena')
+  if(!voiceSelect.value)
    voiceSelect.value=localVoices()[0]?.voiceURI||qwenId(qwenVoices[0])
   voiceSelect.onchange()
   panelKey=on?'labPanels':'panels'
