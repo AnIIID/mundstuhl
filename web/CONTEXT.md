@@ -18,7 +18,7 @@
 - Anzeige und Treffer nutzen dieselben Griffe. Korrekturen speichern dx/dy für Ruhe und volle Öffnung in Porträtpixeln.
 - Gemeinsamer Griff für beide Lippenkanten. Die Halsachse ändert die Rotation, Schultermarken folgen dem Brustkorb.
 
-- qwen.js nutzt für Synthese und /align dieselbe Sprechform. Sofortstart mit Zeitschätzung, Abgleich am vorhandenen Ton.
+- qwen.js nutzt für Synthese und /align dieselbe Sprechform. Neue Texte vor Wiedergabe abgleichen. Nur Stimmprobe streamt sofort. Bei Fehlern Zeiten schätzen.
 - Blickziel nur per Klick mit lokalem Tracker. Ohne Kamera Blick nach vorn. Verdeckter Tab beendet den Stream.
 - Porträt und Relief teilen Knoten. Reliefkamera nach Rig-Korrekturen. Ohrseiten sind Bildseiten. Beim Ziehen Zoom und Projektion zurückrechnen.
 - Frei versetzte Anker speichern u/v im gemeinsamen Modellraum. Beim Treffen im Relief die sichtbare Dreiecksfläche zurückprojizieren. Die Korrektur dx/dy bleibt in Porträtpixeln.

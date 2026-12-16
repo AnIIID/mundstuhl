@@ -34,7 +34,7 @@ async function qwenRequest(id,text,signal,receive){
 function prepareQwen(){
  const id=voiceSelect.value,hint=$('#voiceHint')
  if(!id.startsWith('qwen:'))return
- const ready=()=>'Qwen3-TTS · lokal bereit · Streaming mit geschätzten Lautzeiten'
+ const ready=()=>'Qwen3-TTS · lokal bereit · Neue Texte starten nach Tonabgleich'
  if(performance.now()<warmUntil){hint.textContent=ready();return}
  hint.textContent='Qwen3-TTS · Modell wird vorbereitet. Du kannst schon abschicken.'
  warming??=qwenRequest(id,'',AbortSignal.timeout(60000)).finally(()=>{warming=null})
@@ -236,14 +236,23 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text){
   await qwenRequest(id,spoken,stream.signal,msg=>{
    warmUntil=performance.now()+270000
    player.append(msg)
-   if(player.bufferedTime>=.18)start()
+   if(audition&&player.bufferedTime>=.18)start()
   })
   stream.signal.throwIfAborted()
   if(!player.bufferedTime)throw Error('Qwen hat keinen Ton geliefert.')
   player.seal()
   take.marks=take.marks.map(([t,c])=>[t*(player.speechEnd||player.duration)/(estimate-.22),c])
   take.cues=[[player.duration,'X']]
-  // Keine neue Kopfspur mitten im Satz einsetzen.
+  if(!audition){
+   notice('Wörter und Lippen am Ton ausrichten …')
+   try{
+    await alignQwen(take,stream.signal)
+   }catch(error){
+    stream.signal.throwIfAborted()
+    take.fallback='Zeitmarken geschätzt · '+error.message
+   }
+   stream.signal.throwIfAborted()
+  }
   if(active!==take)start()
   register(take,name+' · '+text)
   if(active===take){

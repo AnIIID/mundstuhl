@@ -552,7 +552,7 @@ function activate(take){
   paint()
   if(take.sent!=null){
    const elapsed=Math.round(performance.now()-take.sent)
-   if(skinLabActive)$('#speechLive').textContent=(take.qwen?'Qwen-Stream':'Browserstimme')+' · Start bis zum ersten Bild '+elapsed+' ms · Lautzeiten geschätzt'
+   if(skinLabActive)$('#speechLive').textContent=(take.qwen?'Qwen-Stream':'Browserstimme')+' · Start bis zum ersten Bild '+elapsed+' ms · '+(take.aligned?'Ton abgeglichen':'Lautzeiten geschätzt')
    take.sent=null
   }
  }
