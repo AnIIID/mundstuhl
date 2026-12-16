@@ -223,6 +223,16 @@
     <label><input id="points" type="checkbox">Gesichtspunkte</label>
     <label><input id="net" type="checkbox">Verformungsnetz</label>
     <label><input id="flow" type="checkbox">Verschiebungen</label>
+    <label><input id="strain" type="checkbox" aria-controls="strainPanel">Hautdehnung · 3D</label>
+   </div>
+   <div id="strainPanel" hidden>
+    <div id="strainKey">
+     <span>Stauchung<output id="compression"></output></span>
+     <span>Dehnung<output id="extension"></output></span>
+     <span>Kinn<output id="chinStrain"></output></span>
+    </div>
+    <small>Größte Längenänderung je Bild. Volle Farbe ab 20 %. Grün markiert die starre Kinnpartie.</small>
+    <label><input id="limitStretch" type="checkbox" checked> Wangen stabilisieren</label>
    </div>
    <small>Punkte oder Netz direkt im Bild ziehen, um das Rig zu bearbeiten.</small>
    </div><div class="block" id="params"><h2>Parameter <output id="activeCount"></output></h2>
@@ -238,6 +248,8 @@
     <p>Grün markiert Gesicht und Ohren. Türkis zeigt das verformte Raster, gelbe Linien die Verschiebung gegenüber dem Ruhebild. Beim Ghoul steuert „Oberkörper“ die Atmung und die Mitbewegung der Schultern.</p>
     <p>Türkis zeigt die aktuellen Steuerwerte im gemeinsamen Referenzmaßstab. Winkel und Verschiebungen sind Modellwerte. Im Schädellabor folgen die Lider der Bewegungsspur. Der Blick bleibt nach vorn gerichtet. Mit Kamera folgt er dem Mittelpunkt zwischen Deinen Augen.</p>
     <p>Beim Ghoul zeigt „Wangen“ den größten lokalen Hautversatz. Bei aktiver Nachbarspannung übertragen stärker gedehnte Verbindungen mehr Zug. Ohne den Haken bleiben die Verbindungen gleich stark.</p>
+    <p>„Hautdehnung“ vergleicht die 3D-Kanten an Wangen und Kinn mit ihrer Ruhelänge vor der Kopfdrehung. Die Kamera, eigene 2D-Werkzeuge und Noras Mundtextur gehen nicht in die Messung ein.</p>
+    <p>Der Kieferwinkel steuert den Hub. Die Kinnpartie gleitet als Ganzes nach unten und zur Seite. „Wangen stabilisieren“ verteilt den Zug zwischen Mund und Kiefer. Die Lippennaht bleibt frei.</p>
     <output id="pose"></output>
    </details>
   </div>

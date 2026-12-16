@@ -18,7 +18,8 @@ async function createHead(canvas,overlay){
  layout(location=2) in vec2 inside;
  layout(location=3) in vec2 relief;
  layout(location=4) in vec2 rigOffset;
- layout(location=5) in float neckFreedom;
+ layout(location=5) in vec3 tissue;
+ out vec2 deformation;
  out float mobility;
  out vec2 bodyOffset;
  out vec2 surface;
@@ -27,7 +28,8 @@ async function createHead(canvas,overlay){
   gl_Position=vec4((target-0.5)*vec2(2.,-2.),-relief.x/1024.,1.);
   surface=relief;
   bodyOffset=rigOffset;
-  mobility=neckFreedom;
+  mobility=tissue.x;
+  deformation=tissue.yz;
   uv=skin;
   oral=inside;
  }`)
@@ -35,7 +37,8 @@ async function createHead(canvas,overlay){
  precision highp float;
  in vec2 uv,oral,surface,bodyOffset;
  in float mobility;
- uniform bool inspect;
+ in vec2 deformation;
+ uniform bool inspect,showStrain;
  uniform sampler2D face;
  uniform float gap;
  uniform sampler2D bodyPlate,fringe;
@@ -59,6 +62,17 @@ async function createHead(canvas,overlay){
   return texture(source,coord);
  }
  out vec4 color;
+
+ // Stärkste Längenänderung am Knoten, zwischen den Knoten interpoliert.
+ // Das Grün kennzeichnet die starre Bindung, auch ohne Bewegung.
+ vec3 strainMap(vec3 rgb){
+  if(!showStrain)return rgb;
+  float change=deformation.x;
+  vec3 heat=change<0.?vec3(.18,.65,1.):vec3(1.,.32,.08);
+  float strength=smoothstep(.005,.20,abs(change));
+  vec3 mapped=mix(rgb,heat,.83*sqrt(strength));
+  return mix(mapped,vec3(.47,.98,.59),.46*smoothstep(.25,.95,deformation.y));
+ }
 
  // Orthographischer Strahl auf die vordere Hälfte einer Kugel in der
  // Augenhöhle. Die inverse Rotation liefert die Stelle auf der Iris.
@@ -182,7 +196,7 @@ async function createHead(canvas,overlay){
    vec3 albedo=skinAt(nora?vec2(512.):vec2(1122.,1402.)).rgb;
    vec3 lit=mix(tint,albedo,.5)*(.62+.52*light)+rim*vec3(.12,.34,.28);
    float line=1.-smoothstep(.16,1.05,min(dist.x,dist.y));
-   color=vec4(oral.y<0.?mix(lit,vec3(.44,1.,.86),.47*line):vec3(.09,.06,.05),1.);
+   color=vec4(oral.y<0.?strainMap(mix(lit,vec3(.44,1.,.86),.47*line)):vec3(.09,.06,.05),1.);
    return;
   }
   if(oral.y<0.){
@@ -191,6 +205,7 @@ async function createHead(canvas,overlay){
    // lokale Kopfdrehung dürfen die Jacke nicht zusätzlich ziehen.
    vec2 screen=vec2(gl_FragCoord.x,size.y-gl_FragCoord.y)-bodyOffset;
    vec4 moving=skinAt(size);
+   moving.rgb=strainMap(moving.rgb);
    if(plateCount>0){
     vec4 hair=texture(fringe,uv);
     vec3 base=portraitSample(bodyPlate,screen/size).rgb;
@@ -273,7 +288,7 @@ async function createHead(canvas,overlay){
  noraBase.src=noraProfile.portrait
  await noraBase.decode()
  const portraitTexture=texture(noraBase)
- const uniforms=Object.fromEntries(['vault','inspect','gaze','eyeLeft','eyeRight','lids','chinDelta','neckMotion','nora','bodyPlate','fringe','plateCount'].map(name=>[name,gl.getUniformLocation(program,name)]))
+ const uniforms=Object.fromEntries(['vault','inspect','showStrain','gaze','eyeLeft','eyeRight','lids','chinDelta','neckMotion','nora','bodyPlate','fringe','plateCount'].map(name=>[name,gl.getUniformLocation(program,name)]))
  gl.uniform1i(uniforms.bodyPlate,1)
  gl.uniform1i(uniforms.fringe,2)
  let vaultTexture
@@ -303,7 +318,11 @@ async function createHead(canvas,overlay){
  function jawWeight(x,y){
   const side=Math.abs(x)
   const rise=smooth((side-74)/60)
-  return smooth((y+54*rise)/(60+14*rise))*smooth((195-side)/70)*smooth((219-y)/109)
+  // Unter der Lippe den Hub über die ganze Strecke verteilen.
+  // Eine reine S-Kurve konzentriert die Dehnung auf die Mitte.
+  const t=unit((y+64*rise)/(60+36*rise))
+  const attachment=t+(smooth(t)-t)*(.22+.78*rise)
+  return attachment*smooth((195-side)/70)*smooth((219-y)/109)
  }
  const restShoulders=[[260,815],[862,815],[561,866]]
  const hinges=[[393,452],[740,452]],skull=[561,416]
@@ -407,7 +426,7 @@ async function createHead(canvas,overlay){
     +42*bell(dx/42,(sy-482)/29)+23*bell(dx/72,(sy-572)/42)+35*bell(dx/79,(sy-642)/43)
    const z=71+dome+detail+auricle*(14-22*bell(ex/.53,ey/.7))
    const torso=isNora?null:torsoWeights(u,sy,mask)
-   vertices.push({u,v:sy,torso,jaw,localY:v-574,side,mask,z,edge,auricle,left,s: x/w,t:(sy*k+oy)/h,oral})
+   vertices.push({u,v:sy,torso,jaw,strain:0,localY:v-574,side,mask,z,edge,auricle,left,s: x/w,t:(sy*k+oy)/h,oral})
   }
   function quad(i,n){indices.push(i,i+1,i+n,i+1,i+n+1,i+n)}
   ys.forEach((y,j)=>xs.forEach((x,i)=>{
@@ -423,13 +442,14 @@ async function createHead(canvas,overlay){
  }
  const models=[grid(false),grid(true)]
  const skin=createGhoulSkin(models[0])
+ for(const m of models)m.surface=cheekSurface(m)
  const buffer=gl.createBuffer()
  gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer())
- const stride=11
+ const stride=13
  for(let i=0;i<6;i++){
   gl.enableVertexAttribArray(i)
-  gl.vertexAttribPointer(i,i===5?1:2,gl.FLOAT,false,stride*4,i*8)
+  gl.vertexAttribPointer(i,i===5?3:2,gl.FLOAT,false,stride*4,i*8)
  }
  let model,stream
  function nearest(values,x){
@@ -532,6 +552,7 @@ async function createHead(canvas,overlay){
   const {depth,yaw:orbit,pitch:elevation}=p.view
   const {curve,earLeft,earRight}=p.shape
   gl.uniform1i(uniforms.inspect,+depth)
+  gl.uniform1i(uniforms.showStrain,layers.strain?1:0)
   if(depth){
    gl.enable(gl.DEPTH_TEST)
    gl.depthFunc(gl.LEQUAL)
@@ -601,25 +622,35 @@ async function createHead(canvas,overlay){
   // Nur die lokale Rotation auf den Kopf anwenden. Die Translation des
   // Brustkorbs kommt einmal über rigOffset auf Haut und Körperplatte.
   const tx=topX-(bones?.torso.dx||0),ty=topY-(bones?.torso.dy||0)
-  function project(v){
+  function deform(v){
    const x=v.u-562,y=v.localY,free=1-v.jaw
+   v.tx=v.u;v.ty=v.v
    v.tx+=v.jaw*rig.motion[0]
    v.ty+=v.jaw*rig.motion[1]
    let dz=0
    if(!isNora&&Math.abs(x)<235&&Math.abs(y)<310){
-    const lips=smooth((1.55-Math.hypot(x/86,y/58))/.74)
+    const radius=Math.hypot(x/86,y/58)
+    const lips=smooth((1.82-radius)/1.01)
     const aperture=Math.max(0,1-(x/74)**2)
     const lower=y>0||y===0&&v.side>0
     dz=free*(round*lips*9+v.skinZ)
-    v.tx+=free*(x*(width/88-.085*round)*lips+v.skinX)
+    // Die geschlossene Mundpartie darf dem Kiefer als Ganzes folgen.
+    // Beide Lippen erhalten denselben Versatz, der Spalt bleibt unverändert.
+    const carry=smooth((1.95-radius)/1.18)
+    const tissue=1-.5*carry
+    const follow=(rig.motion[1]-.65*opening*aperture)*(.38+.14*(1-aperture))*carry
+    v.tx+=free*(x*(width/88-.085*round)*lips+tissue*v.skinX+.55*rig.motion[0]*carry)
     const lift=opening+trail*smooth((Math.abs(y)-8)/32)
     const lipY=lift*aperture*(lower ? .78 : -.22*smooth(1-Math.abs(y)/50))
-    v.ty+=free*(lipY+v.skinY+lips*(tilt*x/46-corner*1.4*Math.abs(x)/74)-
+    v.ty+=free*(lipY+follow+tissue*v.skinY+lips*(tilt*x/46-corner*1.4*Math.abs(x)/74)-
      brow*1.9*bell((Math.abs(x)-94)/67,(y+224)/34))
    }
    const spread=v.auricle*(v.left?earLeft:earRight)/100
    v.tx+=spread*(v.left?-21:21)
-   const z=(v.z+spread*22+dz)*curve/100
+   v.tz=(v.z+spread*22+dz)*curve/100
+  }
+  function project(v){
+   const z=v.tz
    const dx=v.tx-px,dy=v.ty-py
    const a=dx*cy+(z-pz)*sy,d=(z-pz)*cy-dx*sy
    const b=dy*cp+d*sp
@@ -708,12 +739,14 @@ async function createHead(canvas,overlay){
     }
    })
   }
-  for(const v of m.vertices){v.tx=v.u;v.ty=v.v}
+  for(const v of m.vertices)deform(v)
+  if(!p.editing&&p.limitStretch!==false)m.surface.relax(curve)
   for(const [v,a] of m.warp){
    const drive=amount*(1-v.jaw)
    v.tx+=(a[0]+drive*a[2])/k
    v.ty+=(a[1]+drive*a[3])/k
   }
+  render.strain=layers.strain?m.surface.measure(curve):null
   for(const v of m.vertices)project(v)
   applyTools()
   // Erst nach den Verformungen die unabhängige Inspektionskamera anwenden.
@@ -748,6 +781,8 @@ async function createHead(canvas,overlay){
    stream[i++]=v.depth;stream[i++]=v.edge
    stream[i++]=v.rigX;stream[i++]=v.rigY
    stream[i++]=v.neckFreedom
+   stream[i++]=v.strain||0
+   stream[i++]=v.jaw===1?1:0
   }
   gl.bufferData(gl.ARRAY_BUFFER,stream,gl.DYNAMIC_DRAW)
   gl.uniform1f(aperture,opening)
@@ -1118,6 +1153,97 @@ function createGhoulSkin({vertices,indices}){
   }
   return gain*Math.sqrt(peak)
  }
+}
+
+// Im lokalen Raum nach Lippen-, Kiefer- und Wangenzug arbeiten.
+// Die mittlere Naht hat zwei getrennte Ränder. Außerhalb der Lippen
+// bekommen beide Reihen genau dieselbe Korrektur.
+function cheekSurface({vertices,indices}){
+ const nodes=[],byPosition=new Map()
+ const index=vertices.map(v=>{
+  const x=Math.abs(v.u-562),y=v.localY
+  if(v.oral>=0||x>186||y< -139||y>104||v.edge<0)return -1
+  const key=v.u+','+y
+  if(y===0&&x>74){
+   if(byPosition.has(key)){
+    const i=byPosition.get(key)
+    nodes[i].twin=v
+    return i
+   }
+   byPosition.set(key,nodes.length)
+  }
+  // Unterlid, Lippen und die Kinnplatte bleiben fest geführt.
+  const radius=Math.hypot(x,1.65*y)
+  const mobile=x>46&&radius>74&&y> -124&&x<174&&v.jaw<1
+  nodes.push({v,mobile,twin:null})
+  return nodes.length-1
+ })
+ const edges=[],seen=new Set()
+ function link(i,j){
+  if(i<0||j<0||i===j)return
+  const key=Math.min(i,j)*nodes.length+Math.max(i,j)
+  if(seen.has(key))return
+  seen.add(key)
+  const a=nodes[i],b=nodes[j],p=a.v,q=b.v
+  const rigid=p.jaw===1&&q.jaw===1
+  if(!rigid&&!a.mobile&&!b.mobile)return
+  const planar=(p.u-q.u)**2+(p.v-q.v)**2,height=(p.z-q.z)**2
+  const sum=Number(a.mobile)+Number(b.mobile)
+  edges.push({p,q,planar,height,rest:0,wa:a.mobile?1/sum:0,wb:b.mobile?1/sum:0,
+   region:rigid?'chin':p.u<562?'left':'right'})
+ }
+ for(let i=0;i<indices.length;i+=3){
+  const a=index[indices[i]],b=index[indices[i+1]],c=index[indices[i+2]]
+  link(a,b);link(b,c);link(c,a)
+ }
+ const soft=edges.filter(e=>e.wa||e.wb)
+ let lastCurve
+ function prepare(curve){
+  if(curve===lastCurve)return
+  lastCurve=curve
+  for(const e of edges)e.rest=Math.sqrt(e.planar+e.height*(curve/100)**2)
+ }
+ // Weiche Schranken, keine Annahme über echte Materialkonstanten.
+ // Stauchung eher zulassen als Dehnung. Die Randbedingungen können
+ // größere Ausschläge erzwingen, deshalb die Restfehler separat messen.
+ function relax(curve){
+  prepare(curve)
+  // Zuerst auch kleine Spannungen verteilen, dann die größten
+  // Restfehler ausgleichen. Reihenfolge je Durchlauf umkehren.
+  for(let step=0;step<12;step++){
+   const min=.90-.008*step,max=1.05+.009*step
+   for(let i=0;i<soft.length;i++){
+    const {p,q,rest,wa,wb}=soft[step%2?soft.length-1-i:i]
+    const x=q.tx-p.tx,y=q.ty-p.ty,z=q.tz-p.tz
+    const length=Math.sqrt(x*x+y*y+z*z)
+    if(length<1e-8||length>=min*rest&&length<=max*rest)continue
+    const correction=.62*(length-(length<rest?min:max)*rest)/length
+    const a=wa*correction,b=wb*correction
+    p.tx+=a*x;p.ty+=a*y;p.tz+=a*z
+    q.tx-=b*x;q.ty-=b*y;q.tz-=b*z
+   }
+  }
+  for(const {v,twin} of nodes)if(twin){
+   twin.tx=v.tx;twin.ty=v.ty;twin.tz=v.tz
+  }
+ }
+ function measure(curve){
+  prepare(curve)
+  const peak={left:0,right:0,chin:0}
+  let min=0,max=0
+  for(const {v} of nodes)v.strain=0
+  for(const {p,q,rest,region} of edges){
+   const x=q.tx-p.tx,y=q.ty-p.ty,z=q.tz-p.tz
+   const value=Math.sqrt(x*x+y*y+z*z)/rest-1
+   if(Math.abs(value)>Math.abs(p.strain))p.strain=value
+   if(Math.abs(value)>Math.abs(q.strain))q.strain=value
+   peak[region]=Math.max(peak[region],Math.abs(value))
+   min=Math.min(min,value);max=Math.max(max,value)
+  }
+  for(const {v,twin} of nodes)if(twin)twin.strain=v.strain
+  return {...peak,min,max,edges:edges.length}
+ }
+ return {relax,measure}
 }
 
 // Quasistatische XPBD-Projektion pro Pose. Kein Verlauf bei Zeitsprüngen.

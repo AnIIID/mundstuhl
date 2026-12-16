@@ -236,6 +236,7 @@ function configure(){
   el.onchange=()=>{
    layers[el.id]=el.checked
    if(el.id==='rig')pressed($('#skeleton'),el.checked)
+   if(el.id==='strain')$('#strainPanel').hidden=!el.checked
    paint()
   }
  }
@@ -288,10 +289,13 @@ function configure(){
   controls.forEach(([key],i)=>sliders[key].value=i<+b.dataset.limit?100:0)
   refresh()
  }
+ $('#strainPanel').hidden=!layers.strain
+ const limitStretch=$('#limitStretch')
+ limitStretch.onchange=()=>paint()
  const regulateSkin=$('#regulateSkin')
  regulateSkin.onchange=()=>paint()
  $('#reset').onclick=()=>{
-  regulateSkin.checked=true
+  regulateSkin.checked=limitStretch.checked=true
   presets[0].click()
  }
  refresh()
@@ -352,6 +356,7 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  for(const [key] of controls)p[key]*=settings[key]
  p.bodyTime=t
  p.regulate=$('#regulateSkin').checked
+ p.limitStretch=$('#limitStretch').checked
  p.vault=avatarIndex===2
  p.eyes=eyeProfiles[avatarIndex]
  if(lidTest){
@@ -381,6 +386,12 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  if(lab&&!isNora)p.skinLab={mode:$('#skinMode').value}
  const begin=lab?performance.now():0
  render(isNora,p,layers)
+ if(render.strain){
+  const percent=v=>(Math.abs(v)*100).toFixed(1).replace('.',',')+' %'
+  $('#compression').value=percent(render.strain.min)
+  $('#extension').value=percent(render.strain.max)
+  $('#chinStrain').value=percent(render.strain.chin)
+ }
  if(lab)showSkinStats(p.skinLab,begin)
  if(eyeTime!==t){
   if(!$('#rigPanel').hidden&&!$('#inspector').hidden){

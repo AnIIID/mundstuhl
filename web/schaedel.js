@@ -192,6 +192,7 @@ const schaedel=(()=>{
    if(option)option.selected=true
   }
   if(params.get('skelett')==='1'&&!layers.rig)$('#skeleton').click()
+  if(params.get('dehnung')==='1'&&!layers.strain)$('#strain').click()
   if(params.get('zoom')==='1')$('#zoom').click()
   const i=Number(params.get('bild'))
   await openClip(take,Number.isInteger(i)?i:0)
