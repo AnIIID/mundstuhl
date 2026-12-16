@@ -73,7 +73,7 @@ async function createHead(canvas,overlay){
    vec3 tint=mix(vec3(.18,.5,1.),vec3(.24,.91,.45),smoothstep(.0,.45,deformation.y));
    tint=mix(tint,vec3(1.,.55,.12),smoothstep(.55,1.,deformation.y));
    if(abs(deformation.x)>.20)tint=vec3(1.,.08,.04);
-   return mix(rgb,tint,.58);
+   return mix(rgb,tint,.58*smoothstep(-.04,.04,surface.y));
   }
   if(!showStrain)return rgb;
   float change=deformation.x;

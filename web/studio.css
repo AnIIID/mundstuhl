@@ -317,6 +317,12 @@ header button{white-space:nowrap}
 #v2Gain{flex:1;min-width:78px;max-width:175px}
 #v2Percent{display:inline-block;width:42px;font:var(--mono);color:var(--lime)}
 #v2Map{margin-left:auto;background:var(--fill)}
+@container(max-width:425px){
+ #skinV2{padding:6px 10px}
+ #skinV2 .row{display:grid;grid-template-columns:auto 1fr}
+ #v2Map{grid-area:1/2}
+ #v2Gain{max-width:none}
+}
 #v2Key{display:flex;gap:12px;flex-wrap:wrap;color:#86bfff}
 #v2Key span:nth-child(2){color:#81ef9a}
 #v2Key span:nth-child(3){color:#ffb55f}

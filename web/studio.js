@@ -903,7 +903,7 @@ async function init(){
  register({...paarTest[1],lab:schaedel.sentences[1]},'Wir probieren')
  register({...paarTest[0],demo:true},'Video · Guten Morgen')
  await schaedel.start(first)
- if(new URLSearchParams(location.search).get('haut')==='2')$('#v2Toggle').click()
+ if(!skinV2Active&&new URLSearchParams(location.search).get('haut')==='2')$('#v2Toggle').click()
 }
 
 // Breiten und Höhen in CSS-Pixeln. Beim Verkleinern des Fensters nur die Anzeige begrenzen.
@@ -932,7 +932,9 @@ function showSkinStats(sample,begin){
  const paused=!media||media.paused
  if(first||elapsed>=600||paused){
   const fps=paused?'Pause':elapsed?Math.round((s.n-(s.continued?0:1))*1000/elapsed)+' FPS':'Messung …'
-  out.textContent=fps+' · '+sample.count+' Punkte · Haut '+(s.skin/s.n).toFixed(2)+' ms · Render-CPU inkl. Haut '+(s.cpu/s.n).toFixed(2)+' ms'
+  const points=skinV2Active?'':' · '+sample.count+' Punkte'
+  if(skinV2Active)out.title=sample.count+' Punkte · CPU-Zeit ohne GPU und Spracherzeugung'
+  out.textContent=fps+points+' · Haut '+(s.skin/s.n).toFixed(2)+' ms · Render-CPU inkl. Haut '+(s.cpu/s.n).toFixed(2)+' ms'
   if(paused)resetSkinStats()
   else if(elapsed>=600)skinStats={start:begin,continued:true,n:0,skin:0,cpu:0}
  }
@@ -1075,6 +1077,7 @@ function configureLayout(){
   sizes=readLocal(panelKey,{})
   $('#skinLab').hidden=!skinLabActive
   $('#skinV2').hidden=!skinV2Active
+  $('#hz').hidden=skinV2Active
   for(const id of ['sideTrack','limitStretch','softTissue'])$('#'+id).closest('label').hidden=skinV2Active
   $('#skinOption').hidden=isNora||skinV2Active
   $('#useArtLabel').textContent=skinV2Active?'Mundformen':'Mund und Kiefer'
