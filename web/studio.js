@@ -292,6 +292,8 @@ function configure(){
  $('#strainPanel').hidden=!layers.strain
  const limitStretch=$('#limitStretch')
  limitStretch.onchange=()=>paint()
+ $('#jawSample').oninput=e=>previewJaw(+e.target.value)
+ $('#jawReturn').onclick=()=>{preview=null;paint();startIdle()}
  const sideTrack=$('#sideTrack')
  sideTrack.onchange=()=>paint()
  const regulateSkin=$('#regulateSkin')
@@ -299,6 +301,7 @@ function configure(){
  $('#reset').onclick=()=>{
   regulateSkin.checked=limitStretch.checked=true
   sideTrack.checked=false
+  if(preview?.jawSample!=null)preview=null
   presets[0].click()
  }
  refresh()
@@ -355,8 +358,9 @@ function paint(t=media?.currentTime||0,eyeTime=t){
   for(const [key] of controls)if(key!=='lookX'&&key!=='lookY')p[key]=0
   p.corner=0
  }
- p.torso=neutral||isNora?0:1
- for(const [key] of controls)p[key]*=settings[key]
+ const sample=!neutral&&p.jawSample!=null
+ p.torso=neutral||isNora||sample?0:1
+ for(const [key] of controls)if(!sample||key!=='gap')p[key]*=settings[key]
  p.bodyTime=t
  p.regulate=$('#regulateSkin').checked
  p.limitStretch=$('#limitStretch').checked
@@ -372,10 +376,16 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  }
  p.gap=clamp(p.gap,0,24)
  p.width=clamp(p.width,-15,12)
- const drive=neutral?0:settings.chin
+ const drive=neutral?0:sample?1:settings.chin
  p.sourceAngle=p.angle==null?clamp(p.gap*p.chin*.009,0,.39):p.angle*drive
  p.jawAngle=jawRotation(p.sourceAngle)
  p.jawSide=$('#sideTrack').checked?(p.side||0)*drive:0
+ if(sample||!$('#jawReturn').hidden){
+  $('#jawReturn').hidden=!sample
+  $('#jawSample').value=sample?p.jawSample:0
+  progress($('#jawSample'))
+  $('#jawReadout').value=sample?p.jawSample+' % · '+(p.jawAngle*180/Math.PI).toFixed(1).replace('.',',')+'°':'Aus'
+ }
  p.nodes=rigs[avatarIndex]
  p.changes=corrections[avatarIndex].changes
  p.bindings=corrections[avatarIndex].bindings
@@ -411,6 +421,16 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  $('#clock').value=(active.voice&&!media.completed?'≈ ':'')+clock(t)+' / '+clock(media.duration)
  lastFrame=Math.floor(t*25+.00001)
  schaedel.cursor(lastFrame,p.jawAngle)
+}
+function previewJaw(percent){
+ if(!media)return
+ media.pause()
+ stopIdle()
+ if(editing)configureRig.end()
+ const t=percent/100
+ preview={jawSample:percent,angle:.39*t,gap:24*t,width:0,round:0,tilt:0,corner:0,
+  chin:1,cheek:1,brow:0,roll:0,yaw:0,pitch:0}
+ paint()
 }
 function previewSound(code){
  if(!media)return

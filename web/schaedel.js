@@ -193,10 +193,15 @@ const schaedel=(()=>{
   }
   if(params.get('skelett')==='1'&&!layers.rig)$('#skeleton').click()
   if(params.get('dehnung')==='1'&&!layers.strain)$('#strain').click()
+  if(params.get('relief')==='1')$('#depthView').click()
   if(params.get('zoom')==='1')$('#zoom').click()
   const i=Number(params.get('bild'))
   await openClip(take,Number.isInteger(i)?i:0)
   if(!active)fallback.click()
+  else if(params.has('kieferprobe')){
+   const amount=Number(params.get('kieferprobe'))
+   if(Number.isFinite(amount))previewJaw(clamp(amount,0,100))
+  }
  }
  function teachers(){
   return sources.filter(t=>t.lab.letterTimes?.length).map(({key,lab})=>({
@@ -285,11 +290,14 @@ function skullRig(p,neckX,neckY,left,leftY,right,rightY){
   rotateJaw(v,1)
   return [v.tx,v.ty,v.tz]
  }
- const jaw=[[left,leftY,hingeZ],[left+27,575,hingeZ+20],[561,662,chinZ],
-  [right-27,575,hingeZ+20],[right,rightY,hingeZ]].map(mandible)
+ const angleZ=hingeZ+.4*jawReach
+ const restJaw=[[left,leftY,hingeZ],[left+37,575,angleZ],[561,662,chinZ],
+  [right-37,575,angleZ],[right,rightY,hingeZ]]
+ const jaw=restJaw.map(mandible)
  const teeth=[[561,573,chinZ+11],mandible([561,579,chinZ+8])]
  const motion=[slide,jaw[2][1]-662,jaw[2][2]-chinZ]
- return {pivot,top,torso,shoulders,sternum,neck:[root,mid,top],head,jaw,teeth,motion,hingeZ,rotateJaw}
+ const toothDrop=teeth[1][1]-579,toothDepth=teeth[1][2]-(chinZ+8)
+ return {pivot,top,torso,shoulders,sternum,neck:[root,mid,top],head,restJaw,jaw,teeth,motion,hingeZ,rotateJaw,toothDrop,toothDepth}
 }
 
 // Kleine lineare Ausgabeneuronen pro Lautgruppe und gerichtetem Übergang.

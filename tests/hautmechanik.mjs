@@ -12,7 +12,7 @@ const {mesh,solve,skullRig,schaedel,jawRotation}=runInNewContext([
  read('web/schaedel.js'),head.slice(head.indexOf('function createGhoulSkin(')),
  head.slice(head.indexOf(' const unit='),head.indexOf(' const models=')),
  'const mesh=grid(false); ({mesh,solve:createGhoulSkin(mesh),skullRig,schaedel,jawRotation})'
-].join('\n'),{clamp,$:()=>({value:mode}),render:{}})
+].join('\n'),{clamp,$:()=>({value:mode}),render:{},performance})
 const neutral={pitch:0,yaw:0,roll:0,jawAngle:0,jawSide:0,jawForward:0,
  width:0,corner:0,round:0,tilt:0,cheek:1}
 function pose(delta={},regulate=true){
@@ -43,18 +43,33 @@ const lift=-left.skinY
 pose(smile,false)
 const change=Math.max(...field().map((x,i)=>Math.abs(x-raised[i])))
 assert.ok(change>.001,'Nachbarregler wirkungslos')
+// Die Faserzüge koppeln Heben und Senken an verschiedene Gebiete.
+pose({corner:5})
+const raisedY=left.skinY
+pose({corner:-5})
+assert.ok(raisedY<0&&left.skinY>0&&Math.abs(raisedY)>left.skinY)
+assert.ok(vertices.every(v=>v.skinX===0))
 pose({jawAngle:.23})
 checkLocks()
 assert.ok(left.skinY>0&&left.skinZ===0)
+assert.ok(vertices.every(v=>v.skinX===0))
 const opening=field()
 pose({jawAngle:.23,jawForward:31})
 assert.deepEqual(field(),opening,'Vorschub zieht Wangen')
+for(const mode of ['base','xpbd','volume']){
+ pose({jawAngle:.14,skinLab:{mode}})
+ assert.ok(vertices.every(v=>v.skinX===0),mode+' erzeugt seitlichen Zug')
+ pose({...smile,skinLab:{mode}})
+ assert.ok(left.skinX<0&&right.skinX>0)
+}
 const jaw=p=>skullRig({...neutral,...p},561,691,393,452,740,452)
 const rest=jaw({})
 const distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]))
 const moving=r=>[...r.jaw,r.teeth[1]]
 for(const source of [0,.02,.1,.2,.35,.39]){
  const angle=jawRotation(source)
+ const expected=124*Math.sin(source)-149.5*(1-Math.cos(source))
+ assert.ok(Math.abs(jaw({jawAngle:angle}).motion[1]-expected)<1e-10)
  const moved=jaw({jawAngle:angle}),shifted=jaw({jawAngle:angle,jawSide:7})
  assert.deepEqual(jaw({jawAngle:angle,jawForward:31}).jaw,moved.jaw)
  assert.deepEqual(moved.teeth[0],rest.teeth[0])

@@ -1,6 +1,6 @@
 # Browserprüfungen
 
-- ghoul-dehnung.mjs wie bildrig.mjs mit --timeout 180000 ausführen. Prüft den WebGL-Puffer beider Netze und vergleicht die Wangenstabilisierung über Diego1.
+- ghoul-dehnung.mjs wie bildrig.mjs mit --timeout 180000 ausführen. Prüft die Drehung beider Kinnnetze im WebGL-Puffer, die Kieferprobe und die Wangenstabilisierung über Diego1.
 
 - ghoul-blick.mjs nutzt ein Testvideo statt der Kamera. qwen-abgleich.mjs braucht Qwen und das lokale CTC-Modell. Beide wie bildrig.mjs starten.
 - ghoul-haut.mjs prüft Wangenregler und Nachbarspannung im Porträt und Relief. node tests/hautmechanik.mjs prüft den Hautzug, mit --clips auch den lokalen Ghoul-Export.

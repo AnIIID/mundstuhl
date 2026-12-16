@@ -235,11 +235,18 @@
     <label><input id="limitStretch" type="checkbox" checked> Wangen stabilisieren</label>
    </div>
    <small>Punkte oder Netz direkt im Bild ziehen, um das Rig zu bearbeiten.</small>
-   </div><div class="block" id="params"><h2>Parameter <output id="activeCount"></output></h2>
+   </div>
+   <div class="block" id="jawProbe">
+    <h2>Kieferprobe <button type="button" id="jawReturn" hidden>Zur Aufnahme</button></h2>
+    <label for="jawSample">Öffnung <output id="jawReadout" for="jawSample">Aus</output></label>
+    <input id="jawSample" type="range" min="0" max="100" step="1" value="0" aria-describedby="jawHint">
+    <small id="jawHint">Der Regler pausiert die Aufnahme. Im Skelett zeigt die gestrichelte Linie die Ruhelage.</small>
+    <label><input id="sideTrack" type="checkbox"> Seitenspur des Kiefers übernehmen</label>
+   </div>
+   <div class="block" id="params"><h2>Parameter <output id="activeCount"></output></h2>
    <div id="presets"><button data-limit="14">Alle</button><button data-limit="10">Gesicht</button><button data-limit="2">Lippen</button><button data-limit="1">Öffnung</button></div>
    <div class="meterKey">Stärke <span>● Bewegung live</span></div>
    <div id="controls"></div>
-   <small><label><input id="sideTrack" type="checkbox"> Seitenspur des Kiefers übernehmen</label></small>
    <div id="skinOption"><small><label><input id="regulateSkin" type="checkbox" checked> Wangen · Spannung der Nachbarn</label></small></div>
    </div>
    <label id="idleLabel"><input type="checkbox" id="idle" checked> Augen auch vor und nach dem Sprechen</label>
@@ -249,8 +256,8 @@
     <p>Grün markiert Gesicht und Ohren. Türkis zeigt das verformte Raster, gelbe Linien die Verschiebung gegenüber dem Ruhebild. Beim Ghoul steuert „Oberkörper“ die Atmung und die Mitbewegung der Schultern.</p>
     <p>Türkis zeigt die aktuellen Steuerwerte im gemeinsamen Referenzmaßstab. Winkel und Verschiebungen sind Modellwerte. Im Schädellabor folgen die Lider der Bewegungsspur. Der Blick bleibt nach vorn gerichtet. Mit Kamera folgt er dem Mittelpunkt zwischen Deinen Augen.</p>
     <p>Beim Ghoul zeigt „Wangen“ den größten lokalen Hautversatz. Bei aktiver Nachbarspannung übertragen stärker gedehnte Verbindungen mehr Zug. Ohne den Haken bleiben die Verbindungen gleich stark.</p>
-    <p>„Hautdehnung“ vergleicht die 3D-Kanten an Wangen und Kinn mit ihrer Ruhelänge vor der Kopfdrehung. Die Kamera, eigene 2D-Werkzeuge und Noras Mundtextur gehen nicht in die Messung ein.</p>
-    <p>Der Unterkiefer dreht sich um die goldenen Gelenke. Die Seitenspur verschiebt ihn bei Bedarf zusätzlich nach links oder rechts. Im Relief siehst Du den Bogen des Kinns. Die Lippen können sich unabhängig schließen.</p>
+    <p>„Hautdehnung“ vergleicht die 3D-Kanten an Wangen, unter der Unterlippe und am Kinn mit ihrer Ruhelänge vor der Kopfdrehung. Die Kamera, eigene 2D-Werkzeuge und Noras Mundtextur gehen nicht in die Messung ein.</p>
+    <p>Der Unterkiefer dreht sich um die goldenen Gelenke. Die Seitenspur verschiebt ihn bei Bedarf zusätzlich nach links oder rechts. Im Relief siehst Du den Bogen des Kinns. Die Lippen können sich unabhängig schließen. Am Mundwinkel übernehmen getrennte Faserzüge das Heben, Senken und Spreizen. Die Kieferprobe hält die Mimik neutral.</p>
     <output id="pose"></output>
    </details>
   </div>

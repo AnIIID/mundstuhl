@@ -17,7 +17,7 @@ export default async ({goto,eval:ev,sleep,click,cdp} )=>{
  assert.equal(report.positions,32)
  assert.equal(report.fixed,0)
  assert.ok(report.head>2000&&report.lips>200)
- assert.ok(report.repeat&&report.marked&&report.overlay&&report.one)
+ assert.ok(report.repeat&&report.marked&&report.overlay&&report.strain&&report.one,JSON.stringify(report))
  await until('!media.seeking')
  await ev('media.volume=.01;void 0')
  const pos=await ev('(()=>{const b=play.getBoundingClientRect();return {x:b.x+12,y:b.y+12}})()')
@@ -64,7 +64,9 @@ function check(){
  report.repeat=!diff(closed,lips())
  for(const el of document.querySelectorAll('#layers input')){
   el.click()
-  report.overlay=(report.overlay??true)&&read(200,100,710,800,'#overlay').some(Boolean)
+  // Die Dehnungsfarben liegen direkt auf der Haut im WebGL-Bild.
+  if(el.id==='strain')report.strain=diff(closed,lips())>1000&&!!render.strain
+  else report.overlay=(report.overlay??true)&&read(200,100,710,800,'#overlay').some(Boolean)
   el.click()
  }
  $('[data-limit="1"]').click()

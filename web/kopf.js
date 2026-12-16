@@ -251,7 +251,7 @@ async function createHead(canvas,overlay){
   }
   // Oberkiefer bleibt oben, der untere Zahnbogen und die Zunge folgen dem Kinn.
   float x=oral.x, d=abs(x), y=oral.y;
-  float space=gap*max(0.,1.-d*d);
+  float space=gap*(1.-smoothstep(0.,1.,d));
   float lower=(1.-y)*space, upper=y*space;
   float edge=smoothstep(.0,.24,min(y,1.-y))*(1.-smoothstep(.48,1.,d));
   float tongue=smoothstep(.48,.89,y)*(1.-smoothstep(.28,.65,d));
@@ -326,7 +326,7 @@ async function createHead(canvas,overlay){
   // Unter der Lippe den Hub über die ganze Strecke verteilen.
   // Eine reine S-Kurve konzentriert die Dehnung auf die Mitte.
   const t=unit((y+64*rise)/(60+36*rise))
-  const attachment=t+(smooth(t)-t)*(.22+.78*rise)
+  const attachment=t+(smooth(t)-t)*(.5+.5*rise)
   return attachment*smooth((195-side)/70)*smooth((219-y)/109)
  }
  const restShoulders=[[260,815],[862,815],[561,866]]
@@ -419,7 +419,10 @@ async function createHead(canvas,overlay){
    const jaw=jawWeight(u-562,v-574)
    // Das Gewebe vor dem Kiefer gleitet nach unten. In der Tiefe
    // verteilt sich sein Zug vom Kinn bis unter das Jochbein.
-   const glide=Math.max(jaw,smooth((v-480)/150)*smooth((203-Math.abs(dx))/88)*smooth((793-v)/109))
+   // An der Nase bleibt die Haut beim Oberkiefer.
+   const bridge=44*smooth((88-Math.abs(dx))/64)
+   const glide=Math.max(jaw,smooth((v-454-bridge)/(152-bridge*.5))*
+    smooth((218-Math.abs(dx))/90)*smooth((793-v)/109))
    const mask=Math.max(jaw,hair*top*smooth((815-v)/126)*smooth((855-v-Math.abs(dx)*.81)/130))
    // Ellipsoid mit Stirn, Augenhöhlen, Jochbein, Nasenrücken und Kinn.
    // Das Tiefenfeld wird nur einmal aufgebaut, die Regler skalieren es live.
@@ -622,6 +625,7 @@ async function createHead(canvas,overlay){
   const hinge=(id,i)=>(bindings[id]||hinges[i]).map((x,j)=>x+(changes[id]?.[j]||0)/k)
   const [left,leftY]=hinge('f0',0),[right,rightY]=hinge('f3',1)
   const rig=skullRig(p,neckX,neckY,left,leftY,right,rightY)
+  const lipStretch=Math.max(0,opening-rig.toothDrop)
   const bones=isNora?null:rig
   render.bones=bones
   gl.uniform1f(uniforms.jawSide,rig.motion[0])
@@ -643,17 +647,28 @@ async function createHead(canvas,overlay){
    if(!isNora&&Math.abs(x)<235&&Math.abs(y)<310){
     const radius=Math.hypot(x/86,y/58)
     const lips=smooth((1.82-radius)/1.01)
-    const aperture=Math.max(0,1-(x/74)**2)
+    // Die Kontur läuft mit waagerechter Tangente in beide Mundwinkel.
+    // Sonst knickt der Zug der Unterlippe dort auf einer Kantenreihe ab.
+    const aperture=1-smooth(Math.abs(x)/74)
     const lower=y>0||y===0&&v.side>0
     dz=free*(round*lips*9+v.skinZ)
     // Die geschlossene Mundpartie darf dem Kiefer als Ganzes folgen.
     // Beide Lippen erhalten denselben Versatz, der Spalt bleibt unverändert.
-    const carry=smooth((1.95-radius)/1.18)
+    const carry=smooth((2.12-radius)/1.21)
     const tissue=1-.5*carry
-    const follow=(rig.motion[1]-.65*opening*aperture)*(.38+.14*(1-aperture))*carry
-    v.tx+=free*(x*(width/88-.085*round)*lips+tissue*v.skinX+.55*rig.motion[0]*carry)
+    // Die Zähne führen den gemeinsamen Zug. Was über ihren Weg
+    // hinausgeht, übernehmen die Lippen bis zu den Mundwinkeln.
+    const follow=(.42*rig.toothDrop+.22*(lipStretch*(1-aperture)-opening*aperture))*carry
+    v.tx+=smooth(free)*(x*(width/88-.085*round)*lips+tissue*v.skinX+.55*rig.motion[0]*carry)
     const lift=opening+trail*smooth((Math.abs(y)-8)/32)
     const lipY=lift*aperture*(lower ? .78 : -.22*smooth(1-Math.abs(y)/50))
+    // Bei Öffnung trennt sich die Unterlippe auch in der Tiefe von
+    // der Oberlippe. Am Kontakt nutzen beide dieselbe Zugrichtung.
+    if(v.glide&&aperture){
+     const split=smooth(opening/24)*aperture
+     if(lower)v.tz+=(1-v.glide)*rig.toothDepth*split
+     else v.tz+=(v.z*curve/100-v.tz)*split
+    }
     v.ty+=free*(lipY+follow+tissue*v.skinY+lips*(tilt*x/46-corner*1.4*Math.abs(x)/74)-
      brow*1.9*bell((Math.abs(x)-94)/67,(y+224)/34))
    }
@@ -927,6 +942,11 @@ async function createHead(canvas,overlay){
     return camera([v.x,v.y,v.depth])
    }
    const jaw=rig.jaw.map(jawPoint),teeth=rig.teeth.map(jawPoint)
+   if(layers.rig&&p.jawSample!=null){
+    pen.setLineDash([9*k,8*k])
+    path(rig.restJaw.map(jawPoint),'#fff3cfa6',4)
+    pen.setLineDash([])
+   }
    path(jaw,'#321b118c',11)
    path(jaw,gold,6)
    path([jaw[2],teeth[1]],gold,4)
@@ -1046,6 +1066,14 @@ function createGhoulSkin({vertices,indices}){
   const u=Math.max(0,Math.min(1,t))
   return u*u*(3-2*u)
  }
+ // Faserzüge verlaufen vom Mundwinkel zu festen Ansätzen am
+ // Jochbein, an der Seite und am Unterkiefer. Die Gewichtung läuft
+ // quer zur Faser weich aus und fällt am Ansatz auf null.
+ function fiber(x,y,endX,endY,radius){
+  const u=x-74,dx=endX-74
+  const t=Math.max(0,Math.min(1,(u*dx+y*endY)/(dx*dx+endY*endY)))
+  return (1-smooth(t))*Math.exp(-((u-t*dx)**2+(y-t*endY)**2)/(radius*radius))
+ }
  const nodes=[],byPosition=new Map()
  const index=vertices.map(v=>{
   v.skinX=v.skinY=v.skinZ=0
@@ -1068,10 +1096,11 @@ function createGhoulSkin({vertices,indices}){
   const i=nodes.length
   byPosition.set(key,i)
   const bell=(a,b)=>Math.exp(-a*a-b*b)
-  const mouth=bell((x-82)/48,(y+23)/52)
+  const lift=fiber(x,y,148,-97,38),lower=fiber(x,y,102,70,34)
+  const spread=fiber(x,y,178,-15,48)
   const jaw=bell((x-128)/57,(y+5)/58)
   const target=smooth(1-Math.hypot((x-120)/79,(y+42)/77))
-  nodes.push({points:[v],side,mask,mouth,jaw,target,neighbors:new Map()})
+  nodes.push({points:[v],side,mask,lift,lower,spread,jaw,target,neighbors:new Map()})
   return i
  })
  function link(i,j){
@@ -1109,13 +1138,14 @@ function createGhoulSkin({vertices,indices}){
   const gain=p.editing?0:p.cheek
   const muscle=p.tissue??p
   for(let i=0;i<nodes.length;i++){
-   const {side,mouth,jaw,target,mask}=nodes[i]
+   const {side,lift,lower,spread,jaw,target,mask}=nodes[i]
    const j=i*3,q=side<0?0:2
    // Seitlicher und vertikaler Zug am Mundwinkel auch bei Lippenschluss.
    const pull=side*p.tilt*74/46-muscle.corner*1.4
-   const dx=mouth*side*(muscle.width*.48-muscle.round*3)+jaw*(x-561)*.34
-   const dy=mouth*pull*.65+jaw*(y-662)*.19
-   const dz=mouth*(muscle.round*4-pull*.22)
+   const vertical=(pull<0?lift:lower)*pull
+   const dx=spread*side*(muscle.width*.48-muscle.round*3)+jaw*(x-561)*.34
+   const dy=vertical*.65+jaw*(y-662)*.19
+   const dz=spread*muscle.round*4-vertical*.22
    // Der Export enthält bereits die geschätzte Gesamtbewegung der
    // Wange. Sie ersetzt am Messpunkt den indirekten Zug in x und y.
    const t=p.cheeks?target:0
@@ -1197,9 +1227,10 @@ function cheekSurface({vertices,indices}){
    }
    byPosition.set(key,nodes.length)
   }
-  // Unterlid, Lippen und die Kinnplatte bleiben fest geführt.
-  const radius=Math.hypot(x,1.65*y)
-  const mobile=x>46&&radius>74&&y> -124&&x<174&&v.jaw<1
+  // Unterlid, Lippennaht und Kinnplatte bleiben geführt. Den Zug
+  // unter der Unterlippe bis zur Mitte verteilen, auch am Mundwinkel.
+  const cheek=x>74||y<0&&x>32&&Math.hypot(x,1.65*y)>60
+  const mobile=(y>0||cheek)&&y> -124&&x<174&&v.jaw<1
   nodes.push({v,mobile,twin:null})
   return nodes.length-1
  })
@@ -1239,14 +1270,18 @@ function cheekSurface({vertices,indices}){
   prepare(curve,warp)
   // Zuerst auch kleine Spannungen verteilen, dann die größten
   // Restfehler ausgleichen. Reihenfolge je Durchlauf umkehren.
-  for(let step=0;step<12;step++){
-   const min=.90-.008*step,max=1.05+.009*step
+  const passes=24
+  for(let step=0;step<passes;step++){
+   // Kleine Abweichungen länger mitnehmen. Im letzten Drittel
+   // Restspitzen abfedern, ohne die Nachbarkante zu überlasten.
+   const min=.90-.005*step,max=1.04+.16*(step/(passes-1))**2
+   const gain=step<16?1:.6
    for(let i=0;i<soft.length;i++){
     const {p,q,rest,wa,wb}=soft[step%2?soft.length-1-i:i]
     const x=q.tx-p.tx,y=q.ty-p.ty,z=q.tz-p.tz
     const length=Math.sqrt(x*x+y*y+z*z)
     if(length<1e-8||length>=min*rest&&length<=max*rest)continue
-    const correction=.62*(length-(length<rest?min:max)*rest)/length
+    const correction=gain*(length-(length<rest?min:max)*rest)/length
     const a=wa*correction,b=wb*correction
     // Die Wange darf vorhandenen Querzug abbauen. Die reine Öffnung
     // erzeugt selbst bei schrägen Dreieckskanten keinen neuen Querzug.
@@ -1293,6 +1328,9 @@ function cheekProjection(nodes,start,to,weight){
  const compression=new Float64Array(nodes.length)
  const dt=1/25,alpha=.00032/(dt*dt)
  return (d,volume)=>{
+  // Auch im Versuch darf der Längenausgleich allein keine seitliche
+  // Muskelaktivität aus einer reinen Kieferöffnung erzeugen.
+  const lateral=d.some((v,i)=>i%3===0&&v!==0)
   lambda.fill(0)
   for(let step=0;step<6;step++){
    for(let i=0;i<nodes.length;i++){
@@ -1308,8 +1346,9 @@ function cheekProjection(nodes,start,to,weight){
      const delta=(4/weight[e]-length-alpha*lambda[e])/(mobility[i]+mobility[j]+alpha)
      lambda[e]+=delta
      const l=mobility[i]*delta/length,r=mobility[j]*delta/length
-     d[a]+=l*x;d[a+1]+=l*y;d[a+2]+=l*z
-     d[b]-=r*x;d[b+1]-=r*y;d[b+2]-=r*z
+     if(lateral){d[a]+=l*x;d[b]-=r*x}
+     d[a+1]+=l*y;d[a+2]+=l*z
+     d[b+1]-=r*y;d[b+2]-=r*z
     }
    }
   }

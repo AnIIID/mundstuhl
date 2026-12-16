@@ -26,7 +26,28 @@ export default async ({cdp,goto,eval:ev,sleep})=>{
  assert.ok(data.sealed&&data.contact&&data.reset)
  const clip=await ev('('+compareClip.toString()+')()')
  assert.ok(clip.chin<1e-10&&clip.stable.median<clip.free.median&&clip.stable.peak<clip.free.peak,JSON.stringify(clip))
- return {...data,clip}
+ // Die isolierte Probe pausiert die Spur und lässt die Medienzeit stehen.
+ await goto(new URL(url+'&skelett=1&relief=1&kieferprobe=75',process.env.MUNDSTUHL_URL||'http://127.0.0.1:8775/').href)
+ for(let i=0;i<100&&await ev('play.disabled||!!busy');i++)await sleep(70)
+ const probe=await ev('('+sampleJaw.toString()+')()')
+ assert.ok(probe.start&&probe.returned&&probe.drift===0&&probe.drop>30&&probe.back>30,JSON.stringify(probe))
+ return {...data,clip,probe}
+}
+
+function sampleJaw(){
+ const time=media.currentTime
+ const start=media.paused&&layers.rig&&view.depth&&lastFrame===629&&preview?.jawSample===75
+ const draw=percent=>{
+  $('#jawSample').value=percent
+  $('#jawSample').dispatchEvent(new Event('input'))
+  return render.bones.jaw
+ }
+ const a=draw(0),b=draw(100)
+ const drift=Math.max(...[0,4].flatMap(i=>a[i].map((x,j)=>Math.abs(x-b[i][j]))))
+ const drop=b[2][1]-a[2][1],back=a[2][2]-b[2][2]
+ $('#jawReturn').click()
+ const returned=media.paused&&media.currentTime===time&&!preview&&$('#jawReturn').hidden&&lastFrame===629
+ return {start,returned,drift,drop,back}
 }
 
 function check(){
@@ -97,7 +118,7 @@ function check(){
   let lateral=0
   const stride=gl.getVertexAttrib(0,gl.VERTEX_ATTRIB_ARRAY_STRIDE)/4
   for(let i=13;i<a.buffer.length;i+=stride)lateral=Math.max(lateral,Math.abs(a.buffer[i]-pure.buffer[i]))
-  const scale=render.cameraScale*(nora?.62:1),angle=jawRotation(.32)
+  const scale=render.cameraScale*(nora ? .62 : 1),angle=jawRotation(.32)
   const back=(a.points[0][2]-pure.points[0][2])/scale
   // Unabhängig vom Drehpunkt muss jeder Vektor des Kinns genau um
   // den angezeigten Winkel drehen. Bloße Translation reicht nicht.

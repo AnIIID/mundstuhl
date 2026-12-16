@@ -9,7 +9,7 @@
 - transfer.html nutzt createNora.transfer mit der Videouhr (25 Hz). Nur der Studio-Clip hat Ton.
 - laute.js verbindet Gruppen und Profile, lautdiagnose.js zeigt Paare. Skriptreihenfolge beachten.
 - ghoul.html lädt über das Studio. nora.js liefert die Videovermessung. kopf.js nutzt Porträtpixel und Winkel in Radiant.
-- schaedel.js glättet die Kopfrotation bei 25 Hz. Der Kieferwinkel steuert den starren Hub, der Lippenspalt bleibt unabhängig. Kein Vorschub.
+- schaedel.js glättet den Kopf bei 25 Hz. jawRotation übersetzt Quellwinkel für die starre 3D-Achse. Kinn und Zahnanker drehen gemeinsam. Lippenspalt separat, Seitenspur optional, kein Vorschub.
 - live.js nutzt lokale deutsche Stimmen. Wortmeldungen korrigieren die Schätzung. Sprünge starten am Wortanfang.
 - spur.js zeigt IPA nur für kuratierte Paare. germanSpeech ordnet Sprechform und Schreibweise einander zu. CTC expandiert ß zu ss, Live zählt es einfach.
 - Die Halskette sitzt auf dem Brustkorb. torsoPose folgt der Medienzeit. Haut und Körperplatte teilen den Versatz. PNG-Platten als 4∶5-Vollbilder, Kopf und Vorderhaar mit Alpha.
