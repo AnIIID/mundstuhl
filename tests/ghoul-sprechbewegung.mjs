@@ -48,8 +48,14 @@ async function exercise(){
  }
  try{
   await speakQwen(text,'qwen:ryan')
+  media.pause()
   jump(2)
-  const retry=!!active.fallback&&!$('#align').hidden&&learner.enabled(active)
+  // Der Stream startet mit geschätzten Zeiten. Erst der manuelle
+  // Abgleich erhält die simulierte 422, der zweite Versuch die Marken.
+  const estimated=requests.length===1&&!active.aligned&&!$('#align').hidden
+  await $('#align').onclick()
+  const retry=estimated&&statusNode.classList.contains('error')&&!active.aligned&&
+   !$('#align').hidden&&!$('#align').disabled&&learner.enabled(active)
   const model=JSON.stringify(learner.model)
   words.value='Anderer Entwurf'
   await $('#align').onclick()

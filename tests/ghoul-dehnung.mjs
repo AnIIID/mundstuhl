@@ -16,13 +16,16 @@ export default async ({cdp,goto,eval:ev,sleep})=>{
   assert.ok(row.heat>1000&&row.replay===0)
  }
  for(const test of data.rigs){
-  assert.ok(test.core>50&&test.error<.001,JSON.stringify(test))
+  assert.ok(test.core>50&&test.error<.001&&test.corrected<.001,JSON.stringify(test))
+  assert.ok(test.restCorrection<1e-10&&test.openCorrection<1e-10)
   assert.ok(test.lift>20&&test.shift>6)
   assert.equal(test.forward,0)
   assert.ok(test.seam<.001&&test.rest<1e-10)
  }
  assert.ok(data.sealed&&data.contact&&data.reset)
- return data
+ const clip=await ev('('+compareClip.toString()+')()')
+ assert.ok(clip.chin<1e-10&&clip.stable.median<clip.free.median&&clip.stable.peak<clip.free.peak,JSON.stringify(clip))
+ return {...data,clip}
 }
 
 function check(){
@@ -92,14 +95,53 @@ function check(){
   const delta=b.points[0].map((v,i)=>v-a.points[0][i])
   const relative=(arr,i)=>distance(arr[i],arr[0])
   const error=Math.max(...a.points.map((_,i)=>Math.abs(relative(a.points,i)-relative(d.points,i))))
-  return {nora,core:a.points.length,rest,seam:b.contact,error,shift:delta[0],lift:delta[1],forward:diff(b.buffer,c.buffer)}
+  // Ruheform, animierter Griff und ein eigenes Gelenk am Kinn.
+  const state=corrections[avatarIndex],saved=state.changes
+  state.changes={f9:[4,-3,11,16],f0:[2,1,-7,4]}
+  rigs[avatarIndex].push({kind:'joint',driver:'chin',angle:18,radius:nora?48:85,
+   x:nora?254:562,y:nora?420:655})
+  const e=read({}),restCorrection=render.strain.chin
+  const f=read({...pose,gap:18}),openCorrection=render.strain.chin
+  const corrected=Math.max(...e.points.map((_,i)=>Math.abs(relative(e.points,i)-relative(f.points,i))))
+  state.changes=saved
+  rigs[avatarIndex].pop()
+  return {nora,core:a.points.length,rest,seam:b.contact,error,corrected,restCorrection,openCorrection,
+   shift:delta[0],lift:delta[1],forward:diff(b.buffer,c.buffer)}
  }
- const rigs=[rig(false),rig(true)]
+ const models=[rig(false),rig(true)]
  selectAvatar(false)
  const sealed=read({angle:.25,side:-9,round:.9}).contact<.001
  const contact=read({angle:.25,side:-9,gap:18,round:.9}).contact>20
  $('#limitStretch').click()
  $('#reset').click()
  const reset=$('#limitStretch').checked&&$('#chinStrain').value==='0,0 %'
- return {frames,rigs,sealed,contact,reset}
+ return {frames,rigs:models,sealed,contact,reset}
+}
+
+function compareClip(){
+ preview=null
+ $('#photoView').click()
+ const frames=active.lab.B.length
+ let chin=0,improved=0,worse=0
+ function read(enabled){
+  $('#limitStretch').checked=enabled
+  return Array.from({length:frames},(_,i)=>{
+   paint(i/25)
+   const s=render.strain
+   chin=Math.max(chin,s.chin)
+   return Math.max(-s.min,s.max)
+  })
+ }
+ const free=read(false),stable=read(true)
+ for(let i=0;i<frames;i++){
+  const delta=stable[i]-free[i]
+  if(delta< -1e-5)improved++
+  if(delta>1e-5)worse++
+ }
+ function summary(values){
+  values.sort((a,b)=>a-b)
+  return {median:(values[Math.floor((frames-1)/2)]+values[Math.floor(frames/2)])/2,
+   p95:values[Math.ceil(.95*frames)-1],peak:values.at(-1)}
+ }
+ return {frames,chin,improved,worse,free:summary(free),stable:summary(stable)}
 }

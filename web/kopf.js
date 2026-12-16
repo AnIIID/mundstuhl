@@ -18,7 +18,8 @@ async function createHead(canvas,overlay){
  layout(location=2) in vec2 inside;
  layout(location=3) in vec2 relief;
  layout(location=4) in vec2 rigOffset;
- layout(location=5) in vec3 tissue;
+ layout(location=5) in vec4 tissue;
+ out float localX;
  out vec2 deformation;
  out float mobility;
  out vec2 bodyOffset;
@@ -28,6 +29,7 @@ async function createHead(canvas,overlay){
   gl_Position=vec4((target-0.5)*vec2(2.,-2.),-relief.x/1024.,1.);
   surface=relief;
   bodyOffset=rigOffset;
+  localX=tissue.w;
   mobility=tissue.x;
   deformation=tissue.yz;
   uv=skin;
@@ -36,7 +38,8 @@ async function createHead(canvas,overlay){
  attach(gl.FRAGMENT_SHADER,`
  precision highp float;
  in vec2 uv,oral,surface,bodyOffset;
- in float mobility;
+ in float mobility,localX;
+ uniform float jawSide;
  in vec2 deformation;
  uniform bool inspect,showStrain;
  uniform sampler2D face;
@@ -254,7 +257,9 @@ async function createHead(canvas,overlay){
   float tongue=smoothstep(.48,.89,y)*(1.-smoothstep(.28,.65,d));
   vec3 c=vec3(.069,.024,.016)+tongue*vec3(.29,.086,.055);
   float side=step(.49,y);
-  float u=x*mix(4.3,5.1,side)+side*.34;
+  // Die Lippen begrenzen den sichtbaren Ausschnitt. Die Zahnbreite
+  // bleibt im lokalen Maßstab, nur die untere Reihe folgt seitlich.
+  float u=(localX-side*jawSide)/74.*mix(4.3,5.1,side)+side*.34;
   float tooth=fract(u)-.5;
   float stain=fract(sin(floor(u)*31.7+side)*41.3);
   float depth=mix(upper,lower,side);
@@ -288,7 +293,7 @@ async function createHead(canvas,overlay){
  noraBase.src=noraProfile.portrait
  await noraBase.decode()
  const portraitTexture=texture(noraBase)
- const uniforms=Object.fromEntries(['vault','inspect','showStrain','gaze','eyeLeft','eyeRight','lids','chinDelta','neckMotion','nora','bodyPlate','fringe','plateCount'].map(name=>[name,gl.getUniformLocation(program,name)]))
+ const uniforms=Object.fromEntries(['vault','inspect','showStrain','jawSide','gaze','eyeLeft','eyeRight','lids','chinDelta','neckMotion','nora','bodyPlate','fringe','plateCount'].map(name=>[name,gl.getUniformLocation(program,name)]))
  gl.uniform1i(uniforms.bodyPlate,1)
  gl.uniform1i(uniforms.fringe,2)
  let vaultTexture
@@ -446,10 +451,10 @@ async function createHead(canvas,overlay){
  const buffer=gl.createBuffer()
  gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer())
- const stride=13
+ const stride=14
  for(let i=0;i<6;i++){
   gl.enableVertexAttribArray(i)
-  gl.vertexAttribPointer(i,i===5?3:2,gl.FLOAT,false,stride*4,i*8)
+  gl.vertexAttribPointer(i,i===5?4:2,gl.FLOAT,false,stride*4,i*8)
  }
  let model,stream
  function nearest(values,x){
@@ -612,6 +617,7 @@ async function createHead(canvas,overlay){
   const rig=skullRig(p,neckX,neckY,left,leftY,right,rightY)
   const bones=isNora?null:rig
   render.bones=bones
+  gl.uniform1f(uniforms.jawSide,rig.motion[0])
   if(bones){
    const mid=bones.neck[1]
    gl.uniform2f(uniforms.neckMotion,mid[0]-neckX-bones.torso.dx+64*sy,mid[1]-neckY-bones.torso.dy+46*sp)
@@ -624,7 +630,7 @@ async function createHead(canvas,overlay){
   const tx=topX-(bones?.torso.dx||0),ty=topY-(bones?.torso.dy||0)
   function deform(v){
    const x=v.u-562,y=v.localY,free=1-v.jaw
-   v.tx=v.u;v.ty=v.v
+   v.tx=v.rx=v.u;v.ty=v.ry=v.v
    v.tx+=v.jaw*rig.motion[0]
    v.ty+=v.jaw*rig.motion[1]
    let dz=0
@@ -741,12 +747,20 @@ async function createHead(canvas,overlay){
   }
   for(const v of m.vertices)deform(v)
   if(!p.editing&&p.limitStretch!==false)m.surface.relax(curve)
+  // Auch das letzte Dreieck am Mundwinkel muss an der korrigierten
+  // Naht enden. Der Innenraum besitzt dafür zwei Kopien der Lippen.
+  if(m.cut>=0)for(let j=0;j<2*m.cols;j++){
+   const lip=m.vertices[m.cut*m.cols+j],inside=m.vertices[m.vertices.length-2*m.cols+j]
+   inside.tx=lip.tx;inside.ty=lip.ty;inside.tz=lip.tz
+  }
   for(const [v,a] of m.warp){
+   // Die Korrektur der Ruheform ist Teil der Referenzlänge.
+   v.rx+=a[0]/k;v.ry+=a[1]/k
    const drive=amount*(1-v.jaw)
    v.tx+=(a[0]+drive*a[2])/k
    v.ty+=(a[1]+drive*a[3])/k
   }
-  render.strain=layers.strain?m.surface.measure(curve):null
+  render.strain=layers.strain?m.surface.measure(curve,m.warp.length>0):null
   for(const v of m.vertices)project(v)
   applyTools()
   // Erst nach den Verformungen die unabhängige Inspektionskamera anwenden.
@@ -783,6 +797,7 @@ async function createHead(canvas,overlay){
    stream[i++]=v.neckFreedom
    stream[i++]=v.strain||0
    stream[i++]=v.jaw===1?1:0
+   stream[i++]=v.tx-562
   }
   gl.bufferData(gl.ARRAY_BUFFER,stream,gl.DYNAMIC_DRAW)
   gl.uniform1f(aperture,opening)
@@ -880,7 +895,7 @@ async function createHead(canvas,overlay){
   }
   if(layers.rig&&bones){
    const project=q=>camera(bones.head(q))
-   const mint='#96f6da',gold='#ffac64'
+   const mint='#96f6da'
    const neckLine=bones.neck.map(camera)
    path(neckLine,'#102321bb',15)
    path(neckLine,mint,5)
@@ -898,17 +913,23 @@ async function createHead(canvas,overlay){
     path([hinge,neckLine[2]],mint,4)
     dot(hinge,mint,11)
    }
-   const jaw=bones.jaw.map(project),teeth=bones.teeth.map(project)
+  }
+  if(layers.rig||faceEdit){
+   const gold='#ffac64'
+   function jawPoint(point){
+    if(bones)return camera(bones.head(point))
+    const [tx,ty,tz]=point,v={tx,ty,tz,mask:1}
+    project(v)
+    return camera([v.x,v.y,v.depth])
+   }
+   const jaw=rig.jaw.map(jawPoint),teeth=rig.teeth.map(jawPoint)
    path(jaw,'#321b118c',11)
    path(jaw,gold,6)
    path([jaw[2],teeth[1]],gold,4)
    for(const pt of jaw)dot(pt,gold,7)
-   dot(teeth[0],mint,6);dot(teeth[1],gold,6)
+   dot(teeth[0],'#96f6da',6);dot(teeth[1],gold,6)
   }
   if(faceEdit||layers.rig&&!bones){
-   const jaw=[grip('f0',hinges[0]),at([441,603]),grip('f9',[561,674]),at([682,603]),grip('f3',hinges[1])]
-   path(jaw,'#ffb24a',4)
-   for(const j of [0,2,4])dot(jaw[j],'#ffb24a',10)
    const head=grip('head',skull)
    path([...(depth?[]:[root[2]]),pivot,head,at([561,220])],'#fbe5b9',4)
    path([at([405,418]),head,at([717,418])],'#a7f2ce',4)
@@ -1227,14 +1248,16 @@ function cheekSurface({vertices,indices}){
    twin.tx=v.tx;twin.ty=v.ty;twin.tz=v.tz
   }
  }
- function measure(curve){
+ function measure(curve,corrected){
   prepare(curve)
   const peak={left:0,right:0,chin:0}
   let min=0,max=0
   for(const {v} of nodes)v.strain=0
   for(const {p,q,rest,region} of edges){
    const x=q.tx-p.tx,y=q.ty-p.ty,z=q.tz-p.tz
-   const value=Math.sqrt(x*x+y*y+z*z)/rest-1
+   const base=corrected?Math.hypot(p.rx-q.rx,p.ry-q.ry,(p.z-q.z)*curve/100):rest
+   if(base<1e-8)continue
+   const value=Math.sqrt(x*x+y*y+z*z)/base-1
    if(Math.abs(value)>Math.abs(p.strain))p.strain=value
    if(Math.abs(value)>Math.abs(q.strain))q.strain=value
    peak[region]=Math.max(peak[region],Math.abs(value))

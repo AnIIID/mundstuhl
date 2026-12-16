@@ -58,7 +58,7 @@ export default async ({goto,eval:ev,sleep,cdp,click})=>{
  await click('#editTab')
  await click('#removeNode')
  await click('#nora')
- assert.deepEqual(await ev('rigs.map(r=>r.length)'),[1,0])
+ assert.deepEqual(await ev('rigs.map(r=>r.length)'),[1,0,0])
  await click('#ghoul')
  await click('#removeNode')
  await click('#layoutReset')
