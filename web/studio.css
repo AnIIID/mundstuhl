@@ -236,6 +236,7 @@ section{container-type:inline-size}
 #recordings{position:fixed;inset:auto;margin:0;right:max(8px,anchor(--playlist right));bottom:calc(anchor(--playlist top) + 10px);width:min(330px,100vw - 16px);max-height:70vh;overflow:auto;background:var(--panel);color:inherit;border:1px solid #444d47;border-radius:13px;padding:14px;box-shadow:0 12px 40px #0008}
 #recordings h2{margin:2px 9px 10px}
 @supports not (right:anchor(--playlist right)){#recordings{inset:0;margin:auto;height:fit-content}}
+#trackEyes[aria-busy=true]{color:var(--lime);border-color:currentColor;border-style:dashed}
 #trackEyes[aria-pressed=true]{color:var(--base);background:var(--lime)}
 #syncOption label{display:flex;align-items:flex-start;gap:6px;cursor:pointer}
 #audition{margin-top:8px;color:var(--lime);background:var(--fill);width:100%}

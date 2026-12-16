@@ -327,13 +327,15 @@ function paint(t=media?.currentTime||0,eyeTime=t){
   sampleHead(p,active.gestures,t)
  }
  if(eyeTime!==t)p.blink=eyePose(eyeTime).blink
- if(!preview&&!editing&&learner.enabled(active)){
+ // Nur im Stillstand die neutrale Rig-Pose zeigen.
+ const neutral=editing&&media.paused
+ if(!preview&&!neutral&&learner.enabled(active)){
   const hit=articulation.apply(learner.model,active,p,t,$('#useRhythm').checked&&!$('#useRhythm').disabled)
   if($('#softTissue').checked)articulation.soften(learner.model,active,p,t)
   $('#transition').value=hit?hit.id.split('').join(' → ')+' · '+hit.n+' Beispiele':''
  }
  // Stille im bereits gepufferten Ton auch vor dem Satzende berücksichtigen.
- if(skinLabActive&&active.qwen&&!active.aligned&&!preview&&!editing){
+ if(skinLabActive&&active.qwen&&!active.aligned&&!preview&&!neutral){
   const gain=media.speechGain(t)
   p.gap*=gain
   if(p.tissue)p.tissue.gap*=gain
@@ -341,18 +343,17 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  // Die Blickrichtung des Sprechers ist kein Ziel im Raum des Betrachters.
  p.lookX=gazeTarget.x
  p.lookY=gazeTarget.y
- if(editing){
-  for(const [key] of controls)p[key]=0
+ if(neutral){
+  for(const [key] of controls)if(key!=='lookX'&&key!=='lookY')p[key]=0
   p.corner=0
  }
- p.torso=editing||isNora?0:1
+ p.torso=neutral||isNora?0:1
  for(const [key] of controls)p[key]*=settings[key]
  p.bodyTime=t
  p.regulate=$('#regulateSkin').checked
  p.eyes=eyeProfiles[+isNora]
  if(lidTest){
   p.blink=lidTest==='hold'?1:blinkAt(performance.now()-lidStart,p.eyes,true)
-  p.lookX=p.lookY=0
  }
  p.corner*=settings.tilt
  if(p.tissue){
@@ -361,7 +362,7 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  }
  p.gap=clamp(p.gap,0,24)
  p.width=clamp(p.width,-15,12)
- const drive=editing||isNora?0:settings.chin
+ const drive=neutral||isNora?0:settings.chin
  p.jawAngle=p.angle==null||isNora?clamp(p.gap*p.chin*.009,0,.39):p.angle*drive
  p.jawSide=(p.side||0)*drive
  p.jawForward=(p.forward||0)*drive
@@ -369,7 +370,7 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  p.changes=corrections[+isNora].changes
  p.bindings=corrections[+isNora].bindings
  Object.assign(p,{mode,selected,driven,placing,view,shape:shapes[+isNora]})
- p.editing=editing
+ p.editing=neutral
  p.showRig=!$('#editPanel').hidden&&(editing||!$('#inspector').hidden)
  p.chosen=chosen
  p.link=link
@@ -1112,7 +1113,6 @@ function configureEyes(){
   const done=kind===lidTest
   endLidTest()
   if(!done){
-   media?.pause()
    stopIdle()
    lidTest=kind
    pressed($(kind==='hold'?'#holdLids':'#blinkTest'),true)
@@ -1170,8 +1170,7 @@ function configureTracking(){
    current.video.srcObject=null
   }
   gazeTarget.x=gazeTarget.y=0
-  pressed(button,false)
-  button.title='Kamera einschalten · lokale Blicksteuerung ohne Ton'
+  cameraState('off')
   info.textContent=message
   if(media?.paused)paint()
  }
@@ -1191,17 +1190,25 @@ function configureTracking(){
     moved=true
    }
    // Die laufende Augenuhr malt schon mit der aktuellen Lidstellung.
-   if(moved&&media?.paused&&!idleTimer&&!editing&&!lidTest)paint()
+   if(moved&&media?.paused&&!idleTimer)paint()
    current.timer=setTimeout(()=>sample(current,tracker),80)
   }catch{stop('Erkennung unterbrochen · Kamera aus.')}
  }
- button.onclick=async()=>{
+ function cameraState(state){
+  const on=state==='on'
+  pressed(button,on)
+  button.setAttribute('aria-busy',String(state==='starting'))
+  button.title=on?'Kamera ausschalten':state==='starting'?'Kamerastart abbrechen':'Kamera einschalten · lokale Blicksteuerung ohne Ton'
+  button.setAttribute('aria-label',button.title)
+ }
+ cameraState('off')
+ button.onclick=async e=>{
+  e.stopPropagation()
   if(session)return stop()
   const video=document.createElement('video')
   video.muted=video.playsInline=true
   const current=session={video}
-  pressed(button,true)
-  button.title='Kamera ausschalten'
+  cameraState('starting')
   info.textContent='Lokale Erkennung wird vorbereitet …'
   try{
    // Nur die lokale Installation verwenden, auch wenn der Videoimport
@@ -1216,10 +1223,19 @@ function configureTracking(){
     if(current===session)stop('Kameraverbindung beendet.')
    }
    video.srcObject=stream
+   info.textContent='Warte auf Kamerabild …'
    await video.play()
+   if(current!==session)return
+   cameraState('on')
    sample(current,tracker)
   }catch(e){
-   if(current===session)stop(e.name==='NotAllowedError'?'Keine Kamerafreigabe · Blick nach vorn.':'Kamera oder lokales Gesichtsmodell nicht verfügbar.')
+   if(current!==session)return
+   const errors={
+    NotAllowedError:'Kamera blockiert. Prüfe die Kamerafreigabe für diese Seite.',
+    NotFoundError:'Keine Kamera gefunden.',
+    NotReadableError:'Kamera nicht lesbar. Prüfe, ob eine andere App sie belegt.'
+   }
+   stop(errors[e.name]||'Kamera oder lokales Gesichtsmodell nicht verfügbar.')
   }
  }
  let localTracker
@@ -1378,7 +1394,6 @@ function configureRig(){
   if(next==='custom')placing=false
   if(next==='custom'&&view.depth)$('#photoView').click()
   mode=next
-  media?.pause()
   stopIdle()
   editing=true;tool=kind
   update()
