@@ -30,39 +30,6 @@
 </header>
 <main>
  <aside id="library">
-  <div id="labor" class="block">
-   <h2><label for="reference">Schädellabor</label></h2>
-   <select id="reference" disabled><option>Bewegungen laden …</option></select>
-   <label id="driveSource" hidden>Steuerung
-    <select id="driverMode">
-     <option value="B">Aus Video</option>
-     <option value="C">Mund aus Ton</option>
-     <option value="D">Alles aus Ton</option>
-    </select>
-   </label>
-   <small id="labInfo"></small>
-   <details id="learning">
-    <summary>Lernmodus · Lautpaare</summary>
-    <small id="learnInfo"></small>
-    <button id="learnExamples" type="button">Aus Aufnahmen lernen</button>
-    <button id="learnVideo" type="button" hidden>Aus diesem Video lernen</button>
-    <label><input id="useArt" type="checkbox" disabled> Mund und Kiefer</label>
-    <label><input id="softTissue" type="checkbox" disabled> Mund und Wangen abfedern</label>
-    <label><input id="useRhythm" type="checkbox" disabled> Wortrhythmus · Kopf (Test)</label>
-    <small id="learnState" aria-live="polite"></small>
-    <output id="transition"></output>
-    <small id="pairCoverage"></small>
-    <small>Für beide Figuren. Eigene Videos zuerst laden und den Wortlaut zuordnen. Der Lernmodus speichert nur Messwerte und Clip-Kennungen lokal.</small>
-    <button id="forgetArt" type="button" disabled>Lernwerte zurücksetzen</button>
-   </details>
-   <details id="credits" hidden><summary>Quellen</summary>
-    <p>Wikitongues · gekürzter Ton und abgeleitete Bewegungen</p>
-    <a href="https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Diego_speaking_Portuguese,_English,_Spanish,_French,_Italian,_and_German.webm" target="_blank" rel="noopener">Diego Martins / Wikitongues ↗</a>
-    <a href="https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Gereon_speaking_German.webm" target="_blank" rel="noopener">Gereon / Bogreudell ↗</a>
-    <a href="https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Carolin_speaking_Bavarian.webm" target="_blank" rel="noopener">Carolin Wunderlich / Wikitongues ↗</a>
-    <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0 ↗</a>
-   </details>
-  </div>
   <div id="voices" class="block"><h2><label for="voice">Stimme für neue Texte</label></h2>
   <select id="voice"><option value="">Stimmen laden …</option></select>
   <small id="voiceHint"></small>
@@ -177,6 +144,38 @@
   <input hidden type="file" id="file" accept="video/*">
   <div id="preview"></div>
   <small id="source"></small>
+  <details id="labor"><summary>Schädellabor</summary>
+   <select id="reference" aria-label="Referenzaufnahme" disabled><option>Bewegungen laden …</option></select>
+   <label id="driveSource" hidden>Steuerung
+    <select id="driverMode">
+     <option value="B">Aus Video</option>
+     <option value="C">Mund aus Ton</option>
+     <option value="D">Alles aus Ton</option>
+    </select>
+   </label>
+   <small id="labInfo"></small>
+   <details id="learning">
+    <summary>Lernmodus · Lautpaare</summary>
+    <small id="learnInfo"></small>
+    <button id="learnExamples" type="button">Aus Aufnahmen lernen</button>
+    <button id="learnVideo" type="button" hidden>Aus diesem Video lernen</button>
+    <label><input id="useArt" type="checkbox" disabled> Mund und Kiefer</label>
+    <label><input id="softTissue" type="checkbox" disabled> Mund und Wangen abfedern</label>
+    <label><input id="useRhythm" type="checkbox" disabled> Wortrhythmus · Kopf (Test)</label>
+    <small id="learnState" aria-live="polite"></small>
+    <output id="transition"></output>
+    <small id="pairCoverage"></small>
+    <small>Für beide Figuren. Eigene Videos zuerst laden und den Wortlaut zuordnen. Der Lernmodus speichert nur Messwerte und Clip-Kennungen lokal.</small>
+    <button id="forgetArt" type="button" disabled>Lernwerte zurücksetzen</button>
+   </details>
+   <details id="credits" hidden><summary>Quellen</summary>
+    <p>Wikitongues · gekürzter Ton und abgeleitete Bewegungen</p>
+    <a href="https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Diego_speaking_Portuguese,_English,_Spanish,_French,_Italian,_and_German.webm" target="_blank" rel="noopener">Diego Martins / Wikitongues ↗</a>
+    <a href="https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Gereon_speaking_German.webm" target="_blank" rel="noopener">Gereon / Bogreudell ↗</a>
+    <a href="https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Carolin_speaking_Bavarian.webm" target="_blank" rel="noopener">Carolin Wunderlich / Wikitongues ↗</a>
+    <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0 ↗</a>
+   </details>
+  </details>
   </div>
   <div id="transport">
    <input type="range" id="seek" min="0" max="1" value="0" step=".001" aria-label="Abspielposition">
