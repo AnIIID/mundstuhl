@@ -56,9 +56,11 @@ function selectAvatar(value,vault=false){
  const next=value?1:vault?2:0
  const changed=avatarIndex!==next
  if(changed){endLidTest();configureRig.end()}
+ if(next!==0&&skinV2Active)$('#layoutReset').click()
  avatarIndex=next
  isNora=value
- $('#skinOption').hidden=isNora
+ $('#v2Toggle').disabled=next!==0
+ $('#skinOption').hidden=isNora||skinV2Active
  sliders.torso.parentElement.hidden=isNora
  showActiveControls()
  if(changed)configureRig.end(true)
@@ -299,8 +301,13 @@ function configure(){
  const regulateSkin=$('#regulateSkin')
  regulateSkin.onchange=()=>paint()
  $('#reset').onclick=()=>{
-  regulateSkin.checked=limitStretch.checked=true
-  sideTrack.checked=false
+  if(skinV2Active){
+   $('#v2Gain').value=$('#v2Gain').defaultValue
+   $('#v2Gain').oninput()
+  }else{
+   regulateSkin.checked=limitStretch.checked=true
+   sideTrack.checked=false
+  }
   if(preview?.jawSample!=null)preview=null
   presets[0].click()
  }
@@ -328,9 +335,30 @@ function videoPose(data,t){
  const code=data.marks?lautRig.target(data,t).code:null
  return {code,round:f.pose?.round||0,corner:0,chin:1,cheek:1,gap:0,width:0,tilt:0,brow:0,...f.head,...f.pose}
 }
+// Eigene Kieferkurve in Quellradiant. Zwischen zwei Lautzentren weich
+// übergeben, längere Pausen auslaufen lassen. Kein Zustand vom letzten Bild.
+const jawTargets={X:0,A:.225,E:.145,I:.082,O:.18,U:.09,H:.15,B:.035,P:.03,M:.03,F:.045,S:.05,T:.075}
+function jawV2(source,t){
+ if(source.angle!=null)return source.angle
+ if(preview||!active.marks?.length||active.frames)
+  return jawTargets[source.code]??source.gap*.01
+ const {phones}=articulation.track(active.marks)
+ let l=0,r=phones.length
+ while(l<r){
+  const i=(l+r)>>1
+  if(phones[i].at<t)l=i+1
+  else r=i
+ }
+ const a=phones[l-1],b=phones[l]
+ const ease=x=>clamp(x)**2*(3-2*clamp(x))
+ const from=jawTargets[a?.code]||0,to=jawTargets[b?.code]||0
+ if(!a||!b||b.at-a.at>.28)
+  return (a?from*ease(1-(t-a.at)/.14):0)+(b?to*ease(1-(b.at-t)/.11):0)
+ return from+(to-from)*ease((t-a.at)/(b.at-a.at))
+}
 function paint(t=media?.currentTime||0,eyeTime=t){
  if(!render||!active)return
- const source=preview||(active.lab?schaedel.frame(active,t):active.frames?videoPose(active,t):speechPose(active,t))
+ const source=preview||(active.lab?schaedel.frame(active,t,skinV2Active):active.frames?videoPose(active,t):speechPose(active,t))
  const p=Object.assign(eyePose(eyeTime),source)
  if(!preview&&!isNora&&active.gestures){
   const i=clamp(Math.floor(t*25+.00001),0,active.gestures.length-1)
@@ -342,12 +370,17 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  const neutral=editing&&media.paused
  if(!preview&&!neutral&&learner.enabled(active)){
   const hit=articulation.apply(learner.model,active,p,t,$('#useRhythm').checked&&!$('#useRhythm').disabled)
-  if($('#softTissue').checked)articulation.soften(learner.model,active,p,t)
+  if(!skinV2Active&&$('#softTissue').checked)articulation.soften(learner.model,active,p,t)
   $('#transition').value=hit?hit.id.split('').join(' → ')+' · '+hit.n+' Beispiele':''
+ }
+ if(skinV2Active){
+  p.v2={mode:$('#v2Mode').value,map:!$('#v2Key').hidden}
+  if(!neutral&&p.jawSample==null)p.angle=jawV2(source,t)*$('#v2Gain').value/100
  }
  // Stille im bereits gepufferten Ton auch vor dem Satzende berücksichtigen.
  if(active.qwen&&!active.aligned&&!preview&&!neutral){
   const gain=media.speechGain(t)
+  if(p.v2)p.angle*=gain
   p.gap*=gain
   if(p.tissue)p.tissue.gap*=gain
  }
@@ -378,8 +411,9 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  p.width=clamp(p.width,-15,12)
  const drive=neutral?0:sample?1:settings.chin
  p.sourceAngle=p.angle==null?clamp(p.gap*p.chin*.009,0,.39):p.angle*drive
+ if(p.v2)p.sourceAngle=clamp(p.sourceAngle,0,.39)
  p.jawAngle=jawRotation(p.sourceAngle)
- p.jawSide=$('#sideTrack').checked?(p.side||0)*drive:0
+ p.jawSide=!p.v2&&$('#sideTrack').checked?(p.side||0)*drive:0
  if(sample||!$('#jawReturn').hidden){
   $('#jawReturn').hidden=!sample
   $('#jawSample').value=sample?p.jawSample:0
@@ -398,7 +432,7 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  p.hoverDock=hoverDock
  const lab=skinLabActive
  if(lab&&!isNora)p.skinLab={mode:$('#skinMode').value}
- const begin=lab?performance.now():0
+ const begin=lab||p.v2?performance.now():0
  render(isNora,p,layers)
  if(render.strain){
   const percent=v=>(Math.abs(v)*100).toFixed(1).replace('.',',')+' %'
@@ -406,7 +440,7 @@ function paint(t=media?.currentTime||0,eyeTime=t){
   $('#extension').value=percent(render.strain.max)
   $('#chinStrain').value=percent(render.strain.chin)
  }
- if(lab)showSkinStats(p.skinLab,begin)
+ if(lab||p.v2)showSkinStats(p.v2||p.skinLab,begin)
  if(eyeTime!==t){
   if(!$('#rigPanel').hidden&&!$('#inspector').hidden){
    meters.blink(p);meters.lookX(p);meters.lookY(p)
@@ -869,6 +903,7 @@ async function init(){
  register({...paarTest[1],lab:schaedel.sentences[1]},'Wir probieren')
  register({...paarTest[0],demo:true},'Video · Guten Morgen')
  await schaedel.start(first)
+ if(new URLSearchParams(location.search).get('haut')==='2')$('#v2Toggle').click()
 }
 
 // Breiten und Höhen in CSS-Pixeln. Beim Verkleinern des Fensters nur die Anzeige begrenzen.
@@ -879,12 +914,12 @@ function saveLocal(key,value){
  try{localStorage.setItem('mundstuhl.'+key,JSON.stringify(value))}
  catch{notice('Speichern im Browser nicht möglich.',true)}
 }
-let skinStats,skinLabActive=false
+let skinStats,skinLabActive=false,skinV2Active=false
 function resetSkinStats(){
  skinStats={start:0,n:0,skin:0,cpu:0}
 }
 function showSkinStats(sample,begin){
- const out=$('#skinLive')
+ const out=$(skinV2Active?'#v2Live':'#skinLive')
  $('#benchSkin').hidden=!sample
  if(!sample){out.textContent='Wangenversuch nur beim Ghoul';return}
  const s=skinStats
@@ -1014,30 +1049,62 @@ function configureLayout(){
  for(const el of document.querySelectorAll('.block,#bas,#guide,#rigInfo')){
   handle(el,el.querySelector('h2,summary').textContent.trim()+' anpassen')
  }
- let standardVoice,labVoice
- function switchLab(on){
-  if(on)standardVoice=voiceSelect.value
-  else labVoice=voiceSelect.value
-  skinLabActive=on
-  $('#normalizeOption').hidden=!on
-  voiceSelect.value=on?(labVoice||standardVoice):standardVoice
+ const voices={}
+ let otherControls
+ function switchLayout(key){
+  voices[panelKey]=voiceSelect.value
+  // Im Versuch auch die Bewegungsregler unabhängig bedienen. Standard
+  // und Echtzeitlabor teilen sich weiterhin ihre bisherigen Werte.
+  const swap=skinV2Active!==(key==='v2Panels')
+  if(swap){
+   const current={}
+   for(const [name,input] of Object.entries(sliders)){
+    current[name]=input.value
+    if(otherControls)input.value=otherControls[name]
+   }
+   otherControls=current
+  }
+  panelKey=key
+  skinLabActive=key==='labPanels'
+  skinV2Active=key==='v2Panels'
+  $('#normalizeOption').hidden=!skinLabActive
+  voiceSelect.value=voices[key]||voiceSelect.value
   if(!voiceSelect.value)
    voiceSelect.value=localVoices()[0]?.voiceURI||qwenId(qwenVoices[0])
   voiceSelect.onchange()
-  panelKey=on?'labPanels':'panels'
   sizes=readLocal(panelKey,{})
-  $('#skinLab').hidden=!on
-  $('#labToggle').setAttribute('aria-pressed',String(on))
-  $('#layoutReset').title=on?'Zurück zum Standardlayout':'Größen der Bereiche zurücksetzen'
+  $('#skinLab').hidden=!skinLabActive
+  $('#skinV2').hidden=!skinV2Active
+  for(const id of ['sideTrack','limitStretch','softTissue'])$('#'+id).closest('label').hidden=skinV2Active
+  $('#skinOption').hidden=isNora||skinV2Active
+  $('#useArtLabel').textContent=skinV2Active?'Mundformen':'Mund und Kiefer'
+  pressed($('#labToggle'),skinLabActive)
+  pressed($('#v2Toggle'),skinV2Active)
+  $('#layoutReset').title=key==='panels'?'Größen der Bereiche zurücksetzen':'Zurück zum Standardlayout'
   resize()
   resetSkinStats()
-  paint()
+  if(swap)sliders.gap.oninput()
+  else paint()
  }
- $('#labToggle').onclick=()=>switchLab($('#skinLab').hidden)
+ $('#labToggle').onclick=()=>switchLayout(skinLabActive?'panels':'labPanels')
+ $('#v2Toggle').onclick=()=>switchLayout(skinV2Active?'panels':'v2Panels')
+ $('#v2Map').onclick=()=>{
+  $('#v2Key').hidden=!$('#v2Key').hidden
+  pressed($('#v2Map'),!$('#v2Key').hidden)
+  resetSkinStats();paint()
+ }
+ const gain=$('#v2Gain')
+ gain.oninput=()=>{
+  $('#v2Percent').value=gain.value+' %'
+  progress(gain)
+  resetSkinStats();paint()
+ }
+ gain.oninput()
+ $('#v2Mode').onchange=()=>{resetSkinStats();paint()}
  $('#skinMode').onchange=()=>{resetSkinStats();paint()}
  $('#benchSkin').onclick=compareSkin
  $('#layoutReset').onclick=()=>{
-  if(!$('#skinLab').hidden)return switchLab(false)
+  if(panelKey!=='panels')return switchLayout('panels')
   for(const key of Object.keys(sizes))delete sizes[key]
   update()
  }

@@ -25,6 +25,7 @@
  <strong><svg><use href="#bars"/></svg>Mundstuhl</strong><span class="divider"></span><span class="subtitle">Ghul</span>
  <button id="layoutReset" title="Größen der Bereiche zurücksetzen">Standardlayout</button>
  <button id="labToggle" aria-pressed="false" aria-controls="skinLab">Echtzeitlabor</button>
+ <button id="v2Toggle" aria-pressed="false" aria-controls="skinV2">Haut V2</button>
  <span class="status" id="status" role="status">Porträt laden …</span>
  <button id="config" aria-label="Einstellungen" aria-expanded="true" aria-controls="inspector"><svg><use href="#settings"/></svg></button>
 </header>
@@ -97,6 +98,20 @@
   </footer>
  </aside>
  <section>
+  <div id="skinV2" hidden>
+   <div class="row">
+    <select id="v2Mode" aria-label="Hautverfahren">
+     <option value="rig">Skelett</option>
+     <option value="arap">Skelett + ARAP</option>
+     <option value="mimic" selected>ARAP + Mimik</option>
+    </select>
+    <label for="v2Gain">Kieferhub <output id="v2Percent" for="v2Gain"></output></label>
+    <input id="v2Gain" type="range" min="0" max="200" value="130" step="5">
+    <button id="v2Map" aria-pressed="false" aria-controls="v2Key">Bindung</button>
+   </div>
+   <div id="v2Key" hidden><span>Schädel</span><span>Weichgewebe</span><span>Unterkiefer</span><span>Über 20 % Verformung</span></div>
+   <div id="v2Live"></div>
+  </div>
   <div id="skinLab" hidden>
    <div class="row">
     <label for="skinMode">Wangen</label>
@@ -164,7 +179,7 @@
     <small id="learnInfo"></small>
     <button id="learnExamples" type="button">Aus Aufnahmen lernen</button>
     <button id="learnVideo" type="button" hidden>Aus diesem Video lernen</button>
-    <label><input id="useArt" type="checkbox" disabled> Mund und Kiefer</label>
+    <label><input id="useArt" type="checkbox" disabled> <span id="useArtLabel">Mund und Kiefer</span></label>
     <label><input id="softTissue" type="checkbox" disabled> Mund und Wangen abfedern</label>
     <label><input id="useRhythm" type="checkbox" disabled> Wortrhythmus · Kopf (Test)</label>
     <small id="learnState" aria-live="polite"></small>

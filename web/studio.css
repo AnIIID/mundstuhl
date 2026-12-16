@@ -308,11 +308,21 @@ section{container-type:inline-size}
 #learning small{margin:7px 0}
 #learnExamples:enabled,#learnVideo:enabled{color:#96f6da;border:1px solid #477568}
 
-#labToggle,#skinLab{font-size:12px}
-#labToggle[aria-pressed=true]{background:#34402c}
-#skinLab{background:var(--panel);border-bottom:1px solid var(--line);padding:8px 16px;line-height:1.6;color:var(--muted);max-height:35%;overflow:auto}
-#skinLab .row{flex-wrap:wrap;color:white;gap:6px}
-#skinMode{width:auto;padding:5px}
+#labToggle,#v2Toggle,#skinLab,#skinV2{font-size:12px}
+header button{white-space:nowrap}
+:is(#labToggle,#v2Toggle,#v2Map)[aria-pressed=true]{background:#34402c}
+#skinLab,#skinV2{background:var(--panel);border-bottom:1px solid var(--line);padding:8px 16px;line-height:1.6;color:var(--muted);max-height:35%;overflow:auto}
+:is(#skinLab,#skinV2) .row{flex-wrap:wrap;color:white;gap:6px}
+#skinMode,#v2Mode{width:auto;padding:5px}
+#v2Gain{flex:1;min-width:78px;max-width:175px}
+#v2Percent{display:inline-block;width:42px;font:var(--mono);color:var(--lime)}
+#v2Map{margin-left:auto;background:var(--fill)}
+#v2Key{display:flex;gap:12px;flex-wrap:wrap;color:#86bfff}
+#v2Key span:nth-child(2){color:#81ef9a}
+#v2Key span:nth-child(3){color:#ffb55f}
+#v2Key span:nth-child(4){color:#ff736a}
 #benchSkin{margin-left:auto;background:var(--fill);color:var(--lime)}
-#skinLive{font:var(--mono);color:var(--lime);margin:6px 0}
-@media(max-width:540px){header .subtitle,header .divider,header .status{display:none}#labToggle{padding:4px}}
+#skinLive,#v2Live{font:var(--mono);color:var(--lime);margin:6px 0}
+@media(max-width:540px){header .subtitle,header .divider,header .status{display:none}#labToggle,#v2Toggle{padding:4px}header{justify-content:space-between}}
+@media(max-width:450px){header strong{font-size:0;gap:0}header{gap:2px}}
+@media(max-width:350px){header strong{display:none}}

@@ -41,7 +41,7 @@ async function createHead(canvas,overlay){
  in float mobility,localX;
  uniform float jawSide;
  in vec2 deformation;
- uniform bool inspect,showStrain;
+ uniform bool inspect,showStrain,showBinding;
  uniform sampler2D face;
  uniform float gap;
  uniform sampler2D bodyPlate,fringe;
@@ -69,6 +69,12 @@ async function createHead(canvas,overlay){
  // Stärkste Längenänderung am Knoten, zwischen den Knoten interpoliert.
  // Das Grün kennzeichnet die starre Bindung, auch ohne Bewegung.
  vec3 strainMap(vec3 rgb){
+  if(showBinding){
+   vec3 tint=mix(vec3(.18,.5,1.),vec3(.24,.91,.45),smoothstep(.0,.45,deformation.y));
+   tint=mix(tint,vec3(1.,.55,.12),smoothstep(.55,1.,deformation.y));
+   if(abs(deformation.x)>.20)tint=vec3(1.,.08,.04);
+   return mix(rgb,tint,.58);
+  }
   if(!showStrain)return rgb;
   float change=deformation.x;
   vec3 heat=change<0.?vec3(.18,.65,1.):vec3(1.,.32,.08);
@@ -293,7 +299,7 @@ async function createHead(canvas,overlay){
  noraBase.src=noraProfile.portrait
  await noraBase.decode()
  const portraitTexture=texture(noraBase)
- const uniforms=Object.fromEntries(['vault','inspect','showStrain','jawSide','gaze','eyeLeft','eyeRight','lids','chinDelta','neckMotion','nora','bodyPlate','fringe','plateCount'].map(name=>[name,gl.getUniformLocation(program,name)]))
+ const uniforms=Object.fromEntries(['vault','inspect','showStrain','showBinding','jawSide','gaze','eyeLeft','eyeRight','lids','chinDelta','neckMotion','nora','bodyPlate','fringe','plateCount'].map(name=>[name,gl.getUniformLocation(program,name)]))
  gl.uniform1i(uniforms.bodyPlate,1)
  gl.uniform1i(uniforms.fringe,2)
  let vaultTexture
@@ -568,6 +574,7 @@ async function createHead(canvas,overlay){
   const {curve,earLeft,earRight}=p.shape
   gl.uniform1i(uniforms.inspect,+depth)
   gl.uniform1i(uniforms.showStrain,layers.strain?1:0)
+  gl.uniform1i(uniforms.showBinding,p.v2?.map?1:0)
   if(depth){
    gl.enable(gl.DEPTH_TEST)
    gl.depthFunc(gl.LEQUAL)
@@ -633,7 +640,7 @@ async function createHead(canvas,overlay){
    const mid=bones.neck[1]
    gl.uniform2f(uniforms.neckMotion,mid[0]-neckX-bones.torso.dx+64*sy,mid[1]-neckY-bones.torso.dy+46*sp)
   }
-  render.cheekShift=bones?skin(p,bones,p.regulate):null
+  render.cheekShift=bones&&!p.v2?skin(p,bones,p.regulate):null
   const [px,py,pz]=bones?.pivot||[neckX,neckY,0]
   const [topX,topY,tz]=bones?.top||[px,py,pz]
   // Nur die lokale Rotation auf den Kopf anwenden. Die Translation des
@@ -766,8 +773,19 @@ async function createHead(canvas,overlay){
     }
    })
   }
-  for(const v of m.vertices)deform(v)
-  if(!p.editing&&p.limitStretch!==false)m.surface.relax(curve,m.warp)
+  if(p.v2){
+   m.skinV2??=createSkinV2(m,smooth)
+   const begin=performance.now()
+   render.cheekShift=m.skinV2(p,rig)
+   if(!p.editing&&p.v2.mode!=='rig'){
+    m.surfaceV2??=cheekSurface(m,true)
+    m.surfaceV2.arap(curve,m.warp)
+   }
+   p.v2.ms=performance.now()-begin
+  }else{
+   for(const v of m.vertices)deform(v)
+   if(!p.editing&&p.limitStretch!==false)m.surface.relax(curve,m.warp)
+  }
   // Auch das letzte Dreieck am Mundwinkel muss an der korrigierten
   // Naht enden. Der Innenraum besitzt dafür zwei Kopien der Lippen.
   if(m.cut>=0)for(let j=0;j<2*m.cols;j++){
@@ -779,7 +797,7 @@ async function createHead(canvas,overlay){
    v.tx+=drive*a[2]/k
    v.ty+=drive*a[3]/k
   }
-  render.strain=layers.strain?m.surface.measure(curve,m.warp):null
+  render.strain=layers.strain||p.v2?.map?m.surface.measure(curve,m.warp):null
   for(const v of m.vertices)project(v)
   applyTools()
   // Erst nach den Verformungen die unabhängige Inspektionskamera anwenden.
@@ -815,7 +833,7 @@ async function createHead(canvas,overlay){
    stream[i++]=v.rigX;stream[i++]=v.rigY
    stream[i++]=v.neckFreedom
    stream[i++]=v.strain||0
-   stream[i++]=v.jaw===1?1:0
+   stream[i++]=p.v2?.map?v.binding||0:v.jaw===1?1:0
    stream[i++]=v.tx-562
   }
   gl.bufferData(gl.ARRAY_BUFFER,stream,gl.DYNAMIC_DRAW)
@@ -1057,6 +1075,55 @@ async function createHead(canvas,overlay){
  return render
 }
 
+// Haut V2. Das Kinn dreht starr. Zwischen Oberkiefer, Lippennaht und
+// Kinn liegen zwei Gewebestreifen. Ihre Grenzen folgen der Ruhegeometrie.
+// Nur die Differenz zwischen Zahnweg und gewünschtem Spalt dehnt die Lippen.
+function createSkinV2({vertices},smooth){
+ const patch=[]
+ for(const v of vertices){
+  if(v.oral>=0)continue
+  const x=v.u-562,y=v.localY,r=Math.abs(x)
+  if(r>235||y< -310||y>220)continue
+  const lower=y>0||y===0&&v.side>0
+  const side=smooth((r-74)/60)
+  const anchor=lower?60-28*side:-(94+48*smooth((r-18)/105))
+  const band=Math.min(1,y/anchor)
+  const rim=smooth((217-r)/92)*smooth((219-y)/109)
+  const seam=(1-band)*rim
+  v.binding=(lower?band*rim:0)+(.57+.14*smooth((r-55)/75))*seam
+  v.depthV2=rim*smooth((y+156)/175)
+  const aperture=1-smooth(r/74)
+  const lip=seam*smooth((133-r)/65)
+  const muscle=smooth((142-r)/65)*smooth((r-26)/46)*seam
+  const brow=1.9*Math.exp(-(((r-94)/67)**2+((y+224)/34)**2))
+  patch.push({v,x,brow,lip,muscle,split:(lower ? .5 : -.5)*aperture*seam})
+ }
+ return (p,rig)=>{
+  const {curve,earLeft,earRight}=p.shape,k=curve/100
+  const mimic=p.v2.mode==='mimic'?p.cheek:0
+  const open=p.gap*1.72
+  const width=p.width/(155+Math.max(0,p.width)*15)-.035*p.round
+  p.v2.count=patch.length
+  for(const v of vertices){
+   const spread=v.auricle*(v.left?earLeft:earRight)/100
+   v.tx=v.rx+spread*(v.left?-21:21)
+   v.ty=v.ry
+   v.tz=(v.z+spread*22)*k
+  }
+  let peak=0
+  for(const {v,x,lip,muscle,brow,split} of patch){
+   if(v.binding||v.depthV2)rig.rotateJaw(v,v.binding,v.depthV2)
+   if(v.jaw===1)continue
+   const pull=muscle*.55*mimic*(p.tilt*x/70-p.corner)
+   peak=Math.max(peak,Math.abs(pull))
+   v.tx+=lip*x*width
+   v.ty+=split*open+pull-p.brow*brow
+   v.tz+=lip*p.round*5*k
+  }
+  return peak
+ }
+}
+
 // Einmal pro Ghoul-Netz anlegen, je Pose vor der Kopfprojektion auswerten.
 // skinX/Y/Z sind lokale Porträtpixel vor der starren Kopfdrehung.
 // Federstärken und Zugrichtungen sind Modellannahmen. Alle Iterationen
@@ -1213,7 +1280,7 @@ function createGhoulSkin({vertices,indices}){
 // Im lokalen Raum nach Lippen-, Kiefer- und Wangenzug arbeiten.
 // Die mittlere Naht hat zwei getrennte Ränder. Außerhalb der Lippen
 // bekommen beide Reihen genau dieselbe Korrektur.
-function cheekSurface({vertices,indices}){
+function cheekSurface({vertices,indices},v2=false){
  const nodes=[],byPosition=new Map()
  const index=vertices.map(v=>{
   const x=Math.abs(v.u-562),y=v.localY
@@ -1230,7 +1297,7 @@ function cheekSurface({vertices,indices}){
   // Unterlid, Lippennaht und Kinnplatte bleiben geführt. Den Zug
   // unter der Unterlippe bis zur Mitte verteilen, auch am Mundwinkel.
   const cheek=x>74||y<0&&x>32&&Math.hypot(x,1.65*y)>60
-  const mobile=(y>0||cheek)&&y> -124&&x<174&&v.jaw<1
+  const mobile=((v2?y!==0:y>0)||cheek)&&y> -124&&x<174&&v.jaw<1
   nodes.push({v,mobile,twin:null})
   return nodes.length-1
  })
@@ -1270,12 +1337,13 @@ function cheekSurface({vertices,indices}){
   prepare(curve,warp)
   // Zuerst auch kleine Spannungen verteilen, dann die größten
   // Restfehler ausgleichen. Reihenfolge je Durchlauf umkehren.
-  const passes=24
+  const passes=v2?12:24
   for(let step=0;step<passes;step++){
    // Kleine Abweichungen länger mitnehmen. Im letzten Drittel
    // Restspitzen abfedern, ohne die Nachbarkante zu überlasten.
-   const min=.90-.005*step,max=1.04+.16*(step/(passes-1))**2
-   const gain=step<16?1:.6
+   const min=v2 ? .92-.05*(step/passes)**2 : .90-.005*step
+   const max=v2 ? 1.06+.09*(step/passes)**2 : 1.04+.16*(step/(passes-1))**2
+   const gain=v2 ? .5 : step<16?1:.6
    for(let i=0;i<soft.length;i++){
     const {p,q,rest,wa,wb}=soft[step%2?soft.length-1-i:i]
     const x=q.tx-p.tx,y=q.ty-p.ty,z=q.tz-p.tz
@@ -1283,10 +1351,10 @@ function cheekSurface({vertices,indices}){
     if(length<1e-8||length>=min*rest&&length<=max*rest)continue
     const correction=gain*(length-(length<rest?min:max)*rest)/length
     const a=wa*correction,b=wb*correction
-    // Die Wange darf vorhandenen Querzug abbauen. Die reine Öffnung
-    // erzeugt selbst bei schrägen Dreieckskanten keinen neuen Querzug.
+    // Im bisherigen Verfahren ausschließlich vorhandenen Querzug abbauen.
+    // V2 erlaubt auch die seitliche Korrektur schräger Kanten.
     const extra=x-(q.rx-p.rx),pull=correction*x
-    const release=pull*extra>0?Math.sign(extra)*Math.min(Math.abs(extra),Math.abs(pull)):0
+    const release=v2?pull:pull*extra>0?Math.sign(extra)*Math.min(Math.abs(extra),Math.abs(pull)):0
     p.tx+=wa*release;p.ty+=a*y;p.tz+=a*z
     q.tx-=wb*release;q.ty-=b*y;q.tz-=b*z
    }
@@ -1312,7 +1380,85 @@ function cheekSurface({vertices,indices}){
   for(const {v,twin} of nodes)if(twin)twin.strain=v.strain
   return {...peak,min,max,edges:edges.length}
  }
- return {relax,measure}
+ // Lokales ARAP in der Bildebene des Porträts. z bleibt durch das
+ // Gelenk bestimmt. Die Doppelreihe außerhalb der Lippen ist ein Knoten.
+ let patch
+ function arap(curve,warp){
+  patch??=createPortraitArap(nodes,soft)
+  patch()
+  // Auch die Tiefe des Reliefs begrenzen. Die Lippennaht bleibt vorgegeben.
+  relax(curve,warp)
+ }
+ return {relax,measure,arap}
+}
+
+function createPortraitArap(nodes,edges){
+ const ids=new Map(nodes.map(({v},i)=>[v,i]))
+ const graph=nodes.map(()=>[]),weights=nodes.map(()=>[]),total=new Float64Array(nodes.length)
+ for(const {p,q} of edges){
+  const a=ids.get(p),b=ids.get(q)
+  graph[a].push(b);graph[b].push(a)
+  // Die Rasterweite wechselt am Rand des Mundes von 4 auf 12 Pixel.
+  const w=1/Math.hypot(p.u-q.u,p.v-q.v)
+  weights[a].push(w);weights[b].push(w)
+  total[a]+=w;total[b]+=w
+ }
+ const n=nodes.length
+ const cos=new Float64Array(n),sin=new Float64Array(n)
+ const x=new Float64Array(n),y=new Float64Array(n)
+ const bx=new Float64Array(n),by=new Float64Array(n)
+ const free=[]
+ for(let i=0;i<n;i++){
+  const {v,mobile}=nodes[i]
+  if(mobile&&v.binding>0&&v.binding<1&&graph[i].length)free.push(i)
+ }
+ return ()=>{
+  for(let i=0;i<n;i++){
+   const {v}=nodes[i]
+   x[i]=v.tx-v.rx;y[i]=v.ty-v.ry
+  }
+  for(let pass=0;pass<2;pass++){
+   // Nächste ebene Drehung aus Skalar- und Kreuzprodukt der Kanten.
+   for(let i=0;i<n;i++){
+    const p=nodes[i].v
+    let dot=0,cross=0
+    for(let h=0;h<graph[i].length;h++){
+     const j=graph[i][h],w=weights[i][h]
+     const q=nodes[j].v,dx=p.rx-q.rx,dy=p.ry-q.ry
+     const u=dx+x[i]-x[j],v=dy+y[i]-y[j]
+     dot+=w*(dx*u+dy*v);cross+=w*(dx*v-dy*u)
+    }
+    const norm=Math.sqrt(dot*dot+cross*cross)||1
+    cos[i]=dot/norm-1;sin[i]=cross/norm
+   }
+   // Gemittelte Drehungen beider Enden vorgeben, Verschiebungen lösen.
+   for(const i of free){
+    const p=nodes[i].v
+    let u=0,v=0
+    for(let h=0;h<graph[i].length;h++){
+     const j=graph[i][h],w=weights[i][h]
+     const q=nodes[j].v,dx=p.rx-q.rx,dy=p.ry-q.ry
+     const c=cos[i]+cos[j],s=sin[i]+sin[j]
+     u+=w*(c*dx-s*dy);v+=w*(s*dx+c*dy)
+    }
+    bx[i]=u*.5;by[i]=v*.5
+   }
+   for(let step=0;step<3;step++)for(let k=0;k<free.length;k++){
+    const i=free[step%2?free.length-1-k:k],list=graph[i]
+    let u=bx[i],v=by[i]
+    for(let h=0;h<list.length;h++){
+     const j=list[h],w=weights[i][h]
+     u+=w*x[j];v+=w*y[j]
+    }
+    x[i]=u/total[i];y[i]=v/total[i]
+   }
+  }
+  for(const i of free){
+   const {v,twin}=nodes[i]
+   v.tx=v.rx+x[i];v.ty=v.ry+y[i]
+   if(twin){twin.tx=v.tx;twin.ty=v.ty}
+  }
+ }
 }
 
 // Quasistatische XPBD-Projektion pro Pose. Kein Verlauf bei Zeitsprüngen.

@@ -59,12 +59,17 @@ const schaedel=(()=>{
    pitch:limit(h[16],.15),yaw:limit(-h[17],.18),roll:limit(h[18],.105)
   }
  }
- function frame(take,t){
+ function frame(take,t,interpolate=false){
   const clip=take.lab
   const i=clamp(Math.floor(t*25+.00001),0,clip.D.length-1)
   const mode=clip.B?$('#driverMode').value:'D'
   const head=mode==='D'?clip.D[i]:clip.B[i]
-  const p=transfer(mode==='B'?clip.B[i]:clip.D[i],head,clip.mean)
+  const rows=mode==='B'?clip.B:clip.D
+  const p=transfer(rows[i],head,clip.mean)
+  if(interpolate&&rows[i+1]){
+   const next=transfer(rows[i+1],head,clip.mean),f=clamp(t*25-i)
+   for(const key of ['angle','gap','width','round','tilt','corner'])p[key]+=f*(next[key]-p[key])
+  }
   if(take.marks)p.code=lautRig.target(take,t).code
   return sampleHead(p,mode==='D'?clip.D:clip.B,t,true)
  }
