@@ -31,7 +31,7 @@ assets.update("/ergebnis/" + name + ".mp4" for name in (
 # Only these public extracts are served. Private laboratory runs stay local.
 assets.update("/_tools/riglabor/ghoul/" + filename for filename in (
     "motion.json", "Diego0.wav", "Diego1.wav", "Diego2.wav", "Gereon0.wav", "Carolin0.wav"))
-assets.update({"/web/ghoul.html", "/web/nrmlz_bg.wasm", "/web/studio.css", "/quelle/ghoul-lederjacke.png"})
+assets.update({"/web/ghoul.html", "/web/nrmlz_bg.wasm", "/web/studio.css", "/quelle/vault-boy.png", "/quelle/ghoul-lederjacke.png"})
 assets.update({"/web/transfer.html", "/lehrer/morgen.mp4", "/_tools/face_landmarker.task"})
 vision = "/_tools/transfer/node_modules/@mediapipe/tasks-vision/"
 assets.add(vision + "vision_bundle.mjs")

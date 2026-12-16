@@ -50,18 +50,23 @@ function notice(message,error=false){
  statusNode.textContent=statusNode.title=message
  statusNode.classList.toggle('error',error)
 }
-function selectAvatar(value){
- const changed=isNora!==value
+const avatarIds=['ghoul','nora','vault']
+let avatarIndex=0
+function selectAvatar(value,vault=false){
+ const next=value?1:vault?2:0
+ const changed=avatarIndex!==next
  if(changed){endLidTest();configureRig.end()}
+ avatarIndex=next
  isNora=value
  $('#skinOption').hidden=isNora
  sliders.torso.parentElement.hidden=isNora
  showActiveControls()
  if(changed)configureRig.end(true)
- pressed($('#ghoul'),!value);pressed($('#nora'),value)
- $('.stage').setAttribute('aria-label',value?'Nora':'Ghoul')
- $('.subtitle').textContent=value?'Archiv · Nora':'Ghoul'
- document.title='Mundstuhl · '+(value?'Nora':'Ghoul')
+ for(const [i,id] of avatarIds.entries())pressed($('#'+id),i===next)
+ const name=$('#'+avatarIds[next]).textContent.trim()
+ $('.stage').setAttribute('aria-label',name)
+ $('.subtitle').textContent=value?'Archiv · Nora':name
+ document.title='Mundstuhl · '+name
  $('#portrait').classList.toggle('nora',value)
  if(changed){configureView.home();showShape();showEyes();learner.sync()}
  paint()
@@ -73,7 +78,7 @@ function progress(input){
 // dieselbe Transformation, damit die Trefferprüfung auch im Zoom stimmt.
 const view={depth:false,yaw:30,pitch:-8,zoom:1,x:0,y:0}
 const shapeKeys=['curve','earLeft','earRight']
-const shapes=['ghoul','nora'].map(id=>{
+const shapes=avatarIds.map(id=>{
  const shape={curve:100,earLeft:0,earRight:0},saved=readLocal(id+'Shape',{})
  for(const key of shapeKeys)if(Number.isFinite(saved?.[key])){
   shape[key]=key==='curve'?clamp(saved[key],0,140):clamp(saved[key],-100,100)
@@ -83,7 +88,7 @@ const shapes=['ghoul','nora'].map(id=>{
 function showShape(){
  for(const key of shapeKeys){
   const el=$('#'+key)
-  el.value=shapes[+isNora][key]
+  el.value=shapes[avatarIndex][key]
   el.previousElementSibling.value=el.value+' %'
   el.style.setProperty('--progress',100*(el.value-el.min)/(el.max-el.min)+'%')
  }
@@ -178,16 +183,16 @@ function configureView(){
  }
  new ResizeObserver(transform).observe(stage)
  for(const key of shapeKeys)$('#'+key).oninput=e=>{
-  shapes[+isNora][key]=+e.target.value
+  shapes[avatarIndex][key]=+e.target.value
   changed()
  }
  function changed(){
-  saveLocal((isNora?'nora':'ghoul')+'Shape',shapes[+isNora])
+  saveLocal(avatarIds[avatarIndex]+'Shape',shapes[avatarIndex])
   showShape()
   paint()
  }
  $('#shapeReset').onclick=()=>{
-  shapes[+isNora]={curve:100,earLeft:0,earRight:0}
+  shapes[avatarIndex]={curve:100,earLeft:0,earRight:0}
   changed()
  }
  showShape()
@@ -211,6 +216,7 @@ function configure(){
  $('#config').onclick=()=>{if(compact.matches)left(false);right($('#inspector').hidden)}
  $('.stage').onclick=()=>{if(compact.matches&&!editing)layout()}
  configureView()
+ $('#vault').onclick=()=>selectAvatar(false,true)
  $('#ghoul').onclick=()=>selectAvatar(false)
  $('#nora').onclick=()=>selectAvatar(true)
  $('#nora img').src=noraProfile.portrait
@@ -346,7 +352,8 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  for(const [key] of controls)p[key]*=settings[key]
  p.bodyTime=t
  p.regulate=$('#regulateSkin').checked
- p.eyes=eyeProfiles[+isNora]
+ p.vault=avatarIndex===2
+ p.eyes=eyeProfiles[avatarIndex]
  if(lidTest){
   p.blink=lidTest==='hold'?1:blinkAt(performance.now()-lidStart,p.eyes,true)
  }
@@ -361,10 +368,10 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  p.jawAngle=p.angle==null||isNora?clamp(p.gap*p.chin*.009,0,.39):p.angle*drive
  p.jawSide=(p.side||0)*drive
  p.jawForward=(p.forward||0)*drive
- p.nodes=rigs[+isNora]
- p.changes=corrections[+isNora].changes
- p.bindings=corrections[+isNora].bindings
- Object.assign(p,{mode,selected,driven,placing,view,shape:shapes[+isNora]})
+ p.nodes=rigs[avatarIndex]
+ p.changes=corrections[avatarIndex].changes
+ p.bindings=corrections[avatarIndex].bindings
+ Object.assign(p,{mode,selected,driven,placing,view,shape:shapes[avatarIndex]})
  p.editing=neutral
  p.showRig=!$('#editPanel').hidden&&(editing||!$('#inspector').hidden)
  p.chosen=chosen
@@ -813,10 +820,15 @@ async function init(){
  lautRig.loadProfiles()
  render=await createHead($('#face'),$('#overlay'))
  for(const [index,nodes] of rigs.entries()){
-  for(const node of nodes)if(node.dock&&(!render.dockName(node.dock)||index&&node.dock.startsWith('body')))delete node.dock
+  for(const node of nodes)if(node.dock&&(!render.dockName(node.dock)||index===1&&node.dock.startsWith('body')))delete node.dock
  }
  configureRig.end(true)
  configurePlates()
+ const vault=$('#vault')
+ vault.querySelector('img').decode().then(()=>{
+  render.loadVault(vault.querySelector('img'))
+  vault.disabled=false
+ }).catch(()=>notice('Vault Boy konnte nicht geladen werden',true))
  await schaedel.load()
  learner.init()
  const first=register({...paarTest[0],lab:schaedel.sentences[0]},'Guten Morgen')
@@ -1042,7 +1054,7 @@ function eyeProfile(saved){
  return {...read(timingFields,saved),double:saved?.double!==false,
   left:read(lidFields,saved?.left),right:read(lidFields,saved?.right)}
 }
-const eyeProfiles=['ghoul','nora'].map(id=>eyeProfile(readLocal(id+'Eyes',{})))
+const eyeProfiles=avatarIds.map(id=>eyeProfile(readLocal(id+'Eyes',{})))
 let eyeSide='left',lidTest='',lidStart,lidTimer
 function endLidTest(){
  lidTest=''
@@ -1051,7 +1063,7 @@ function endLidTest(){
  pressed($('#holdLids'),false)
 }
 function showEyes(){
- const eyes=eyeProfiles[+isNora]
+ const eyes=eyeProfiles[avatarIndex]
  pressed($('#eyeLeft'),eyeSide==='left')
  pressed($('#eyeRight'),eyeSide==='right')
  $('#doubleBlink').checked=eyes.double
@@ -1067,7 +1079,7 @@ function showEyes(){
 }
 function configureEyes(){
  function update(){
-  saveLocal((isNora?'nora':'ghoul')+'Eyes',eyeProfiles[+isNora])
+  saveLocal(avatarIds[avatarIndex]+'Eyes',eyeProfiles[avatarIndex])
   showEyes()
   paint()
  }
@@ -1078,7 +1090,7 @@ function configureEyes(){
    row.innerHTML=label+'<output></output><input type="range" id="lid-'+key+'" min="'+min+'" max="'+max+'">'
    row.lastChild.setAttribute('aria-label',label)
    row.lastChild.oninput=e=>{
-    const eyes=eyeProfiles[+isNora]
+    const eyes=eyeProfiles[avatarIndex]
     const group=local?eyes[eyeSide]:eyes
     group[key]=+e.target.value
     if(key==='rate'&&lidTest==='blink')lidStart=performance.now()
@@ -1089,8 +1101,8 @@ function configureEyes(){
  }
  $('#eyeLeft').onclick=()=>{eyeSide='left';showEyes()}
  $('#eyeRight').onclick=()=>{eyeSide='right';showEyes()}
- $('#doubleBlink').onchange=e=>{eyeProfiles[+isNora].double=e.target.checked;update()}
- $('#resetEyes').onclick=()=>{eyeProfiles[+isNora]=eyeProfile();update()}
+ $('#doubleBlink').onchange=e=>{eyeProfiles[avatarIndex].double=e.target.checked;update()}
+ $('#resetEyes').onclick=()=>{eyeProfiles[avatarIndex]=eyeProfile();update()}
  function test(kind){
   const done=kind===lidTest
   endLidTest()
@@ -1128,7 +1140,7 @@ function blinkAt(ms,eyes,test=false){
   sampleBlink(now-last,eyes),sampleBlink(now+cycle-last,eyes))
 }
 function eyePose(t){
- return {blink:blinkAt(t*1000,eyeProfiles[+isNora]),lookX:0,lookY:0}
+ return {blink:blinkAt(t*1000,eyeProfiles[avatarIndex]),lookX:0,lookY:0}
 }
 
 const gazeTarget={x:0,y:0}
@@ -1230,7 +1242,7 @@ function canConnect(nodes,from,to){
  for(let i=from;i!=null;i=nodes[i].parent)if(i===to)return false
  return true
 }
-const rigs=['ghoulRig','noraRig'].map(key=>{
+const rigs=avatarIds.map(id=>id+'Rig').map(key=>{
  const saved=readLocal(key,[])
  if(!Array.isArray(saved)||saved.some(n=>!n||!Object.hasOwn(nodeNames,n.kind)))return []
  // Alte Einzelpunkte bleiben gültig. Nur geprüfte Kanten wieder einsetzen.
@@ -1247,7 +1259,7 @@ const rigs=['ghoulRig','noraRig'].map(key=>{
 let link=null,keepGrid=false,hoverDock=null
 let tool='',chosen=-1,editing=false
 // Die vier Werte je Griff sind dx/dy im Ruhebild und zusätzlich bei 18 px Öffnung.
-const corrections=['ghoul','nora'].map(name=>{
+const corrections=avatarIds.map(name=>{
  const key=name+'Warp1',changes=readLocal(key,{})
  const safe={}
  for(const [id,d] of Object.entries(changes)){
@@ -1269,10 +1281,10 @@ function configureRig(){
  const tools=[...document.querySelectorAll('#rigTools button')]
  const modes=[...document.querySelectorAll('#rigModes button')]
  const menu=$('#rigMenu'),grip=$('#linkGrip'),hint=$('#viewHint')
- const histories=[[],[]]
- const history=()=>histories[+isNora]
- const nodes=()=>rigs[+isNora]
- const state=()=>corrections[+isNora]
+ const histories=avatarIds.map(()=>[])
+ const history=()=>histories[avatarIndex]
+ const nodes=()=>rigs[avatarIndex]
+ const state=()=>corrections[avatarIndex]
  let drag
  function info(){
   const target=render?.targets?.find(t=>t.id===selected)
@@ -1362,7 +1374,7 @@ function configureRig(){
   showGesture()
   configureRig.positionGrip()
   $('#finishEdit').disabled=!editing
-  if(save)saveLocal(isNora?'noraRig':'ghoulRig',nodes())
+  if(save)saveLocal(avatarIds[avatarIndex]+'Rig',nodes())
   paint()
   info()
  }
@@ -1434,10 +1446,10 @@ function configureRig(){
  $('#undoNode').onclick=()=>{
   if(drag||!history().length)return
   const last=history().pop()
-  rigs[+isNora]=last.nodes
+  rigs[avatarIndex]=last.nodes
   chosen=last.chosen
   edit('custom','',false)
-  saveLocal(isNora?'noraRig':'ghoulRig',nodes())
+  saveLocal(avatarIds[avatarIndex]+'Rig',nodes())
  }
  for(const k of ['radius','driver','angle']){
   const input=$('#'+k)
@@ -1759,7 +1771,7 @@ function configureRig(){
   }
   let warning
   if(cancel){
-   rigs[+isNora]=before.nodes
+   rigs[avatarIndex]=before.nodes
    chosen=before.chosen
    link=null
   }else if(link&&(!grip||moved))warning=connect()

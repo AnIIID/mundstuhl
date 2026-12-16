@@ -44,7 +44,20 @@ async function createHead(canvas,overlay){
  uniform float chinDelta;
  uniform vec2 neckMotion;
  uniform int plateCount;
- uniform bool nora;
+ uniform bool nora,vault;
+ // Augen und Lippen des Vault Boy im gemeinsamen Rig ausrichten.
+ // Am Metallrahmen bleibt die Abbildung unverändert.
+ vec4 portraitSample(sampler2D source,vec2 coord){
+  if(vault){
+   vec2 p=coord*vec2(1122.,1402.);
+   float mask=(1.-smoothstep(150.,490.,abs(p.x-561.)))
+             *smoothstep(45.,350.,p.y)*(1.-smoothstep(600.,920.,p.y));
+   p.y-=28.*mask;
+   p.x-=.145*(p.x-561.)*mask*(1.-smoothstep(100.,235.,abs(p.x-561.)));
+   coord=p/vec2(1122.,1402.);
+  }
+  return texture(source,coord);
+ }
  out vec4 color;
 
  // Orthographischer Strahl auf die vordere Hälfte einer Kugel in der
@@ -63,14 +76,14 @@ async function createHead(canvas,overlay){
   // Rand radial aus dem sichtbaren Ring ergänzen, ohne Lidtextur mitzudrehen.
   vec2 texel=local.xy*radius;
   float hidden=1.-smoothstep(-.74,-.45,texel.y/scale.y);
-  vec3 iris=texture(face,(origin+texel)/size).rgb;
+  vec3 iris=portraitSample(face,(origin+texel)/size).rgb;
   vec2 mirror=vec2(texel.x,min(abs(texel.y),1.04*scale.y));
-  iris=mix(iris,.72*texture(face,(origin+mirror)/size).rgb,hidden);
+  iris=mix(iris,.72*portraitSample(face,(origin+mirror)/size).rgb,hidden);
   float border=length(xy);
   vec2 samplePoint=vec2(.08*xy.x*scale.x,.13*scale.y+.23*(q.y-center.y));
   vec2 offset=vec2(.53*scale.x,0.);
-  vec3 one=texture(face,(center+samplePoint-offset)/size).rgb;
-  vec3 two=texture(face,(center+samplePoint+offset)/size).rgb;
+  vec3 one=portraitSample(face,(center+samplePoint-offset)/size).rgb;
+  vec3 two=portraitSample(face,(center+samplePoint+offset)/size).rgb;
   vec3 white=mix(one,two,smoothstep(-.42,.42,xy.x));
   white=mix(white*(.71+.28*z),original,smoothstep(.35,.47,border));
   float irisMask=1.-smoothstep(.335,.39,r);
@@ -81,7 +94,7 @@ async function createHead(canvas,overlay){
   return globe;
  }
  vec4 skinAt(vec2 size){
-  vec4 original=texture(face,uv);
+  vec4 original=portraitSample(face,uv);
   vec2 q=uv*size;
   vec2 a=(q-eyeLeft.xy)/eyeLeft.zw,b=(q-eyeRight.xy)/eyeRight.zw;
   bool left=dot(a,a)<dot(b,b);
@@ -108,10 +121,10 @@ async function createHead(canvas,overlay){
   float fold=clamp((p.y-top+.7)/(.7+closing*1.76),0.,1.);
   vec2 above=vec2(q.x,center.y+scale.y*(top-.76+.64*fold));
   vec2 below=vec2(q.x,center.y+scale.y*(bottom+.12+max(0.,p.y-lower)*.6));
-  vec4 skin=texture(face,above/size);
+  vec4 skin=portraitSample(face,above/size);
   skin.rgb*=1.08-.36*smoothstep(.74,1.,fold);
   float strength=smoothstep(0.,.17,blink)*smoothstep(0.,.18,arch);
-  eye=mix(eye,texture(face,below/size),lowerWeight*strength);
+  eye=mix(eye,portraitSample(face,below/size),lowerWeight*strength);
   eye=mix(eye,skin,upperWeight*strength);
   eye.rgb*=1.-.56*strength*(1.-smoothstep(.0,.15,abs(lid-p.y)));
   return eye;
@@ -136,15 +149,15 @@ async function createHead(canvas,overlay){
   vec2 skin=p;
   skin.x-=sign(p.x-553.)*min(30.,hidden*.58)*smoothstep(70.,130.,abs(p.x-553.));
   skin.y=max(p.y+hidden*1.3,jawEdge(skin.x)+4.+hidden*.35);
-  vec3 tissue=texture(bodyPlate,skin/size).rgb*(1.-.36*smoothstep(0.,22.,hidden));
+  vec3 tissue=portraitSample(bodyPlate,skin/size).rgb*(1.-.36*smoothstep(0.,22.,hidden));
   // Neben dem Hals liegt der Kragen oder der Hintergrund. Hier darf
   // beim Drehen kein zweiter Streifen der alten Wange stehen bleiben.
   float side=abs(p.x-553.);
   float outside=smoothstep(115.,135.,side+.1*(p.y-621.));
   float reach=1.-smoothstep(159.,191.,side);
   vec2 behind=p+vec2(sign(p.x-553.)*68.,-32.);
-  vec3 backdrop=texture(bodyPlate,behind/size).rgb;
-  vec3 jacket=texture(bodyPlate,vec2(p.x,615.+.65*(615.-p.y))/size).rgb;
+  vec3 backdrop=portraitSample(bodyPlate,behind/size).rgb;
+  vec3 jacket=portraitSample(bodyPlate,vec2(p.x,615.+.65*(615.-p.y))/size).rgb;
   vec3 fill=mix(backdrop,jacket,smoothstep(576.,599.,p.y+.15*(side-149.)));
   float cover=reach*outside*(1.-smoothstep(593.,623.,p.y));
   return mix(tissue,fill,cover);
@@ -180,7 +193,7 @@ async function createHead(canvas,overlay){
    vec4 moving=skinAt(size);
    if(plateCount>0){
     vec4 hair=texture(fringe,uv);
-    vec3 base=texture(bodyPlate,screen/size).rgb;
+    vec3 base=portraitSample(bodyPlate,screen/size).rgb;
     vec3 result=mix(base,moving.rgb,moving.a);
     if(plateCount==3)result=mix(result,hair.rgb,hair.a);
     color=vec4(result,1.);
@@ -212,7 +225,7 @@ async function createHead(canvas,overlay){
     float extend=max(0.,edgeY+3.*k-screen.y);
     sampleAt.y+=extend*1.32;
     sampleAt.x+=sign(screen.x-size.x*.5)*extend*.35;
-    vec3 base=texture(bodyPlate,sampleAt/size).rgb;
+    vec3 base=portraitSample(bodyPlate,sampleAt/size).rgb;
     moving.rgb=mix(moving.rgb,base,stationary);
    }
    color=vec4(moving.rgb,1.);
@@ -260,9 +273,11 @@ async function createHead(canvas,overlay){
  noraBase.src=noraProfile.portrait
  await noraBase.decode()
  const portraitTexture=texture(noraBase)
- const uniforms=Object.fromEntries(['inspect','gaze','eyeLeft','eyeRight','lids','chinDelta','neckMotion','nora','bodyPlate','fringe','plateCount'].map(name=>[name,gl.getUniformLocation(program,name)]))
+ const uniforms=Object.fromEntries(['vault','inspect','gaze','eyeLeft','eyeRight','lids','chinDelta','neckMotion','nora','bodyPlate','fringe','plateCount'].map(name=>[name,gl.getUniformLocation(program,name)]))
  gl.uniform1i(uniforms.bodyPlate,1)
  gl.uniform1i(uniforms.fringe,2)
+ let vaultTexture
+ render.loadVault=image=>{vaultTexture=texture(image)}
  let plates=[]
  render.plates=images=>{
   const next=images.map(texture)
@@ -526,7 +541,9 @@ async function createHead(canvas,overlay){
   const neck=bindings.neck||[561,691]
   const neckX=neck[0]+shift('neck',0)/k,neckY=neck[1]+shift('neck',1)/k
   const {roll,yaw,pitch,gap,width,tilt,brow,chin,cheek,corner,round}=p
-  const stack=isNora?[]:plates
+  const stack=isNora||p.vault?[]:plates
+  const portraitBase=p.vault?vaultTexture:ghoulTexture
+  gl.uniform1i(uniforms.vault,!!p.vault)
   const {left:eyeL,right:eyeR}=p.eyes
   function eyeRegion(uniform,anchor,eye,x,y){
    if(anchor){x=anchor[0]*k+ox;y=anchor[1]*k+oy}
@@ -542,15 +559,15 @@ async function createHead(canvas,overlay){
   gl.uniform1i(uniforms.nora,+isNora)
   gl.uniform1i(uniforms.plateCount,stack.length)
   gl.activeTexture(gl.TEXTURE2)
-  gl.bindTexture(gl.TEXTURE_2D,stack[2]||ghoulTexture)
+  gl.bindTexture(gl.TEXTURE_2D,stack[2]||portraitBase)
   gl.activeTexture(gl.TEXTURE1)
-  gl.bindTexture(gl.TEXTURE_2D,isNora?portraitTexture:stack[0]||ghoulTexture)
+  gl.bindTexture(gl.TEXTURE_2D,isNora?portraitTexture:stack[0]||portraitBase)
   gl.activeTexture(gl.TEXTURE0)
   if(isNora){
    nora.transfer({gap,width:noraProfile.samples[0][1]+width,tilt,brow,chin,cheek,corner,round,tissue:p.tissue})
    gl.bindTexture(gl.TEXTURE_2D,noraTexture)
    gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,photo)
-  }else gl.bindTexture(gl.TEXTURE_2D,stack[1]||ghoulTexture)
+  }else gl.bindTexture(gl.TEXTURE_2D,stack[1]||portraitBase)
   gl.uniform1f(uniforms.chinDelta,isNora?nora.point(255,433)[1]-433:0)
   const ca=Math.cos(roll),sa=Math.sin(roll),cy=Math.cos(yaw),sy=Math.sin(yaw)
   const cp=Math.cos(pitch),sp=Math.sin(pitch)
