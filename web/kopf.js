@@ -216,7 +216,7 @@ async function createHead(canvas,overlay){
    float stationary=mask*(1.-smoothstep(-6.,6.,dist/k));
    // Die Kinnkante gehört zur Haut. Ein Schnitt in Bildschirmhöhe
    // würde das Kinn beim Nicken oder Öffnen des Kiefers abschneiden.
-   stationary=max(stationary,smoothstep(435.,454.,screen.y));
+   stationary=max(stationary,smoothstep(449.,455.,screen.y));
    // Bei leichtem Nicken rückt die Kontur nach oben. Den verdeckten Hals
    // aus einem schmalen Streifen direkt unter dem Kinn fortsetzen.
    if(stationary>0.){
@@ -296,6 +296,14 @@ async function createHead(canvas,overlay){
  function seam(x){
   const f=clamp((x-486)/19,0,7.999),i=Math.floor(f)
   return (edge[i]+(edge[i+1]-edge[i])*(f-i)-574)*smooth((103-Math.abs(x-562))/27)
+ }
+ // 1 = starre Kinnplatte, 0 = vom Unterkiefer frei. Die seitlichen
+ // Äste beginnen höher. Die beiden Lippenkanten bleiben auch bei
+ // gesenktem Unterkiefer vollständig unter Kontrolle des Lauts.
+ function jawWeight(x,y){
+  const side=Math.abs(x)
+  const rise=smooth((side-74)/60)
+  return smooth((y+54*rise)/(60+14*rise))*smooth((195-side)/70)*smooth((219-y)/109)
  }
  const restShoulders=[[260,815],[862,815],[561,866]]
  const hinges=[[393,452],[740,452]],skull=[561,416]
@@ -380,7 +388,8 @@ async function createHead(canvas,overlay){
    // Hintergrund auslaufen lassen, bevor Rahmen oder Kragen anfangen.
    const hair=smooth((1.66-Math.hypot(dx/291,dy/383))/.56)
    const top=smooth((y-(isNora?0:48))/(isNora?46:50))
-   const mask=hair*top*smooth((815-v)/126)*smooth((855-v-Math.abs(dx)*.81)/130)
+   const jaw=jawWeight(u-562,v-574)
+   const mask=Math.max(jaw,hair*top*smooth((815-v)/126)*smooth((855-v-Math.abs(dx)*.81)/130))
    // Ellipsoid mit Stirn, Augenhöhlen, Jochbein, Nasenrücken und Kinn.
    // Das Tiefenfeld wird nur einmal aufgebaut, die Regler skalieren es live.
    const ax=Math.abs(dx)
@@ -398,7 +407,7 @@ async function createHead(canvas,overlay){
     +42*bell(dx/42,(sy-482)/29)+23*bell(dx/72,(sy-572)/42)+35*bell(dx/79,(sy-642)/43)
    const z=71+dome+detail+auricle*(14-22*bell(ex/.53,ey/.7))
    const torso=isNora?null:torsoWeights(u,sy,mask)
-   vertices.push({u,v:sy,torso,localY:v-574,side,mask,z,edge,auricle,left,s: x/w,t:(sy*k+oy)/h,oral})
+   vertices.push({u,v:sy,torso,jaw,localY:v-574,side,mask,z,edge,auricle,left,s: x/w,t:(sy*k+oy)/h,oral})
   }
   function quad(i,n){indices.push(i,i+1,i+n,i+1,i+n+1,i+n)}
   ys.forEach((y,j)=>xs.forEach((x,i)=>{
@@ -564,7 +573,7 @@ async function createHead(canvas,overlay){
   gl.bindTexture(gl.TEXTURE_2D,isNora?portraitTexture:stack[0]||portraitBase)
   gl.activeTexture(gl.TEXTURE0)
   if(isNora){
-   nora.transfer({gap,width:noraProfile.samples[0][1]+width,tilt,brow,chin,cheek,corner,round,tissue:p.tissue})
+   nora.transfer({gap,width:noraProfile.samples[0][1]+width,tilt,brow,chin,cheek,corner,round,tissue:p.tissue,jawWeight})
    gl.bindTexture(gl.TEXTURE_2D,noraTexture)
    gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,photo)
   }else gl.bindTexture(gl.TEXTURE_2D,stack[1]||portraitBase)
@@ -575,14 +584,12 @@ async function createHead(canvas,overlay){
   // Die Naht selbst folgt dem Laut. Den Unterschied zur trägeren Haut
   // begrenzen, damit kein zweiter Knick neben der Lippe entsteht.
   const trail=p.tissue?clamp(p.tissue.gap-gap,-4,4)*1.72*cheek:0
-  // Rotation um die Querachse durch beide Gelenke. Die Tiefe des
-  // Unterkiefers nimmt zur Kinnspitze zu. Dahinter liegt der feste Hals.
-  const jawDelta=[0,0,0]
-  const l=bindings.f0||hinges[0],r=bindings.f3||hinges[1]
-  const left=l[0]+shift('f0',0)/k,right=r[0]+shift('f3',0)/k
-  const leftY=l[1]+shift('f0',1)/k,rightY=r[1]+shift('f3',1)/k
-  const halfJaw=Math.abs(right-left)/2,jawOffset=(left+right-1133)/2
-  const bones=isNora?null:skullRig(p,neckX,neckY,left,leftY,right,rightY)
+  // Nur die Ruhekorrektur legt die Knochenform fest. Animierte Griffe
+  // wirken auf die Haut, nie auf die Länge der beiden Kieferäste.
+  const hinge=(id,i)=>(bindings[id]||hinges[i]).map((x,j)=>x+(changes[id]?.[j]||0)/k)
+  const [left,leftY]=hinge('f0',0),[right,rightY]=hinge('f3',1)
+  const rig=skullRig(p,neckX,neckY,left,leftY,right,rightY)
+  const bones=isNora?null:rig
   render.bones=bones
   if(bones){
    const mid=bones.neck[1]
@@ -595,24 +602,20 @@ async function createHead(canvas,overlay){
   // Brustkorbs kommt einmal über rigOffset auf Haut und Körperplatte.
   const tx=topX-(bones?.torso.dx||0),ty=topY-(bones?.torso.dy||0)
   function project(v){
-   const x=v.u-562,y=v.localY
+   const x=v.u-562,y=v.localY,free=1-v.jaw
+   v.tx+=v.jaw*rig.motion[0]
+   v.ty+=v.jaw*rig.motion[1]
    let dz=0
    if(!isNora&&Math.abs(x)<235&&Math.abs(y)<310){
     const lips=smooth((1.55-Math.hypot(x/86,y/58))/.74)
     const aperture=Math.max(0,1-(x/74)**2)
     const lower=y>0||y===0&&v.side>0
-    const lateral=Math.abs(x-jawOffset)
-    const jaw=smooth((y+5)/66)*smooth((232-y)/114)*smooth((halfJaw-lateral)/90)
-    const chinWeight=smooth((y-28)/48)*smooth((134-lateral)/84)
-    const bindZ=v.z+chinWeight*(172-v.z)
-    bones.jawMotion(v.v,bindZ,jawDelta)
-    dz=jaw*jawDelta[2]+round*lips*9
-    dz+=v.skinZ
-    v.tx+=x*(width/88-.085*round)*lips+v.skinX+jaw*jawDelta[0]
+    dz=free*(round*lips*9+v.skinZ)
+    v.tx+=free*(x*(width/88-.085*round)*lips+v.skinX)
     const lift=opening+trail*smooth((Math.abs(y)-8)/32)
-    v.ty+=lift*aperture*(lower ? .78 : -.22)*smooth(1-Math.abs(y)/(lower?109:50))+
-     jaw*jawDelta[1]+v.skinY+
-     lips*(tilt*x/46-corner*1.4*Math.abs(x)/74)-brow*1.9*bell((Math.abs(x)-94)/67,(y+224)/34)
+    const lipY=lift*aperture*(lower ? .78 : -.22*smooth(1-Math.abs(y)/50))
+    v.ty+=free*(lipY+v.skinY+lips*(tilt*x/46-corner*1.4*Math.abs(x)/74)-
+     brow*1.9*bell((Math.abs(x)-94)/67,(y+224)/34))
    }
    const spread=v.auricle*(v.left?earLeft:earRight)/100
    v.tx+=spread*(v.left?-21:21)
@@ -668,7 +671,7 @@ async function createHead(canvas,overlay){
       let offset=offsets.get(v)
       if(!offset)offsets.set(v,offset={weight:0,x:0,y:0})
       const x=delta[0]-(v.x+v.rigX-v.s*w),y=delta[1]-(v.y+v.rigY-v.t*h)
-      const gain=weight*Math.min(1,limit/(Math.hypot(x,y)||1))
+      const gain=(1-v.jaw)*weight*Math.min(1,limit/(Math.hypot(x,y)||1))
       offset.weight+=weight
       offset.x+=gain*x
       offset.y+=gain*y
@@ -688,13 +691,15 @@ async function createHead(canvas,overlay){
     if(a===base)return
     const c=Math.cos(a)-Math.cos(base),s=Math.sin(a)-Math.sin(base)
     for(const {v,x,y,weight} of m.effects(index)){
-     v.rigX+=weight*(c*x-s*y)
-     v.rigY+=weight*(s*x+c*y)
+     const skin=weight*(1-v.jaw)
+     v.rigX+=skin*(c*x-s*y)
+     v.rigY+=skin*(s*x+c*y)
     }
    })
    p.nodes.forEach(({kind,dock},index)=>{
     if(kind!=='pin'||dock)return
-    for(const {v,weight} of m.effects(index)){
+    for(const {v,weight:influence} of m.effects(index)){
+     const weight=influence*(1-v.jaw)
      v.neckFreedom*=1-weight
      v.rigX*=1-weight
      v.rigY*=1-weight
@@ -705,8 +710,9 @@ async function createHead(canvas,overlay){
   }
   for(const v of m.vertices){v.tx=v.u;v.ty=v.v}
   for(const [v,a] of m.warp){
-   v.tx+=(a[0]+amount*a[2])/k
-   v.ty+=(a[1]+amount*a[3])/k
+   const drive=amount*(1-v.jaw)
+   v.tx+=(a[0]+drive*a[2])/k
+   v.ty+=(a[1]+drive*a[3])/k
   }
   for(const v of m.vertices)project(v)
   applyTools()
@@ -1039,7 +1045,7 @@ function createGhoulSkin({vertices,indices}){
  return function solve(p,bones,regulate=true){
   const lab=p.skinLab,begin=lab?performance.now():0
   // Kinn im lokalen Raum, vor der Hals- und Schädelbewegung.
-  const [x,y,z]=bones.jaw[2]
+  const [x,y]=bones.jaw[2]
   const gain=p.editing?0:p.cheek
   const muscle=p.tissue??p
   for(let i=0;i<nodes.length;i++){
@@ -1049,7 +1055,7 @@ function createGhoulSkin({vertices,indices}){
    const pull=side*p.tilt*74/46-muscle.corner*1.4
    const dx=mouth*side*(muscle.width*.48-muscle.round*3)+jaw*(x-561)*.34
    const dy=mouth*pull*.65+jaw*(y-662)*.19
-   const dz=mouth*(muscle.round*4-pull*.22)+jaw*(z-172)*.16
+   const dz=mouth*(muscle.round*4-pull*.22)
    // Der Export enthält bereits die geschätzte Gesamtbewegung der
    // Wange. Sie ersetzt am Messpunkt den indirekten Zug in x und y.
    const t=p.cheeks?target:0

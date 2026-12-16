@@ -210,7 +210,7 @@ const schaedel=(()=>{
 // der Metallrahmen und die Ecken auch bei maximalem Ausschlag ruhen.
 function torsoWeights(x,y,head){
  const ease=t=>{const f=clamp(t);return f*f*(3-2*f)}
- const weight=ease((y-470)/240)*ease((1340-y)/465)*ease((490-Math.abs(x-561))/125)
+ const weight=ease((y-470)/210)*ease((1340-y)/465)*ease((490-Math.abs(x-561))/125)
  // Unter dem Kinn bleibt die Translation einheitlich. Sonst zieht die
  // Interpolation des bewegten Kiefernetzes den Schal seitlich mit.
  const side=x-561
@@ -251,25 +251,18 @@ function skullRig(p,neckX,neckY,left,leftY,right,rightY){
  const mid=add(root,rotate(neckX-561,neckY-866,0,.25))
  const top=add(mid,rotate(0,-190,16,.55))
  const head=([x,y,z])=>add(top,rotate(x-pivot[0],y-pivot[1],z-pivot[2],1))
- const c=Math.cos(jawAngle),s=Math.sin(jawAngle)
- const slideX=p.jawSide,slideY=242*.25*(1-c),slideZ=p.jawForward+242*.75*(1-c)
+ // Öffnungswinkel in den bisherigen Hub der Kinnspitze übersetzen.
+ // Im Frontalrig gleitet der ganze Unterkiefer in der lokalen x/y-Ebene.
+ // Die aus dem Video geschätzte Tiefe ist kein Vorschub des Knochens.
  const hingeZ=48,axisY=(leftY+rightY)/2
- // Haut und Knochen benutzen dieselbe Gelenkachse und Translation.
- // Am Kinn folgt das Gewebe der Knochenfläche unter der Porträttextur.
- function jawMotion(y,z,out){
-  const dy=y-axisY,dz=z-hingeZ
-  out[0]=slideX
-  out[1]=slideY+(c-1)*dy+s*dz
-  out[2]=slideZ-s*dy+(c-1)*dz
-  return out
- }
- function mandible([x,y,z]){
-  return add([x,y,z],jawMotion(y,z,[]))
- }
+ const slideX=p.jawSide
+ const slideY=(172-hingeZ)*Math.sin(jawAngle)-(662-axisY-242*.25)*(1-Math.cos(jawAngle))
+ const motion=[slideX,slideY,0]
+ const mandible=point=>add(point,motion)
  const jaw=[[left,leftY,hingeZ],[left+27,575,68],[561,662,172],
   [right-27,575,68],[right,rightY,hingeZ]].map(mandible)
  const teeth=[[561,573,183],mandible([561,579,180])]
- return {pivot,top,torso,shoulders,sternum,neck:[root,mid,top],head,jaw,teeth,jawMotion,slideX,slideY,slideZ,hingeZ}
+ return {pivot,top,torso,shoulders,sternum,neck:[root,mid,top],head,jaw,teeth,motion,hingeZ}
 }
 
 // Kleine lineare Ausgabeneuronen pro Lautgruppe und gerichtetem Übergang.

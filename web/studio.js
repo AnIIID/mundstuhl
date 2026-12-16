@@ -364,10 +364,9 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  }
  p.gap=clamp(p.gap,0,24)
  p.width=clamp(p.width,-15,12)
- const drive=neutral||isNora?0:settings.chin
- p.jawAngle=p.angle==null||isNora?clamp(p.gap*p.chin*.009,0,.39):p.angle*drive
+ const drive=neutral?0:settings.chin
+ p.jawAngle=p.angle==null?clamp(p.gap*p.chin*.009,0,.39):p.angle*drive
  p.jawSide=(p.side||0)*drive
- p.jawForward=(p.forward||0)*drive
  p.nodes=rigs[avatarIndex]
  p.changes=corrections[avatarIndex].changes
  p.bindings=corrections[avatarIndex].bindings

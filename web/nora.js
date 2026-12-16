@@ -134,7 +134,7 @@ async function createNora(canvas,profile){
   const a=stops[next-1],b=stops[next],f=unit((gap-a.gap)/(b.gap-a.gap))
   return {a,b,f}
  }
- speak.transfer=({gap,width,brow=0,tilt=0,chin=1,cheek=1,corner=0,round=0,tissue})=>{
+ speak.transfer=({gap,width,brow=0,tilt=0,chin=1,cheek=1,corner=0,round=0,tissue,jawWeight})=>{
   gap=Math.max(0,Math.min(wide.gap,gap))
   width=Math.max(rest.width-15,Math.min(rest.width+12,width))
   const {a,b,f}=shapeAt(gap)
@@ -162,6 +162,12 @@ async function createNora(canvas,profile){
    for(let j=i;j<=i+1;j++)target[j]=rest.xy[j]+gain*(target[j]-rest.xy[j])
    target[i]+=lips*(spread-round*.085)*x
    target[i+1]+=lips*(tilt*x/43-corner*Math.abs(x)/43)-forehead*brow
+   // Im Studio trägt das gemeinsame 3D-Netz den Unterkiefer. Die
+   // Mundfotos liefern dort nur die verbleibende weiche Bewegung.
+   if(jawWeight){
+    const fixed=jawWeight((rest.xy[i]-254)/.62,(rest.xy[i+1]-363)/.62)
+    for(let j=i;j<=i+1;j++)target[j]+=fixed*(rest.xy[j]-target[j])
+   }
   }
   draw(best)
  }

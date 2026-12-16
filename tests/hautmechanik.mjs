@@ -45,7 +45,21 @@ const change=Math.max(...field().map((x,i)=>Math.abs(x-raised[i])))
 assert.ok(change>.001,'Nachbarregler wirkungslos')
 pose({jawAngle:.23})
 checkLocks()
-assert.ok(left.skinY>0&&left.skinZ<0)
+assert.ok(left.skinY>0&&left.skinZ===0)
+const opening=field()
+pose({jawAngle:.23,jawForward:31})
+assert.deepEqual(field(),opening,'Vorschub zieht Wangen')
+const jaw=p=>skullRig({...neutral,...p},561,691,393,452,740,452)
+const rest=jaw({}),moved=jaw({jawAngle:.35,jawSide:7,jawForward:31})
+assert.ok(moved.motion[1]>25&&moved.motion[1]<40)
+assert.equal(moved.motion[0],7)
+assert.equal(moved.motion[2],0)
+assert.deepEqual(jaw({jawForward:-31}).jaw,rest.jaw)
+assert.deepEqual(moved.teeth[0],rest.teeth[0])
+for(const [i,point] of [...rest.jaw,rest.teeth[1]].entries()){
+ const end=moved.jaw[i]||moved.teeth[1]
+ assert.deepEqual(end,point.map((v,j)=>v+moved.motion[j]))
+}
 pose({cheeks:[-4,-6,0,0]})
 assert.ok(left.skinY<-5&&right.skinY===0,'Seiten vermischt')
 pose({...smile,cheek:0})
@@ -71,9 +85,6 @@ if(process.argv.includes('--clips')){
  assert.ok(jump(filtered)<.6*jump(raw))
  assert.ok(Math.abs(yaw(660.5)-(yaw(660)+yaw(661))/2)<1e-10)
  assert.equal(yaw(661),filtered[661])
- const rig=skullRig({...neutral,jawAngle:.35,jawSide:7,jawForward:2},561,691,393,452,740,452)
- const anchor=[561,662,172],shift=rig.jawMotion(662,172,[])
- assert.deepEqual(anchor.map((v,i)=>v+shift[i]),[...rig.jaw[2]])
  // Orientierung aller betroffenen Dreiecke allein unter dem Hautzug.
  const triangles=[]
  for(let i=0;i<indices.length;i+=3){
