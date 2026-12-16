@@ -1,6 +1,12 @@
 # Mundstuhl
 
-Unter Windows startet `D:\Projekte\mundstuhl\Mundstuhl.cmd` das Studio mit dem Ghoul. Der bevorzugte Einstieg ist [Mundstuhl](http://127.0.0.1:8775/). **Guten Morgen** ist bereits geladen. Die früheren Versuche bleiben links unten unter **Archiv · Nora** erreichbar.
+Unter Windows öffnet `D:\Projekte\mundstuhl\Mundstuhl.cmd` den Live-Einstieg auf dem ersten verfügbaren Studio-Port. **Modell laden und starten** lädt Piper mit Thorsten (Deutsch, 63 MB) im Browser. Figur auswählen, Text eingeben und Enter drücken. Das Aufnahmestudio mit den früheren Beispielen ist im Startdialog erreichbar.
+
+Einmalig auf einem neuen Rechner mit Python, npm und curl.exe das Skript `D:\Projekte\mundstuhl\scripts\piper_setup.py` ausführen. Es lädt die Laufzeit und das Modell nach `D:\Projekte\mundstuhl\_tools\piper`. Danach bleibt das Vorlesen lokal. Piper erzeugt Satzabschnitte nacheinander. Der erste Abschnitt bestimmt die Startzeit. Lippenzeiten sind geschätzt.
+
+**Doppelaufnahme** mischt eine um 172 ms verzögerte Stimme hinzu. Versatz, Zweitstimme und Hall lassen sich während der Wiedergabe regeln. Die Effekte gelten für Piper und Qwen. Systemstimmen geben keinen Audiopuffer an die Seite weiter.
+
+Optional vor dem Serverstart GROQ_API_KEY und GROQ_MODEL in der Prozessumgebung setzen. Nur bei gesetztem Haken **Frage an Groq senden** wird der eingegebene Text an Groq übertragen. Die Antwort wird vollständig empfangen und dann vorgelesen.
 
 ## Lernen im Ghoul
 

@@ -25,6 +25,12 @@ PORTS = (8775, 8764, 8766, 8767, 8768, 8769, 8770, 8771, 8772, 8773, 8774,)
 busy = threading.Lock()
 assets = {"/" + p.relative_to(ROOT).as_posix()
           for folder in ("web", "daten") for p in (ROOT / folder).glob("*.js")}
+piper = "/_tools/piper/"
+assets.update(piper + "de_DE-thorsten-low.onnx" + suffix for suffix in ("", ".json"))
+assets.update(piper + "node_modules/onnxruntime-web/dist/ort" + suffix
+              for suffix in (".wasm.min.js", "-wasm-simd.wasm", "-wasm.wasm"))
+assets.update(piper + "node_modules/@diffusionstudio/piper-wasm/build/piper_phonemize." + ext
+              for ext in ("js", "data", "wasm"))
 assets.update("/ergebnis/" + name + ".mp4" for name in (
     "morgen-nora-kontakt", "morgen-nora-zahnlicht", "vergleich/morgen-nora-zahnlicht", "morgen-nora", "morgen-v8", "morgen-v10-vace", "vergleich/morgen-kiefer-v10",
     "baecker-v8", "baecker-v9-vace", "baecker-v10-vace", "mama-v10-vace", "bruecke-v8"))
@@ -138,7 +144,7 @@ def stream_voice(handler, speaker, text):
 
 
 class Studio(SimpleHTTPRequestHandler):
-    server_version = "Mundstuhl/14"
+    server_version = "Mundstuhl/16"
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map,
                       ".mjs": "text/javascript", ".wasm": "application/wasm"}
 
@@ -153,15 +159,31 @@ class Studio(SimpleHTTPRequestHandler):
             return self.send_error(404)
         if self.path == "/":
             self.send_response(302)
-            self.send_header("Location", "/web/ghoul.html")
+            self.send_header("Location", "/web/ghoul.html?live=1&haut=3")
             self.end_headers()
             return
+        if self.path in ("/daten/lautpaare.js", "/daten/nora-live.js"):
+            if self.path == "/daten/lautpaare.js":
+                with open("daten/lautabgleich.js", "rb") as source:
+                    payload = source.readline()
+            else:
+                raw = Path("daten/nora.js").read_text(encoding="utf-8")
+                profile = json.loads(raw.partition("=")[2].strip().rstrip(";"))
+                profile.pop("tracks", None)
+                profile.pop("reference", None)
+                payload = ("const noraProfile=" + json.dumps(profile)).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/javascript")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            import io
+            return io.BytesIO(payload)
         if self.path not in assets:
             return self.send_error(404)
         return super().send_head()
 
     def do_POST(self):
-        if (self.path not in ("/qwen", "/serena", "/align", "/film", "/film-vace") or self.headers.get("Host") != HOST
+        if (self.path not in ("/antwort", "/qwen", "/serena", "/align", "/film", "/film-vace") or self.headers.get("Host") != HOST
                 or self.headers.get("Origin") != URL
                 or self.headers.get_content_type() != "application/json"):
             return self.send_error(403)
@@ -171,6 +193,35 @@ class Studio(SimpleHTTPRequestHandler):
             if not 0 < size <= (4_000_000 if align else 4096):
                 raise ValueError()
             text = json.loads(self.rfile.read(size))
+            if self.path == "/antwort":
+                token = os.environ.get("GROQ_API_KEY")
+                model_id = os.environ.get("GROQ_MODEL")
+                if not token or not model_id:
+                    return self.send_error(503)
+                if not isinstance(text, str) or not 1 <= len(text) <= 500:
+                    return self.send_error(400)
+                data = {"model": model_id, "max_completion_tokens": 130, "messages": [
+                    {"role": "system", "content": "Antworte mündlich auf Deutsch in höchstens zwei kurzen Sätzen ohne Markdown."},
+                    {"role": "user", "content": text}]}
+                conn = http.client.HTTPSConnection("api.groq.com", timeout=12)
+                try:
+                    conn.request("POST", "/openai/v1/chat/completions", json.dumps(data),
+                                 {"Authorization": "Bearer " + token, "Content-Type": "application/json"})
+                    response = conn.getresponse()
+                    if response.status != 200:
+                        return self.send_error(502)
+                    answer = json.loads(response.read())["choices"][0]["message"]["content"]
+                    body = json.dumps(answer.strip()[:500]).encode()
+                except Exception:
+                    return self.send_error(502)
+                finally:
+                    conn.close()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
             if self.path == "/qwen":
                 if not isinstance(text, dict) or text.get("speaker") not in speakers:
                     raise ValueError()
@@ -262,7 +313,7 @@ def ready(port):
     try:
         conn.request("HEAD", "/web/ghoul.html")
         response = conn.getresponse()
-        return response.status == 200 and response.getheader("Server", "").startswith("Mundstuhl/14 ")
+        return response.status == 200 and response.getheader("Server", "").startswith("Mundstuhl/16 ")
     except (OSError, http.client.HTTPException):
         return False
     finally:

@@ -8,6 +8,13 @@ const voiceSelect=$('#voice')
 function configureVoices(){
  const describe=()=>{
   updateSubmit()
+  const piper=voiceSelect.value==='piper'
+  $('#effects').hidden=!piper&&!voiceSelect.value.startsWith('qwen:')
+  if(piper){
+   $('#audition').hidden=true
+   $('#voiceHint').textContent=piperReady?'Thorsten · lokal bereit':'Beim ersten Text wird Piper geladen.'
+   return
+  }
   const neural=voiceSelect.value.startsWith('qwen:')
   $('#audition').hidden=!neural
   if(neural)return prepareQwen()
@@ -17,12 +24,14 @@ function configureVoices(){
   const last=voiceSelect.value
   const voices=localVoices()
   voiceSelect.replaceChildren()
+  voiceSelect.add(new Option('Piper · Thorsten','piper'))
   if(!voices.length)voiceSelect.add(new Option('Keine Live-Stimme',''))
   for(const v of voices)voiceSelect.add(new Option('Live · '+v.name.split(' - ')[0],v.voiceURI))
   const group=document.createElement('optgroup')
   group.label='Qwen3-TTS · 0,6B · lokal'
   for(const name of qwenVoices)group.append(new Option('Qwen · '+name,qwenId(name)))
   voiceSelect.append(group)
+  if(studioMode&&!last)voiceSelect.value=voices[0]?.voiceURI||qwenId(qwenVoices[0])
   if(last&&[...voiceSelect.options].some(o=>o.value===last))voiceSelect.value=last
   describe()
  }
@@ -557,7 +566,8 @@ function activate(take){
   paint()
   if(take.sent!=null){
    const elapsed=Math.round(performance.now()-take.sent)
-   if(skinLabActive)$('#speechLive').textContent=(take.qwen?'Qwen-Stream':'Browserstimme')+' · Start bis zum ersten Bild '+elapsed+' ms · '+(take.aligned?'Ton abgeglichen':'Lautzeiten geschätzt')
+   if(take.piper)$('#voiceHint').textContent='Thorsten · Start nach '+elapsed+' ms'
+   if(skinLabActive)$('#speechLive').textContent=(take.piper?'Piper':take.qwen?'Qwen-Stream':'Browserstimme')+' · Start bis zum ersten Bild '+elapsed+' ms · '+(take.aligned?'Ton abgeglichen':'Lautzeiten geschätzt')
    take.sent=null
   }
  }
@@ -567,7 +577,7 @@ function activate(take){
   paint()
  }
  media.onseeked=()=>paint()
- media.onended=()=>{paint();startIdle()}
+ media.onended=()=>{notice('Bereit');paint();startIdle()}
  media.loop=$('#repeat').getAttribute('aria-pressed')==='true'
  media.playbackRate=+$('#speed').value
  media.currentTime=0
@@ -593,7 +603,7 @@ function showTiming(take){
   take.voice?take.voice.name+' · Live · Zeitangaben geschätzt':'Serena · Deutsch · '+clock(media.duration)
  $('#motion').textContent=take.lab?'Die Kalibrierung steuert das Gesicht. Skelett zeigt Schädel, Hals, Kiefer und Zahnanker.':take.frames?'Kopf und Mimik aus dem Video. Bei Lücken bleibt die Kopfpose erhalten.':
  take.aligned?'Qwen3-TTS · Lokaler Tonabgleich. Mundformen aus Buchstaben.':
- take.qwen?take.fallback||'Qwen3-TTS · Zeitmarken geschätzt. Springen ist bis zum geladenen Ton möglich.':
+ take.piper?'Piper · Lautzeiten geschätzt':take.qwen?take.fallback||'Qwen3-TTS · Zeitmarken geschätzt. Springen ist bis zum geladenen Ton möglich.':
  take.voice?'Beim Fortsetzen oder Ändern des Tempos setzt die Stimme am Wortanfang ein.':
  take.gestures?'Kiefer und Kopf folgen ähnlichen Bewegungen aus der Kalibrierung.':'Kopf und Brauen folgen einem synthetischen Rhythmus.'
  if(take.fallback)$('#source').textContent=take.voice.name+' · '+take.fallback
@@ -723,7 +733,7 @@ $('form').onsubmit=e=>{
  if(!originalText)return words.focus()
  let text=originalText
  if(!render)return
- const sent=skinLabActive?performance.now():null
+ const sent=skinLabActive||!studioMode?performance.now():null
  if(skinLabActive&&normalizeDE.checked){
   if(!normalizeGerman)return notice('Aussprache lädt noch. Bitte gleich erneut starten.')
   try{text=normalizeGerman(originalText).trim()}
@@ -731,9 +741,16 @@ $('form').onsubmit=e=>{
   normalizeStatus.textContent=text
   if(!text||text.length>500)return notice('Sprechform muss 1 bis 500 Zeichen lang sein.',true)
  }
- if(sent!=null)$('#speechLive').textContent='Warte auf Sprachstart …'
- if(voiceSelect.value.startsWith('qwen:')){
-  speakQwen(text,voiceSelect.value,false,sent,originalText).catch(e=>notice(e.message,true))
+ if(skinLabActive)$('#speechLive').textContent='Warte auf Sprachstart …'
+ if($('#askGroq').checked){
+  askGroq(text).catch(e=>notice(e.message,true))
+  return
+ }
+ deliver(text,originalText,sent)
+}
+function deliver(text,originalText,sent){
+ if(voiceSelect.value==='piper'||voiceSelect.value.startsWith('qwen:')){
+  speakQwen(text,voiceSelect.value,!studioMode||voiceSelect.value==='piper',sent,originalText).catch(e=>notice(e.message,true))
   return
  }
  cancelStream()
@@ -902,12 +919,23 @@ async function init(){
   render.loadVault(vault.querySelector('img'))
   vault.disabled=false
  }).catch(()=>notice('Vault Boy konnte nicht geladen werden',true))
- await schaedel.load()
+ if(studioMode)await schaedel.load()
  learner.init()
- const first=register({...paarTest[0],lab:schaedel.sentences[0]},'Guten Morgen')
- register({...paarTest[1],lab:schaedel.sentences[1]},'Wir probieren')
- register({...paarTest[0],demo:true},'Video · Guten Morgen')
- await schaedel.start(first)
+ if(studioMode){
+  const first=register({...paarTest[0],lab:schaedel.sentences[0]},'Guten Morgen')
+  register({...paarTest[1],lab:schaedel.sentences[1]},'Wir probieren')
+  register({...paarTest[0],demo:true},'Video · Guten Morgen')
+  await schaedel.start(first)
+ }else{
+  const idle=pcmPlayer(null,0)
+  idle.seal()
+  activate({media:idle,text:'',marks:[],cues:[[0,'X']],gestures:null})
+  play.disabled=true
+  $('#source').textContent='Live · bereit für Deinen Text'
+  $('#motion').textContent='Figur wählen und Text eingeben'
+  updateSubmit()
+  openLive()
+ }
  if(!skinV2Active&&new URLSearchParams(location.search).get('haut')==='2')$('#v2Toggle').click()
  if(new URLSearchParams(location.search).get('haut')==='3'&&!meshActive)$('#meshToggle').click()
 }

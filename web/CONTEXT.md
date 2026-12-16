@@ -20,7 +20,7 @@
 - Anzeige und Treffer nutzen dieselben Griffe. Korrekturen speichern dx/dy für Ruhe und volle Öffnung in Porträtpixeln.
 - Gemeinsamer Griff für beide Lippenkanten. Die Halsachse ändert die Rotation, Schultermarken folgen dem Brustkorb.
 
-- qwen.js nutzt für Synthese und /align dieselbe Sprechform. Neue Texte vor Wiedergabe abgleichen. Nur Stimmprobe streamt sofort. Bei Fehlern Zeiten schätzen.
+- Live (?live=1) startet ohne Satzproben. Piper im Worker liefert Abschnitte, Qwen liefert PCM-Blöcke. Beide laufen über voiceBus. Im Aufnahmestudio wartet Qwen außer bei Stimmproben auf /align.
 - Blickziel nur per Klick mit lokalem Tracker. Ohne Kamera Blick nach vorn. Verdeckter Tab beendet den Stream.
 - Porträt und Relief teilen Knoten. Reliefkamera nach Rig-Korrekturen. Ohrseiten sind Bildseiten. Beim Ziehen Zoom und Projektion zurückrechnen.
 - Frei versetzte Anker speichern u/v im gemeinsamen Modellraum. Beim Treffen im Relief die sichtbare Dreiecksfläche zurückprojizieren. Die Korrektur dx/dy bleibt in Porträtpixeln.

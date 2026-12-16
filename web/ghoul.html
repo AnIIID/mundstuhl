@@ -8,6 +8,15 @@
 <link rel="stylesheet" href="studio.css?v=25">
 </head>
 <body>
+<dialog id="entry" aria-labelledby="entryTitle">
+ <small>MUNDSTUHL · LIVE</small>
+ <h1 id="entryTitle">Deine Figur spricht.</h1>
+ <p>Thorsten · Deutsch · 63 MB<br>Die Stimme läuft lokal im Browser.</p>
+ <button class="primary" id="loadVoice">Modell laden und starten</button>
+ <p id="entryState" role="status"></p>
+ <button id="skipVoice">Andere Stimme verwenden</button>
+ <a href="?studio=1">Aufnahmestudio</a>
+</dialog>
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg">
  <symbol id="bars" viewBox="0 0 24 24"><path d="M2 10v4m4-8v12m4-16v20m4-15v10m4-13v16m4-10v4"/></symbol>
  <symbol id="panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 4v16"/></symbol>
@@ -42,6 +51,17 @@
   <div id="voices" class="block"><h2><label for="voice">Stimme für neue Texte</label></h2>
   <select id="voice"><option value="">Stimmen laden …</option></select>
   <small id="voiceHint"></small>
+  <div id="effects">
+   <h2>Stimmklang</h2>
+   <select id="preset" aria-label="Klangprofil">
+    <option>Natur</option><option selected>Doppelaufnahme</option><option>Metall</option><option>Kathedrale</option><option>Eigener Mix</option>
+   </select>
+   <label>Versatz <output></output><input id="delayMs" type="range" min="5" max="350" value="172"></label>
+   <label>Zweitstimme <output></output><input id="echoMix" type="range" min="0" max="100" value="58"></label>
+   <label>Hall <output></output><input id="roomMix" type="range" min="0" max="100" value="12"></label>
+  </div>
+  <label><input id="askGroq" type="checkbox"> Frage an Groq senden</label>
+  <small id="answerState" role="status"></small>
   <small id="normalizeOption" hidden>
    <label><input id="normalizeDE" type="checkbox"> Zahlen und Einheiten aussprechen · nrmlz</label>
    <span id="normalizeStatus" role="status"></span>
@@ -346,8 +366,11 @@
   </div>
  </aside>
 </main>
-<script src="../daten/nora.js"></script>
-<script src="../daten/lautabgleich.js"></script>
+<script>
+const studioMode=new URLSearchParams(location.search).get('live')!=='1'
+document.write('<script src="../daten/'+(studioMode?'nora':'nora-live')+'.js"><\/script>')
+document.write('<script src="../daten/'+(studioMode?'lautabgleich':'lautpaare')+'.js"><\/script>')
+</script>
 <script src="../daten/lautdaten.js"></script>
 <script src="nora.js?v=3"></script>
 <script src="laute.js"></script>
@@ -355,7 +378,7 @@
 <script src="kopf.js?v=28"></script>
 <script src="spur.js?v=19"></script>
 <script src="live.js"></script>
-<script src="qwen.js?v=21"></script>
-<script src="studio.js?v=30"></script>
+<script src="qwen.js?v=22"></script>
+<script src="studio.js?v=31"></script>
 </body>
 </html>

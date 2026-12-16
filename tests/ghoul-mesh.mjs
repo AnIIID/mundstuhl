@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 
-export default async ({goto,eval:ev,sleep})=>{
+export default async ({cdp,goto,eval:ev,sleep})=>{
  const base=process.env.MUNDSTUHL_URL||'http://127.0.0.1:8775/'
  await goto(new URL('/web/ghoul.html?haut=3&aufnahme=Diego1',base).href)
  for(let i=0;i<100&&await ev('!meshDraw||vault.disabled||!media||!!busy');i++)await sleep(80)
- const result=await ev('('+probe.toString()+')()')
+ const {result:{value:result}}=await cdp('Runtime.evaluate',{expression:'('+probe.toString()+')()',userGesture:true,awaitPromise:true,returnByValue:true})
  assert.ok(Object.values(result).every(Boolean),JSON.stringify(result))
  return result
 }

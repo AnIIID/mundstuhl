@@ -338,3 +338,16 @@ header button{white-space:nowrap}
 @media(max-width:540px){header .subtitle,header .divider,header .status{display:none}#labToggle,#v2Toggle{padding:4px}header{justify-content:space-between}}
 @media(max-width:450px){header strong{font-size:0;gap:0}header{gap:2px}}
 @media(max-width:350px){header strong{display:none}}
+
+#entry{width:min(390px,92vw);padding:30px;background:var(--panel);color:inherit;border:1px solid var(--line);border-radius:18px}
+#entry::backdrop{background:#080b0acc;backdrop-filter:blur(8px)}
+#entry small,#entry a,#effects output{color:var(--lime)}
+#entry h1{margin:10px 0;font-size:26px}
+#entry p{line-height:1.55;color:var(--muted)}
+#entry button.primary{width:100%;padding:14px}
+#entry a{font-size:12px}
+#effects{margin:18px 0}
+#effects select,#effects input{width:100%}
+#effects label{display:block;margin:10px 0;font-size:13px}
+#effects output{float:right;font:var(--mono)}
+#effects input{display:block;margin:5px 0}

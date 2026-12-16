@@ -34,7 +34,7 @@ async function qwenRequest(id,text,signal,receive){
 function prepareQwen(){
  const id=voiceSelect.value,hint=$('#voiceHint')
  if(!id.startsWith('qwen:'))return
- const ready=()=>'Qwen3-TTS · lokal bereit · Neue Texte starten nach Tonabgleich'
+ const ready=()=>'Qwen3-TTS · lokal bereit · '+(studioMode?'Neue Texte starten nach Tonabgleich':'Direktstream')
  if(performance.now()<warmUntil){hint.textContent=ready();return}
  hint.textContent='Qwen3-TTS · Modell wird vorbereitet. Du kannst schon abschicken.'
  warming??=qwenRequest(id,'',AbortSignal.timeout(60000)).finally(()=>{warming=null})
@@ -55,7 +55,7 @@ function pcmPlayer(ctx,estimate){
   const src=ctx.createBufferSource()
   src.buffer=block.buffer
   src.playbackRate.value=rate
-  src.connect(ctx.destination)
+  src.connect(voiceBus(ctx))
   sources.add(src)
   const when=origin+(block.at+skip-position)/rate
   src.start(when,skip)
@@ -119,14 +119,20 @@ function pcmPlayer(ctx,estimate){
    for(const b of blocks)schedule(b)
    this.onplay?.()
   },
-  append({pcm,rate:hz}){
+  append({pcm,rate:hz,samples}){
+   if(samples)return this.addBuffer(samples,hz)
+
    const raw=atob(pcm)
-   const buf=ctx.createBuffer(1,raw.length/2,hz)
-   const data=buf.getChannelData(0)
+   const data=new Float32Array(raw.length/2)
    for(let i=0;i<data.length;i++){
     const v=raw.charCodeAt(2*i)+256*raw.charCodeAt(2*i+1)
     data[i]=(v>=32768?v-65536:v)/32768
    }
+   this.addBuffer(data,hz)
+  },
+  addBuffer(data,hz){
+   const buf=ctx.createBuffer(1,data.length,hz)
+   buf.copyToChannel(data,0)
    // Qwen liefert oft erst einen fast stillen Block. Den Vorlauf bis
    // auf 35 ms entfernen und das Ende für die Zeichenanker festhalten.
    let buffer=buf
@@ -203,9 +209,10 @@ async function alignQwen(take,signal){
 }
 
 async function speakQwen(text,id,audition=false,sent=null,originalText=text){
- const name=qwenVoices.find(v=>qwenId(v)===id)
+ const piper=id==='piper'
+ const name=piper?'Thorsten':qwenVoices.find(v=>qwenId(v)===id)
  const form=germanSpeech(text),spoken=form?.spoken??text
- const take={...liveTrack(spoken,{name:'Qwen · '+name}),text,form,originalText}
+ const take={...liveTrack(spoken,{name:piper?'Piper · Thorsten':'Qwen · '+name}),text,form,originalText}
  const estimate=take.media.duration
  audioEngine??=new AudioContext()
  const ready=audioEngine.resume()
@@ -215,8 +222,9 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text){
  const stream=streamRequest=new AbortController()
  const player=take.media=pcmPlayer(audioEngine,estimate)
  take.qwen=true
+ take.piper=piper
  take.sent=sent
- notice('Qwen · '+name+' lädt …')
+ notice((piper?'Piper · ':'Qwen · ')+name+' lädt …')
  try{
   await ready
   function start(){
@@ -231,15 +239,15 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text){
    }
    seek.max=player.duration
   }
-  if(warming)await warming
+  if(!piper&&warming)await warming
   stream.signal.throwIfAborted()
-  await qwenRequest(id,spoken,stream.signal,msg=>{
-   warmUntil=performance.now()+270000
+  await (piper?piperRequest:qwenRequest)(id,spoken,stream.signal,msg=>{
+   if(!piper)warmUntil=performance.now()+270000
    player.append(msg)
-   if(audition&&player.bufferedTime>=.18)start()
+   if(audition&&player.bufferedTime>0)start()
   })
   stream.signal.throwIfAborted()
-  if(!player.bufferedTime)throw Error('Qwen hat keinen Ton geliefert.')
+  if(!player.bufferedTime)throw Error('Stimme hat keinen Ton geliefert.')
   player.seal()
   take.marks=take.marks.map(([t,c])=>[t*(player.speechEnd||player.duration)/(estimate-.22),c])
   take.cues=[[player.duration,'X']]
@@ -268,5 +276,140 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text){
   if(!stream.signal.aborted)notice(e.message,true)
  }finally{
   if(streamRequest===stream)streamRequest=null
+ }
+}
+
+let piperWorker,piperReady=false,requestId=0
+const pendingSpeech=new Map()
+function piperCall(text){
+ if(!piperWorker){
+  piperWorker=new Worker('piper.js')
+  piperWorker.onerror=()=>{
+   for(const task of pendingSpeech.values())task.reject(Error('Piper fehlt. Lokale Installation prüfen.'))
+   pendingSpeech.clear()
+   piperWorker.terminate()
+   piperWorker=null
+   piperReady=false
+  }
+  piperWorker.onmessage=({data})=>{
+   const task=pendingSpeech.get(data.id)
+   pendingSpeech.delete(data.id)
+   if(data.error)return task.reject(Error(data.error))
+   piperReady=true
+   task.resolve(data)
+  }
+ }
+ return new Promise((resolve,reject)=>{
+  const id=++requestId
+  pendingSpeech.set(id,{resolve,reject})
+  piperWorker.postMessage({id,text})
+ })
+}
+async function piperRequest(id,text,signal,receive){
+ let part=''
+ async function flush(){
+  signal.throwIfAborted()
+  const block=await piperCall(part)
+  signal.throwIfAborted()
+  receive(block)
+  part=''
+ }
+ for(const word of text.split(/\s+/)){
+  if(part&&part.length+word.length>55)await flush()
+  part+=(part?' ':'')+word
+  if(/[.!?…]$/.test(word)||part.length>=24&&/[,;:]$/.test(word))await flush()
+ }
+ if(part)await flush()
+}
+function openLive(){
+ const dialog=$('#entry')
+ dialog.showModal()
+ $('#loadVoice').onclick=async e=>{
+  const button=e.currentTarget
+  button.disabled=true
+  $('#entryState').textContent='Stimme wird geladen …'
+  try{
+   await piperCall('')
+   if(!dialog.open)return
+   voiceSelect.value='piper'
+   voiceSelect.onchange()
+   dialog.close()
+   words.focus()
+  }catch(e){$('#entryState').textContent=e.message}
+  finally{button.disabled=false}
+ }
+ $('#skipVoice').onclick=()=>{
+  voiceSelect.value=localVoices()[0]?.voiceURI||qwenId(qwenVoices[0])
+  voiceSelect.onchange()
+  dialog.close()
+  words.focus()
+ }
+}
+let bus
+const effectInputs=['delayMs','echoMix','roomMix'].map(id=>document.getElementById(id))
+function applyMix(){
+ const [delay,echo,room]=effectInputs.map((el,i)=>{
+  el.previousElementSibling.value=el.value+(i?' %':' ms')
+  return +el.value
+ })
+ if(!bus)return
+ const now=bus.ctx.currentTime
+ for(const [param,value] of [[bus.delay.delayTime,delay/1000],[bus.echo.gain,echo/100],[bus.room.gain,room/100]]){
+  param.setTargetAtTime(value,now,.012)
+ }
+}
+for(const input of effectInputs)input.oninput=()=>{
+ document.getElementById('preset').selectedIndex=4
+ applyMix()
+}
+if(studioMode){
+ document.getElementById('preset').selectedIndex=0
+ effectInputs[1].value=effectInputs[2].value=0
+}
+document.getElementById('preset').onchange=e=>{
+ const values=[[172,0,0],[172,58,12],[13,86,24],[85,24,90]][e.target.selectedIndex]
+ if(values)effectInputs.forEach((el,i)=>el.value=values[i])
+ applyMix()
+}
+applyMix()
+function voiceBus(ctx){
+ if(bus)return bus.input
+ const input=ctx.createGain(),delay=ctx.createDelay(),echo=ctx.createGain(),room=ctx.createGain()
+ const limiter=ctx.createDynamicsCompressor(),hall=ctx.createConvolver()
+ limiter.threshold.value=-8
+ limiter.ratio.value=12
+ const impulse=ctx.createBuffer(2,ctx.sampleRate*2,ctx.sampleRate)
+ for(let channel=0;channel<2;channel++){
+  const data=impulse.getChannelData(channel)
+  for(let i=0;i<data.length;i++)data[i]=(2*Math.random()-1)*Math.pow(1-i/data.length,4)
+ }
+ hall.buffer=impulse
+ echo.gain.value=room.gain.value=0
+ input.connect(limiter).connect(ctx.destination)
+ input.connect(delay).connect(echo).connect(limiter)
+ input.connect(hall).connect(room).connect(limiter)
+ bus={ctx,input,delay,echo,room}
+ applyMix()
+ return input
+}
+async function askGroq(text){
+ cancelStream()
+ media?.pause()
+ const request=streamRequest=new AbortController()
+ const state=$('#answerState')
+ state.textContent='Groq antwortet …'
+ try{
+  const result=await fetch('/antwort',{method:'POST',signal:request.signal,
+   headers:{'Content-Type':'application/json'},body:JSON.stringify(text)})
+  if(!result.ok)throw Error(result.status===503?'Groq fehlt · GROQ_API_KEY und GROQ_MODEL am Studio setzen.':'Groq nicht erreichbar.')
+  const answer=await result.json()
+  request.signal.throwIfAborted()
+  if(!answer)throw Error('Leere Antwort')
+  state.textContent=answer
+  deliver(answer,answer,performance.now())
+ }catch(e){
+  if(!request.signal.aborted)state.textContent=e.message
+ }finally{
+  if(streamRequest===request)streamRequest=null
  }
 }
