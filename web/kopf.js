@@ -1515,3 +1515,251 @@ function cheekProjection(nodes,start,to,weight){
   for(let i=0;i<nodes.length;i++)d[3*i+2]+=compression[i]
  }
 }
+
+// Separater Versuch. Maße in Bildpixeln bei 320 px Breite. Jede Zeile
+// beschreibt Höhe, linke und rechte Kontur und sagittalen Radius.
+// Die Rückhälfte erhält eine neutrale Materialfarbe statt gespiegelter Augen.
+function createBust(){
+ const canvas=document.createElement('canvas')
+ canvas.id='bust'
+ canvas.width=1120;canvas.height=1400
+ $('#portrait').append(canvas)
+ const gl=canvas.getContext('webgl2',{preserveDrawingBuffer:true})
+ const program=gl.createProgram()
+ function shader(type,src){
+  const s=gl.createShader(type)
+  gl.shaderSource(s,'#version 300 es\n'+src)
+  gl.compileShader(s)
+  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s))
+  gl.attachShader(program,s)
+ }
+ shader(gl.VERTEX_SHADER,`
+ layout(location=0) in vec3 position;
+ layout(location=1) in vec3 uv;
+ layout(location=2) in vec3 pigment;
+ uniform vec2 orbit;
+ uniform bool skeleton;
+ out vec3 tex;
+ out vec3 tint;
+ void main(){
+  vec2 xz=mat2(orbit.x,-orbit.y,orbit.y,orbit.x)*position.xz;
+  gl_Position=vec4(xz.x/164.,(192.-position.y)/205.,-xz.y/320.,1.);
+  gl_PointSize=skeleton?10.:3.;
+  tex=uv;tint=pigment;
+ }`)
+ shader(gl.FRAGMENT_SHADER,`
+ precision highp float;
+ in vec3 tex;
+ in vec3 tint;
+ uniform sampler2D photo;
+ uniform bool guide;
+ out vec4 color;
+ void main(){
+  vec3 c=mix(tint,texture(photo,tex.xy).rgb,tex.z);
+  color=vec4(guide?vec3(.39,.97,.81):c,1.);
+ }`)
+ gl.linkProgram(program)
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
+ gl.useProgram(program)
+ const orbit=gl.getUniformLocation(program,'orbit'),guide=gl.getUniformLocation(program,'guide')
+ gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer())
+ gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer())
+ for(const [i,n,start] of [[0,3,0],[1,3,3],[2,3,6]]){
+  gl.enableVertexAttribArray(i)
+  gl.vertexAttribPointer(i,n,gl.FLOAT,false,36,start*4)
+ }
+ const textures=new Map()
+ const {sin,cos,PI,exp,sqrt}=Math
+ const fade=x=>Math.max(0,Math.min(1,x))
+ const blend=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t)
+ const white=[1,1,1],dark=[.09,.025,.023],gold=[1,.72,.24]
+ function build(vault){
+  const id=vault?'vault':'ghoul'
+  if(!textures.has(id)){
+   const tex=gl.createTexture()
+   gl.bindTexture(gl.TEXTURE_2D,tex)
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,$('#'+id+' img'))
+   gl.generateMipmap(gl.TEXTURE_2D)
+   textures.set(id,tex)
+  }
+  gl.bindTexture(gl.TEXTURE_2D,textures.get(id))
+  const eye=vault?92:113,mouth=vault?136:164,chin=vault?171:194
+  const head=vault?
+   [[13,170,182,1],[17,150,194,22],[26,130,202,37],[34,112,204,44],[45,105,212,51],[57,96,215,56],[68,96,216,58],[82,101,214,59],[96,105,211,59],[103,102,215,58],[119,105,213,55],[131,114,205,51],[147,117,201,45],[157,126,194,39],[166,140,183,27],[171,156,164,1]]:
+   [[24,148,168,1],[31,128,189,29],[46,104,203,45],[68,91,216,54],[90,85,220,61],[112,89,222,62],[135,98,216,57],[149,112,205,53],[169,119,199,47],[184,130,190,35],[194,155,165,1]]
+  const torso=vault?
+   [[140,126,196,2],[165,120,200,35],[182,114,205,44],[197,96,224,54],[212,65,257,64],[225,33,285,70],[246,11,308,75],[322,11,308,76],[337,22,295,75]]:
+   [[153,127,194,1],[175,110,205,38],[197,84,229,50],[218,64,252,60],[239,26,286,72],[268,13,306,75],[376,14,305,76],[385,27,296,73]]
+  const nodes=[],faces=[],lines=[]
+  function grid(n,m,point){
+   const start=nodes.length
+   for(let j=0;j<=m;j++)for(let i=0;i<=n;i++){
+    const a=nodes.length,b=a+n+1
+    nodes.push(point(i/n,j/m))
+    if(i<n&&j<m){
+     faces.push(a,a+1,b,b,a+1,b+1)
+     lines.push(a,a+1,a,b)
+    }
+   }
+   return start
+  }
+  const eyeX=vault?[136,181]:[134,185]
+  const skin=vault?[.54,.35,.24]:[.34,.19,.12]
+  // Getrennte Ringe an Lidern und Lippenschluss. Nur dort können
+  // sich zwei gleich positionierte Knoten voneinander lösen.
+  function shell(rows,face){
+   let lower=rows[0][0]
+   for(const upper of face?[eye,mouth,chin]:[rows.at(-1)[0]]){
+    grid(face?160:96,Math.ceil((upper-lower)/2),(u,v)=>{
+     const y=lower+v*(upper-lower)
+     const k=Math.max(1,rows.findIndex(r=>r[0]>=y))
+     const a=rows[k-1],b=rows[k]
+     const [,l,r,radius]=blend(a,b,(y-a[0])/(b[0]-a[0]))
+     const angle=(u-.5)*2*PI,c=cos(angle)
+     const x=(l+r)/2+(r-l)/2*sin(angle),dx=x-160
+     const nose=face&&c>0?14*exp(-((dx/9)**2+((y-eye-21)/16)**2)):0
+     const z=radius*c+nose+(face?0:-27)
+     const node={xyz:[dx,y,z],bone:face?'head':'torso',rgb:white,uv:[x/320,y/(vault?350:400)]}
+     if(c<.12){
+      node.uv.push(fade((c+.22)/.34))
+      node.rgb=(face?(y<eye? [ .28,.18,.1 ]:skin):vault?[.08,.17,.35]:[.16,.11,.08]).map(t=>t*(.8+.2*c))
+     }
+     if(!face){
+      node.neck=fade((chin+43-y)/55)*fade((64-Math.abs(dx))/22)
+      return node
+     }
+     node.jaw=fade((y-eye-8)/54)*fade((c+.25)*1.6)
+     if(c<=0)return node
+     const ex=x-eyeX[+(x>160)]
+     const lid=Math.sqrt(Math.max(0,1-(ex/10)**2))*fade(1-Math.abs(y-eye)/9)
+     node.lid=lid*(lower===eye?1:-1)
+     node.uv[1]+=node.lid*3.4/(vault?350:400)
+     const lip=fade(1-(dx/19)**2)*fade(1-Math.abs(y-mouth)/24)
+     node.lip=lip
+     node.bottom=lower===mouth
+     node.jaw*=1-lip
+     node.width=dx/19*fade(1-Math.abs(dx)/34)*fade(1-Math.abs(y-mouth)/22)
+     return node
+    })
+    // Die Schleimhaut verbindet die freien Lippenränder mit dem
+    // Mundraum, damit seitlich kein Blick durch den Kopf entsteht.
+    if(face&&(upper===mouth||lower===mouth)){
+     const row=nodes.length-161-(lower===mouth?Math.ceil((upper-lower)/2)*161:0)
+     grid(20,1,(u,v)=>{
+      const edge=nodes[row+70+Math.round(20*u)]
+      const [x,y,z]=edge.xyz
+      return {...edge,xyz:[x,y,z-v*24],uv:null,rgb:dark}
+     })
+    }
+    lower=upper
+   }
+  }
+  shell(torso,false)
+  shell(head,true)
+  function ball(bone,origin,radii,rgb){
+   grid(32,16,(u,v)=>{
+    const a=2*PI*u,b=PI*v
+    const normal=[sin(a)*sin(b),cos(b),cos(a)*sin(b)]
+    const xyz=origin.map((o,i)=>o+radii[i]*normal[i])
+    return {bone,xyz,rgb:rgb.map(t=>t*(.83+.17*normal[2]-.1*normal[1]))}
+   })
+  }
+  for(const [i,x] of eyeX.entries()){
+   const bone='eye'+i,z=vault?35:38
+   ball(bone,[x-160,eye,z],[13,12,12],[.84,.77,.68])
+   ball(bone,[x-160,eye,z+11.5],[4.6,4.6,1.1],vault?[.16,.27,.31]:[.34,.21,.08])
+   ball(bone,[x-160,eye,z+12.4],[2.2,2.2,.6],[.04,.025,.02])
+   ball(bone,[x-161,eye-1,z+13],[.65,.65,.3],white)
+  }
+  const front=vault?34:33
+  ball('head',[0,mouth+5,front-10],[23,16,6],dark)
+  ball('head',[0,mouth-2,front-6],[16,5,3],[.85,.75,.59])
+  ball('jaw',[0,mouth+5,front-8],[14,4,3],[.74,.61,.45])
+  ball('tongue',[0,mouth+5,front-4],[13,4,5],[.65,.23,.21])
+  const indices=new Uint32Array([...faces,...lines])
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW)
+  $('#meshInfo').textContent=nodes.length.toLocaleString('de-DE')+' Punkte · Brustkorb / Hals / Schädel / Kiefer / Augen / Zunge'
+  return {vault,eye,eyeX,mouth,chin,nodes,tri:faces.length,edges:lines.length,data:new Float32Array((nodes.length+32)*9)}
+ }
+
+ // Koordinaten in Bindepose. Jede Gelenktransformation wird im
+ // Elternraum ausgeführt, auch bei den separat geriggten Organen.
+ function joint(parent,[cx,cy,cz],yaw=0,pitch=0,roll=0){
+  const c=cos(yaw),s=sin(yaw),a=cos(pitch),b=sin(pitch),r=cos(roll),t=sin(roll)
+  return ([x,y,z])=>{
+   x-=cx;y-=cy;z-=cz
+   const X=c*x+s*z,Z=c*z-s*x,Y=a*y+b*Z
+   return parent([cx+r*X-t*Y,cy+t*X+r*Y,cz+a*Z-b*y])
+  }
+ }
+ let model
+ return p=>{
+  if(model?.vault!==p.vault)model=build(p.vault)
+  const {eye,eyeX,chin,mouth,data,nodes,tri,edges}=model
+  const motion=torsoPose(p)
+  const torso=([x,y,z])=>[x+motion.dx*.28,y+motion.dy*.28,z]
+  const neck=joint(torso,[0,chin+37,-18],p.yaw*.28,p.pitch*.28,p.roll*.28)
+  const head=joint(neck,[0,eye+26,0],p.yaw*.72,p.pitch*.72,p.roll*.72)
+  const jaw=joint(head,[0,eye+15,-12],p.jawAngle)
+  const tongue=joint(jaw,[0,mouth+7,18],0,-.31*$('#meshTongue').value/100-.04*p.gap/24)
+  const bones={torso,neck,head,jaw,tongue}
+  eyeX.forEach((x,i)=>{
+   bones['eye'+i]=joint(head,[x-160,eye,p.vault?35:38],.24*(p.lookX||0)-.65*p.yaw,.145*(p.lookY||0)-.55*p.pitch)
+  })
+  let offset=0
+  function push([x,y,z],rgb,uv){
+   data[offset++]=x;data[offset++]=y;data[offset++]=z
+   data[offset++]=uv?uv[0]:0;data[offset++]=uv?uv[1]:0;data[offset++]=uv?(uv[2]??1):0
+   data[offset++]=rgb[0];data[offset++]=rgb[1];data[offset++]=rgb[2]
+  }
+  for(const n of nodes){
+   let q=n.xyz
+   if(n.lip||n.lid||n.width){
+    const [x,y,z]=q
+    const gap=n.lip*p.gap*.49
+    q=[x+n.width*p.width*.47,y+(n.bottom ? .82 : -.18)*gap+n.lid*3.4*(1-fade(p.blink||0)),z+n.lip*p.round*2]
+   }
+   let pos=bones[n.bone](q)
+   if(n.neck)pos=blend(pos,neck(q),n.neck)
+   if(n.jaw)pos=blend(pos,jaw(q),n.jaw)
+   push(pos,n.rgb,n.uv)
+  }
+  const pivot=head([0,eye+15,-12]),tip=jaw([0,chin-4,26])
+  function link(a,b,color=gold){push(a,color);push(b,color)}
+  link(torso([0,chin+100,-18]),neck([0,chin+37,-18]))
+  link(neck([0,chin+37,-18]),pivot)
+  link(pivot,head([0,eye-45,0]))
+  for(const side of [-1,1]){
+   link(torso([0,chin+75,-18]),torso([side*99,chin+65,-18]))
+   const hinge=head([side*46,eye+15,-12])
+   link(pivot,hinge)
+   link(hinge,tip)
+   const i=+(side>0)
+   link(head([eyeX[i]-160,eye,0]),bones['eye'+i]([eyeX[i]-160,eye,56]),white)
+  }
+  link(jaw([0,mouth+7,18]),tongue([0,mouth+5,41]),[1,.35,.37])
+  gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW)
+  const turn=+$('#meshTurn').value*PI/180
+  gl.uniform2f(orbit,cos(turn),sin(turn))
+  gl.clearColor(.055,.078,.075,1)
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
+  gl.enable(gl.DEPTH_TEST)
+  gl.depthFunc(gl.LEQUAL)
+  gl.uniform1i(guide,0)
+  gl.uniform1i(gl.getUniformLocation(program,'skeleton'),0)
+  const style=$('#meshStyle').selectedIndex
+  if(style!==2)gl.drawElements(gl.TRIANGLES,tri,gl.UNSIGNED_INT,0)
+  if(style){
+   gl.uniform1i(guide,1)
+   if(style===1)gl.drawArrays(gl.POINTS,0,nodes.length)
+   else gl.drawElements(gl.LINES,edges,gl.UNSIGNED_INT,tri*4)
+  }
+  if($('#meshBones').checked){
+   gl.disable(gl.DEPTH_TEST)
+   gl.uniform1i(gl.getUniformLocation(program,'skeleton'),1)
+   gl.uniform1i(guide,0)
+   gl.drawArrays(gl.LINES,nodes.length,offset/9-nodes.length)
+   gl.drawArrays(gl.POINTS,nodes.length,offset/9-nodes.length)
+  }
+ }
+}

@@ -276,6 +276,12 @@ section{container-type:inline-size}
 #homeView{border-left:1px solid var(--line);border-radius:0 6px 6px 0}
 #viewHint{position:absolute;left:13px;bottom:15px;max-width:calc(100% - 190px);color:#c0cbc4;background:#121514df;border-radius:6px;padding:6px 9px;font-size:12px;pointer-events:none}
 #portrait{transform-origin:50% 50%}
+#portrait.bust canvas:not(#bust),#portrait:not(.bust) #bust{display:none}
+#meshToggle,#meshPanel{font-size:12px}
+#meshToggle[aria-pressed=true]{background:#34402c}
+#meshPanel{background:var(--panel);padding:8px 16px;color:var(--muted)}
+#meshPanel .row{flex-wrap:wrap;gap:10px;color:white}
+#meshPanel input[type=range]{width:90px;vertical-align:middle}
 .stage{touch-action:none;user-select:none;cursor:grab}
 .stage.moving,.stage.moving #overlay{cursor:grabbing!important}
 #hz{pointer-events:none}

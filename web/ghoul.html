@@ -26,6 +26,7 @@
  <button id="layoutReset" title="Größen der Bereiche zurücksetzen">Standardlayout</button>
  <button id="labToggle" aria-pressed="false" aria-controls="skinLab">Echtzeitlabor</button>
  <button id="v2Toggle" aria-pressed="false" aria-controls="skinV2">Haut V2</button>
+ <button id="meshToggle" aria-pressed="false" aria-controls="meshPanel">3D-Mesh</button>
  <span class="status" id="status" role="status">Porträt laden …</span>
  <button id="config" aria-label="Einstellungen" aria-expanded="true" aria-controls="inspector"><svg><use href="#settings"/></svg></button>
 </header>
@@ -98,6 +99,16 @@
   </footer>
  </aside>
  <section>
+  <div id="meshPanel" hidden>
+   <div class="row">
+    <select id="meshStyle" aria-label="Oberfläche"><option>Haut</option><option>Haut + Punkte</option><option>Drahtnetz</option></select>
+    <label><input id="meshBones" type="checkbox"> Skelett</label>
+    <label>Drehung <input id="meshTurn" type="range" min="-180" max="180" value="0"></label>
+    <label>Zunge <input id="meshTongue" type="range" min="0" max="100" value="0"></label>
+    <button id="meshFront">Frontal</button>
+   </div>
+   <small id="meshInfo"></small> · Rückseite geschätzt
+  </div>
   <div id="skinV2" hidden>
    <div class="row">
     <select id="v2Mode" aria-label="Hautverfahren">
@@ -341,10 +352,10 @@
 <script src="nora.js?v=3"></script>
 <script src="laute.js"></script>
 <script src="schaedel.js?v=4"></script>
-<script src="kopf.js?v=27"></script>
+<script src="kopf.js?v=28"></script>
 <script src="spur.js?v=19"></script>
 <script src="live.js"></script>
 <script src="qwen.js?v=21"></script>
-<script src="studio.js?v=29"></script>
+<script src="studio.js?v=30"></script>
 </body>
 </html>

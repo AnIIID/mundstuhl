@@ -1,5 +1,7 @@
 # Browserlogik
 
+- 3D-Mesh (haut=3) nutzt createBust in kopf.js. Ringprofile in Porträtpixeln bei 320 px Breite. Front-UVs je Figur, Rückseite geschätzt. Doppelringe an Lidern und Lippen getrennt halten.
+
 - kopf.js verteilt Wangenziele vor der Projektion. cheekSurface begrenzt 3D-Dehnung. Das Lippenrig führt die Naht, die äußere Doppelreihe teilt Hautknoten.
 - Haut V2 (haut=2) nur am Ghul. jawV2 folgt Quellwinkel oder Lauten. createSkinV2 ersetzt die Wangenmechanik. ARAP im Porträt, dann 3D-Kanten begrenzen.
 

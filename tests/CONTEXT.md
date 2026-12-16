@@ -1,5 +1,7 @@
 # Browserprüfungen
 
+- ghoul-mesh.mjs prüft beide Büsten per WebGL-Pixelvergleich, Wiedergabe und Wechsel zu Haut V2. Mit browser-script wie ghoul-haut-v2.mjs starten.
+
 - ghoul-haut-v2.mjs wie ghoul-dehnung.mjs starten. Prüft Layoutwechsel, Lippenkontakt, Textantrieb und Kinnhub. Vergleicht dieselben 3D-Kanten über Diego1.
 
 - ghoul-dehnung.mjs wie bildrig.mjs mit --timeout 180000 ausführen. Prüft die Drehung beider Kinnnetze im WebGL-Puffer, die Kieferprobe und die Wangenstabilisierung über Diego1.

@@ -57,6 +57,8 @@ function selectAvatar(value,vault=false){
  const changed=avatarIndex!==next
  if(changed){endLidTest();configureRig.end()}
  if(next!==0&&skinV2Active)$('#layoutReset').click()
+ if(value&&meshActive)$('#meshToggle').click()
+ $('#meshToggle').disabled=value
  avatarIndex=next
  isNora=value
  $('#v2Toggle').disabled=next!==0
@@ -433,7 +435,10 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  const lab=skinLabActive
  if(lab&&!isNora)p.skinLab={mode:$('#skinMode').value}
  const begin=lab||p.v2?performance.now():0
- render(isNora,p,layers)
+ if(meshActive){
+  meshDraw??=createBust()
+  meshDraw(p)
+ }else render(isNora,p,layers)
  if(render.strain){
   const percent=v=>(Math.abs(v)*100).toFixed(1).replace('.',',')+' %'
   $('#compression').value=percent(render.strain.min)
@@ -904,6 +909,7 @@ async function init(){
  register({...paarTest[0],demo:true},'Video · Guten Morgen')
  await schaedel.start(first)
  if(!skinV2Active&&new URLSearchParams(location.search).get('haut')==='2')$('#v2Toggle').click()
+ if(new URLSearchParams(location.search).get('haut')==='3'&&!meshActive)$('#meshToggle').click()
 }
 
 // Breiten und Höhen in CSS-Pixeln. Beim Verkleinern des Fensters nur die Anzeige begrenzen.
@@ -914,6 +920,7 @@ function saveLocal(key,value){
  try{localStorage.setItem('mundstuhl.'+key,JSON.stringify(value))}
  catch{notice('Speichern im Browser nicht möglich.',true)}
 }
+let meshDraw,meshActive=false
 let skinStats,skinLabActive=false,skinV2Active=false
 function resetSkinStats(){
  skinStats={start:0,n:0,skin:0,cpu:0}
@@ -1067,6 +1074,10 @@ function configureLayout(){
    otherControls=current
   }
   panelKey=key
+  meshActive=key==='meshPanels'
+  $('#meshPanel').hidden=!meshActive
+  $('#portrait').classList.toggle('bust',meshActive)
+  pressed($('#meshToggle'),meshActive)
   skinLabActive=key==='labPanels'
   skinV2Active=key==='v2Panels'
   $('#normalizeOption').hidden=!skinLabActive
@@ -1089,6 +1100,9 @@ function configureLayout(){
   if(swap)sliders.gap.oninput()
   else paint()
  }
+ $('#meshToggle').onclick=()=>switchLayout(meshActive?'panels':'meshPanels')
+ $('#meshPanel').oninput=()=>paint()
+ $('#meshFront').onclick=()=>{$('#meshTurn').value=0;paint()}
  $('#labToggle').onclick=()=>switchLayout(skinLabActive?'panels':'labPanels')
  $('#v2Toggle').onclick=()=>switchLayout(skinV2Active?'panels':'v2Panels')
  $('#v2Map').onclick=()=>{
