@@ -12,8 +12,8 @@ export default async ({cdp,eval:run,sleep,url,select,title})=>{
  if(!process.env.GH_CURRENT){
   const count=()=>run(`document.querySelectorAll('button[title*="Ghoul"],button[aria-label*="Ghoul"]').length`)
   const before=await count()
-  await run(`if(document.querySelector('dialog[open]'))throw Error('Dialog offen')
-   const file=document.createElement('input'); file.type='file'; file.id='gh-file'; file.hidden=true; document.body.append(file)`)
+  await run(`{if(document.querySelector('dialog[open]'))throw Error('Dialog offen')
+   const file=document.createElement('input'); file.type='file'; file.id='gh-file'; file.hidden=true; document.body.append(file)}`)
   const {root}=await cdp('DOM.getDocument',{})
   const {nodeId}=await cdp('DOM.querySelector',{nodeId:root.nodeId,selector:'#gh-file'})
   await cdp('DOM.setFileInputFiles',{nodeId,files:[path('ergebnis/ghoul-lederjacke.humanoit')]})

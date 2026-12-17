@@ -1,28 +1,28 @@
 // Gesichtsregler des Humanoit-Editors, relativ zum neutralen Gesicht.
 const anatomy={
- rimDepth:70,glabellaDepth:44,templeCurve:-52,upperWidth:42,
+ rimDepth:96,glabellaDepth:52,foreheadRound:58,foreheadPlane:34,globeDepth:-100,irisHeight:49,cornerFold:71,lidFoldHeight:31,templeCurve:-52,upperWidth:42,
  malarShelf:66,cheekPeak:74,cheekLift:21,hollow:84,buccalExtension:-63,
- lowerPad:-38,canineHollow:58,masseter:-45,orbitalFullness:-57,tearTrough:62,
- lidHood:45,lidPad:40,lidFold:33,chinSquare:32,chinPad:36,chinGroove:45,
+ lowerPad:-38,canineHollow:58,masseter:-45,orbitalFullness:-94,tearTrough:90,
+ lidHood:76,lidPad:48,lidFold:74,chinSquare:32,chinPad:36,chinGroove:45,
  underJaw:90,throatSet:68,submentalCurve:53,jawBorder:75,
- tipLift:97,tipRound:77,rimCover:-93,nostrilSpan:95,alarSpan:0,
- nasalDrop:66,wingFlare:-43,septum:37,noseBase:-22
+ tipLift:78,tipRound:17,tipSpan:55,supratip:40,rimLift:83,rimCover:-93,nostrilSpan:95,alarSpan:0,
+ nasalDrop:63,wingFlare:-43,septum:37,noseBase:-22
 }
 export const ghoul={
  preset:'neutral',
- anatomy:{left:{...anatomy},right:{...anatomy,hollow:96,cheekPeak:65,lidHood:58}},
+ anatomy:{left:{...anatomy},right:{...anatomy,hollow:96,cheekPeak:65,lidHood:87}},
  lashes:'ShortSparse',
  expression:{corrugatorL:.48,corrugatorR:.57,depressorBrowL:.28,depressorBrowR:.31,procerus:.32,lidRaise:0,squint:.17,blink:.065},
  teeth:{wear:.55,recession:.35,variation:.24},
  transforms:{nose:{translation:[0,-2,-12],scale:.77},cheek_L:{translation:[-1,0,-3]}},
  edits:{17088:[0,3,-14],17148:[0,-1.8,-2],11424:[-2,0,-1.5],5369:[-1,0,-2]},
  values:{
-  faceWidth:-15,temples:-52,forehead:22,skullDepth:8,
+  faceWidth:-15,temples:-52,forehead:92,skullDepth:8,
   browHeight:-96,browArch:-28,browDepth:97,
-  eyeSize:-4,eyeDepth:-92,eyeSpace:71,eyeWidth:36,eyeTilt:14,eyeOpen:-37,
+  eyeSize:-29,eyeDepth:-100,eyeSpace:65,eyeWidth:30,eyeTilt:12,eyeOpen:21,
   bridge:-90,noseDepth:-100,noseWidth:23,noseLength:94,tipAngle:56,
   cheekbone:88,cheekHeight:38,cheekVolume:-100,
-  mouthDepth:-43,mouthWidth:95,mouthHeight:-53,upperLip:-81,lowerLip:-59,cornerLift:-13,
+  mouthDepth:-43,mouthWidth:91,mouthHeight:-49,upperLip:-81,lowerLip:-59,cornerLift:-13,
   jawWidth:-23,jawHeight:-24,chinLength:10,chinWidth:12,chinDepth:42,
   earAngle:99,earSize:48,earHeight:62
  }
@@ -76,16 +76,16 @@ const doc={
  version:3,engine:'epic',name:'Mundstuhl · Ghoul',preset:'neutral',pose:'relaxed',
  ranges:{showMeasurements:false},targets:{0:178,28:-1.6,27:-1.05,10:34},
  head:{...faceSettings(),...ghoul},
- look:{textureOverrides:true,mapFaceStrength:96,skin:'#a96643',eyeColor:'#60441b',eyeInnerColor:'#855821',eyeInnerMix:58,eyeRing:73,
-  eyeFibres:82,eyeVeins:89,eyeVesselReach:93,eyeIris:88,eyePupil:24,eyeWetness:31,
-  hair:'studio',groom:partedHair(),hairColor:'#37241b',showHair:true,browDensity:7,browColor:'#483025',
+ look:{textureOverrides:true,mapFaceStrength:100,skin:'#a96643',eyeColor:'#50320f',eyeInnerColor:'#734915',eyeInnerMix:58,eyeRing:73,
+  eyeFibres:35,eyeVeins:89,eyeVesselReach:93,eyeIris:66,eyePupil:1,eyeWetness:19,
+  hair:'studio',groom:partedHair(),hairColor:'#563524',showHair:true,browDensity:7,browColor:'#483025',
   clothing:true,shade:'studio',light:'nocturne',details:95,
-  backdrop:'#23230f',ambientPower:56,ambientColor:'#ffdfb4',keyPower:123,
-  keyElevation:32,lightAngle:62,fillPower:52,fillColor:'#ffe3c3',edgePower:24,
-  rimIndependent:true,rimAngle:86,rimElevation:29,rimPower:175,rimColor:'#ffb55b',
-  point1Power:.51,point1X:-16,point1Y:174,point1Z:-10,point1Color:'#ff912b',
-  skinScatter:34,skinTexture:99,skinNormal:94,skinGrain:67,skinPoreScale:164,skinCrevice:98,
-  skinDry:84,skinCavity:94,skinLines:99,skinEye:86,skinMottle:82,skinSun:45,skinRoughness:86,
+  backdrop:'#23230f',ambientPower:66,ambientColor:'#ffdfb4',keyPower:114,
+  keyElevation:32,lightAngle:62,fillPower:39,fillColor:'#ffe3c3',edgePower:24,
+  rimIndependent:true,rimAngle:101,rimElevation:23,rimPower:200,rimColor:'#ffb55b',
+  point1Power:.58,point1X:-17,point1Y:177,point1Z:-6,point1Color:'#ff982d',point2Power:.11,point2X:-19,point2Y:140,point2Z:-6,point2Color:'#ffac41',
+  skinScatter:7,skinTexture:99,skinNormal:94,skinGrain:67,skinPoreScale:164,skinCrevice:98,
+  skinDry:84,skinCavity:94,skinLines:99,skinEye:86,skinMottle:82,skinSun:45,skinRoughness:95,
   skinOil:1,skinPatchTone:78,skinPatchFlush:45,skinPatchSize:12,skinSpots:36,
   ...portrait(photo)},
  wardrobeHash:hash(clothes)
@@ -101,7 +101,12 @@ for(const [id,dx,dy,dz,r] of [[11424,-.6,0,-1.7,14],[5369,-1.5,1,-1.2,22],[5111,
 }
 doc.head.precision={version:1,points}
 const state=normalizeProject({...doc,wardrobe})
-const m=calculate(body,state)
+import {sculpt,projection} from './humanoit-relief.mjs'
+const initial=calculate(body,state)
+const eyeY=p=>landmarks(i=>p.subarray(3*i,3*i+3),body.head.mirrorVertex).origin[1]
+const focus=eyeY(initial.positions)-.1296
+sculpt(body,initial.positions,focus,points)
+const m=calculate(body,normalizeProject({...doc,wardrobe}))
 const point=i=>Array.from(m.positions.subarray(3*i,3*i+3))
 const {origin,chin,marks}=landmarks(point,body.head.mirrorVertex)
 const headY=m.joints[body.jointNames.indexOf('head')*3+1]+.052
@@ -110,7 +115,7 @@ const front={id,name:'ghoul-lederjacke.png',flip:false,...registerFace(
 validateReference(front)
 doc.attachments={faceReferenceFront:front}
 const assets={['assets/'+id]:photo}
-for(const [slot,data] of Object.entries(await surfaceMaps(body,photo,profiles))){
+for(const [slot,data] of Object.entries(await surfaceMaps(body,photo,profiles,projection(m.positions,focus)))){
  const key=hash(data)
  doc.attachments[slot]={id:key,name:'ghoul-'+slot+'.png'}
  assets['assets/'+key]=data
@@ -120,7 +125,6 @@ const clothId=hash(cloth)
 doc.attachments.outer={id:clothId,name:'ghoul-halstuch.glb',fit:'anchor'}
 assets['assets/'+clothId]=cloth
 doc.look.outer='custom'
-const focus=origin[1]-.122
 doc.viewpoint={position:[0,focus,1.82],target:[0,focus,.045],crop:'head',side:'both'}
 const px=1402/front.height
 const span=pair=>Math.round(px*(pair[1][0]-pair[0][0]))
