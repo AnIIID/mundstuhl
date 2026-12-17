@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+
 // Perspektive der gespeicherten Kamera, Brennweite 68 mm, vertikales Bildfeld 24 mm.
 // Die Porträtkoordinaten bezeichnen den neutralen Ausdruck der fertigen Figur.
 export function projection(positions,focus){
@@ -13,21 +14,19 @@ export function sculpt(body,positions,focus,points){
  const project=projection(positions,focus)
  const surface=[]
  for(let id=0;id<24049;id++){
-  const [x,y,z]=Array.from(body.anchor.subarray(id*3,id*3+3),v=>v*1000)
-  if(z>67&&y>1480)surface.push({id,x,y:y-1600,z,uv:project(id)})
+  if(body.anchor[3*id+2]>.078&&body.anchor[3*id+1]>1.48)surface.push({id,uv:project(id)})
  }
- function nearest(x,y,match,coords){
+ function nearest(x,y){
   let best=Infinity,chosen
   for(const p of surface){
-   if(!match(p))continue
-   const [u,v]=coords(p),d=(u-x)**2+(v-y)**2
+   const [u,v]=p.uv,d=(u-x)**2+(v-y)**2
    if(d<best){best=d;chosen=p}
   }
   assert.ok(chosen&&best<150,`Kein Hautpunkt bei ${x},${y}`)
   return chosen.id
  }
  function pin(u,v,z,r,dx=0,dy=0){
-  const id=nearest(u,v,p=>p.z>78,p=>p.uv)
+  const id=nearest(u,v)
   points[id]=[dx,dy,z,r]
  }
  // Die Narbe folgt der unregelmäßigen Kante, an beiden Seiten wölbt
@@ -101,30 +100,32 @@ export function sculpt(body,positions,focus,points){
  for(const row of [
   [2940,562,396,129],[2938,564,407,131],[2935,565,417,134],
   [2932,566,425,137],[17064,567,433,140],[2927,568,439,141.5],
-  [17088,568,445,142.5],[2923,568,451,141],[2922,568,462,138],
+  [17088,568,446,142.5],[2923,568,451,141],[2922,568,462,138],
   [2921,568,478,134],[2920,568,494,130],[2919,568,507,131],
   [17148,568,522,131],[2914,567,533,132]
  ])aim(...row,25)
- for(const [id,w,v,z] of [
-  [5586,9,443,139],[11050,7,442,140],[23547,13,449,139],
-  [5602,12,455,138],[3631,11,457,136],[11062,7,456,138],
+ // Der linke Rand liegt im Bild meist eine Zeile tiefer. Abweichende
+ // Koordinaten stehen bei Bedarf als letztes Wertepaar in der Zeile.
+ for(const [id,w,v,z,left=567-w,row=v+1] of [
+  [5586,9,443,139],[11050,7,442,140],[23547,13,447,139],
+  [5602,12,450,138],[3631,12,451,136,557,452],[11062,7,453,138],
   [11077,5,470,134],[11073,5,489,131],[5619,6,505,128],
   [11428,20,464,135],[5615,29,485,134],[3645,32,499,130],
-  [11424,36,494,126],[11233,32,512,128],[5613,23,482,129],
-  [23619,12,457,129],[11084,13,455,123],[11222,15,466,116],
+  [11424,36,495,126,531,495],[11233,32,512,128],[5613,23,482,129],
+  [23619,12,451,129],[11084,13,450,123],[11222,15,461,116],
   [4698,16,479,115],[7176,16,504,121],[7171,18,509,125],
   [7148,15,518,131],[7170,26,505,127],[9819,21,414,119],
   [22588,50,458,119],[7168,25,512,130],[22503,22,532,131],[3582,19,544,132]
  ]){
   aim(id,567+w,v,z,25)
-  aim(body.head.mirrorVertex(id),567-w,v+1,z,25)
+  aim(body.head.mirrorVertex(id),left,row,z,25)
  }
  // Beide Lidspalten und die Mundwinkel haben unterschiedliche Verläufe.
  for(const [id,l,ly,r,ry,radius] of [
-  [3896,443,400,678,400,18],[4009,514,406,609,406,17],
-  [4050,476,381,646,382,16],[7636,475,410,647,410,16],
+  [3896,442,401,679,400,18],[4009,517,406,606,406,17],
+  [4050,476,381,646,382,16],[7636,475,411,647,411,16],
   [3952,500,409,624,409,14],[3899,449,405,673,405,14],
-  [6135,490,577,637,577,27],[12691,564,573.6,564,573.6,25],
+  [6135,490,577,637,577,27],[12691,564,574,564,574,25],
   [12104,564,562,564,562,17],[12071,564,592,564,592,17],
   [5339,414,590,704,587,46],[23185,449,633,677,630,33],
   [23430,480,660,648,654,32],[2977,565,678,565,678,27],

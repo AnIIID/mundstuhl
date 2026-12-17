@@ -191,7 +191,7 @@ export async function surfaceMaps(body,photo,profiles,camera,positions){
   // Im Einzug unter dem Jochbogen streckt sich das Frontbild beim Drehen.
   // Dort bestimmt die Tiefe der geformten Wange die Abtastung im Profil.
   const grazing=smooth((a-30)/16)*smooth((-y-15)/15)*smooth((y+88)/20)
-  const weight=(1-.86*grazing)*front*eye*(.63+.37*lip)*hair*edge*background*(1-.82*neck*smooth((a-14)/20))
+  const weight=(1-.73*grazing)*front*eye*(.63+.37*lip)*hair*edge*background*(1-.82*neck*smooth((a-14)/20))
   // Beide Seiten über Augenhöhe, Ohrmitte und Kieferkante ausrichten.
   // Nur die Wangen und der Hals werden projiziert. Kein Auge, Haar oder
   // Jackenkragen der Seitenansicht darf auf das Gesicht geraten.
@@ -232,7 +232,7 @@ export async function surfaceMaps(body,photo,profiles,camera,positions){
   for(let k=0;k<3;k++){
    const tone=base[k]+detail*(variation+sideNeck*(light(neckPatch)-88)*.88)*tint[k]+weight*(gain*pixel[k]-base[k])
    const albedo=tone*(1-mouth)+mouth*(lipColor[k]+(l-83)*.4)
-   color[i*4+k]=Math.round(clamp((albedo+tint[k]*micro)*(1-.32*socket)*(1-.1*neck)*(1-.1*nostril)*(1-.15*cut)*(1-.48*fissure),0,255))
+   color[i*4+k]=Math.round(clamp((albedo+tint[k]*micro)*(1-.32*socket)*(1-.1*neck)*(1-.1*nostril)*(1-.15*cut)*(1-.54*fissure),0,255))
   }
   relief[i]=detail*variation/98+weight*(clamp((l-ambient)/(ambient+24),-.72,.52)-.18*cavity)-.51*fissure
  }

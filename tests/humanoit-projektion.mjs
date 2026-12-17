@@ -41,7 +41,7 @@ function measure(file,current){
  const mean=errors.reduce((a,b)=>a+b)/errors.length
  console.log(errors.length,'Marken · mittlerer Abstand',mean.toFixed(2),'px · Maximum',Math.max(...errors).toFixed(2),'px')
  if(current){
-  assert.ok(mean<2&&Math.max(...errors)<8)
+  assert.ok(Math.max(...errors)<.5,'Eine Frontmarke weicht um mindestens einen halben Pixel ab')
   const ref=state.attachments.faceReferenceFront,j=3*body.jointNames.indexOf('head')
   assert.ok(Math.abs(ref.height*68/24+joints[j+2]+.024-position[2])<1e-6)
   assert.ok(Math.abs(ref.y+joints[j+1]+.052-position[1])<1e-6)

@@ -33,6 +33,7 @@ p{margin:0;max-width:79ch}
 @media(max-width:780px){main{grid-template-columns:1fr 1fr;gap:5px}#previous{grid-column:span 2;width:50%;order:3}figcaption{font-size:10px;letter-spacing:.06em}button{padding:7px 9px}}
 </style>
 <header><div><small>Mundstuhl &nbsp;/&nbsp; Humanoit</small><h1>Der Ghul im Vergleich</h1></div>
+<nav id="shade" aria-label="Oberfläche"><button>Clay</button><button>Studio</button></nav>
 <nav id="angles" aria-label="Blickwinkel">
 <button data-view="front">Front</button><button data-view="dreiviertel">Dreiviertel</button>
 <button data-view="links">Blick nach links</button><button data-view="rechts">Blick nach rechts</button>
@@ -56,7 +57,7 @@ const $=q=>document.querySelector(q), main=$('main'),slider=$('input')
 const original='../../quelle/ghoul-lederjacke.png'
 const crops=[[0,0,1122,1402],[280,62,562,652],[430,165,283,214],[392,310,340,156],[460,384,204,194],[42,665,1038,650]]
 const framing={links:[0,0],rechts:[-100,0],hinten:[0,-100],dreiviertel:[0,-100]}
-let angle='front',area=1,mode=0
+let angle='front',area=1,mode=0,shade=0
 function frame(el,x,y,w,h,offset=0){
  el.style.cssText='width:'+112200/w+'%;left:'+(-100*x/w)+'%;top:'+(-100*(y+offset)/h)+'%'
 }
@@ -67,26 +68,31 @@ function draw(){
  main.className=side?'side':['','single wipe','single diff'][mode]
  main.style.setProperty('--aspect',w+'/'+h)
  main.style.setProperty('--detail',Math.min(1180,Math.round(670*w/h))+'px')
- for(const [id,index] of [['angles',angle],['areas',area],['modes',mode]])
+ for(const [id,index] of [['angles',angle],['areas',area],['modes',mode],['shade',shade]])
   $('#'+id).querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String((b.dataset.view??i)===index)))
- $('#model').src='ghoul-humanoit-'+angle+'.png'
+ const prefix=shade?'ghoul-humanoit-':'ghoul-clay-'
+ $('#model').src=prefix+angle+'.png'
+ $('#before').src=prefix+'vorher.png'
+ $('#previous figcaption').textContent=shade?'Früher Entwurf · Studio':'Vorher · Clay'
  $('#source').src=side?'../../quelle/ghoul-profile-nacken-dreiviertel.png':original
  frame($('#model'),x,y,w,h)
- frame($('#before'),x,y,w,h,16)
+ frame($('#before'),x,y,w,h,shade?16:0)
  frame($('#compare'),x,y,w,h)
  if(side){
   const [a,b]=framing[angle]
   $('#source').style.cssText='width:200%;left:'+a+'%;top:'+b+'%;transform:'+(angle==='dreiviertel'?'scaleX(-1)':'none')
  }else frame($('#source'),x,y,w,h)
  $('#caption').textContent=side?'KI-Referenz'+(angle==='dreiviertel'?' · gespiegelt':''):'Original'
- $('#label').textContent=single?(mode===1?'Original links · Humanoit rechts':'Absolute RGB-Differenz · doppelte Helligkeit'):'Humanoit · aktuell'
+ $('#label').textContent=single?(mode===1?'Original links · Humanoit rechts':'Absolute RGB-Differenz · doppelte Helligkeit'):(shade?'Aktuell · Studio':'Aktuell · Clay')
  slider.hidden=side||mode!==1
  $('#note').textContent=side?'Die Zusatzansichten sind aus der Front abgeleitet. Rechts siehst Du die gedrehte 3D-Figur.':
   mode===2?'Hell markiert Abweichungen zwischen Vorlage und aktueller Figur. Auch Licht, Haare und Material verändern den Pixelwert.':
-  mode===1?'Verschiebe die Trennlinie mit dem Regler oder den Pfeiltasten.':'Gleicher Ausschnitt in allen drei Bildern. Die frühere 3D-Aufnahme ist um 16 Pixel an der Augenhöhe ausgerichtet.'
+  mode===1?'Verschiebe die Trennlinie mit dem Regler oder den Pfeiltasten.':
+  shade?'Der frühe Studio-Entwurf ist um 16 Pixel an der Augenhöhe ausgerichtet.':'Beide Clay-Aufnahmen zeigen die Gesichtsform ohne Hauttextur bei gleicher Kamera. Mit dem Schieber kannst Du die Konturen am Original prüfen.'
 }
 slider.oninput=()=>main.style.setProperty('--cut',slider.value+'%')
-for(const id of ['angles','areas','modes'])$('#'+id).querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{
+for(const id of ['angles','areas','modes','shade'])$('#'+id).querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{
+ if(id==='shade')shade=i
  if(id==='angles')angle=b.dataset.view
  if(id==='areas')area=i
  if(id==='modes')mode=i

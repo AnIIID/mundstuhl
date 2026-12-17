@@ -76,8 +76,8 @@ const {getEngine,calculate}=await import('../../_tools/humanoit/src/app/models.j
 const {normalizeProject}=await import('../../_tools/humanoit/src/app/storage.js')
 const eyes=structuredClone(defaultEyes)
 for(const eye of Object.values(eyes)){
- Object.assign(eye.Sclera,{bUseCustomTint:true,Tint:[.60,.43,.28,1],VascularityIntensity:.65})
- Object.assign(eye.Iris,{GlobalTint:[1.32,.81,.41,1],GlobalSaturation:1.55})
+ Object.assign(eye.Sclera,{bUseCustomTint:true,Tint:[.74,.61,.38,1],VascularityIntensity:.65})
+ Object.assign(eye.Iris,{GlobalTint:[1.28,1.04,.47,1],GlobalSaturation:1.55})
  eye.Pupil.Dilation=.96
  eye.Cornea.Size=.162
 }
@@ -86,7 +86,7 @@ const doc={
  ranges:{showMeasurements:false},targets:{0:178,28:-1.6,27:-1.05,10:34},
  head:{...faceSettings(),...ghoul},
  look:{textureOverrides:true,mapFaceStrength:100,skin:'#a96643',eyeColor:'#663a0d',eyeInnerColor:'#80521a',eyeInnerMix:58,eyeRing:73,
-  eyeSource:'creator',creatorEyes:checkedPair(eyes),eyeWetness:9,
+  eyeSource:'creator',creatorEyes:checkedPair(eyes),eyeWetness:21,
   hair:'studio',groom:partedHair(),hairColor:'#3b261b',showHair:true,browDensity:7,browColor:'#483025',
   clothing:true,shade:'studio',light:'nocturne',details:95,
   backdrop:'#23230f',ambientPower:66,ambientColor:'#ffdfb4',keyPower:114,
@@ -147,6 +147,7 @@ assert.equal(checked.wardrobe.items[0].regions.lapels.material.color,lapels)
 assert.ok(checked.wardrobe.items[0].regions.lapels.material.colorMap===colorMap)
 assert.deepEqual(checked.head.precision,doc.head.precision)
 assert.deepEqual(checked.head.anatomy,doc.head.anatomy)
+assert.deepEqual(checked.look.creatorEyes,doc.look.creatorEyes)
 assert.deepEqual(checked.look.groom,doc.look.groom)
 // Mittlere Lippenmarken laut Humanoits Auto Align. Die vertikale Differenz
 // misst die Kieferprobe, ein vollständiger Lippenschluss braucht mehr Punkte.
