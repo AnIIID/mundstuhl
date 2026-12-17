@@ -5,26 +5,26 @@ const anatomy={
  lowerPad:-38,canineHollow:58,masseter:-45,orbitalFullness:-57,tearTrough:62,
  lidHood:45,lidPad:40,lidFold:33,chinSquare:32,chinPad:36,chinGroove:45,
  underJaw:90,throatSet:68,submentalCurve:53,jawBorder:75,
- tipLift:97,tipRound:92,rimCover:-93,nostrilSpan:95,alarSpan:-51,
- nasalDrop:66,wingFlare:-43,septum:37,noseBase:-40
+ tipLift:97,tipRound:77,rimCover:-93,nostrilSpan:95,alarSpan:0,
+ nasalDrop:66,wingFlare:-43,septum:37,noseBase:-22
 }
 export const ghoul={
  preset:'neutral',
  anatomy:{left:{...anatomy},right:{...anatomy,hollow:96,cheekPeak:65,lidHood:58}},
  lashes:'ShortSparse',
- expression:{corrugatorL:.48,corrugatorR:.57,depressorBrowL:.28,depressorBrowR:.31,procerus:.32,lidRaise:.02},
+ expression:{corrugatorL:.48,corrugatorR:.57,depressorBrowL:.28,depressorBrowR:.31,procerus:.32,lidRaise:0,squint:.17,blink:.065},
  teeth:{wear:.55,recession:.35,variation:.24},
  transforms:{nose:{translation:[0,-2,-12],scale:.77},cheek_L:{translation:[-1,0,-3]}},
  edits:{17088:[0,3,-14],17148:[0,-1.8,-2],11424:[-2,0,-1.5],5369:[-1,0,-2]},
  values:{
   faceWidth:-15,temples:-52,forehead:22,skullDepth:8,
   browHeight:-96,browArch:-28,browDepth:97,
-  eyeSize:-4,eyeDepth:-92,eyeSpace:71,eyeWidth:38,eyeTilt:14,eyeOpen:-37,
-  bridge:-90,noseDepth:-100,noseWidth:-20,noseLength:94,tipAngle:56,
+  eyeSize:-4,eyeDepth:-92,eyeSpace:71,eyeWidth:36,eyeTilt:14,eyeOpen:-37,
+  bridge:-90,noseDepth:-100,noseWidth:23,noseLength:94,tipAngle:56,
   cheekbone:88,cheekHeight:38,cheekVolume:-100,
-  mouthDepth:-43,mouthWidth:95,mouthHeight:-49,upperLip:-98,lowerLip:-73,cornerLift:-13,
-  jawWidth:-8,jawHeight:-24,chinLength:10,chinWidth:12,chinDepth:42,
-  earAngle:85,earSize:48,earHeight:62
+  mouthDepth:-43,mouthWidth:95,mouthHeight:-53,upperLip:-81,lowerLip:-59,cornerLift:-13,
+  jawWidth:-23,jawHeight:-24,chinLength:10,chinWidth:12,chinDepth:42,
+  earAngle:99,earSize:48,earHeight:62
  }
 }
 
@@ -42,7 +42,7 @@ import {normalizeWardrobe,packWardrobe} from '../../_tools/humanoit/src/clothing
 import {validateReference,registerFace} from '../../_tools/humanoit/src/app/reference-data.js'
 
 const hash=data=>createHash('sha256').update(data).digest('hex')
-const json=data=>Buffer.from(JSON.stringify(data,null,2))
+const json=data=>Buffer.from(JSON.stringify(data))
 const photo=readFileSync('quelle/ghoul-lederjacke.png')
 const colorMap=await leatherMap(photo)
 const profiles=readFileSync('quelle/ghoul-profile-nacken-dreiviertel.png')
@@ -56,7 +56,7 @@ function garment(type,name,colors={}){
  const regions={}
  for(const [key,color] of Object.entries(colors))regions[key]={material:{color,
   ...type==='motoJacket'&&['whole','body','lapels','sleeves'].includes(key)?
-   {colorMap,mapScale:3.7,roughness:.8,weaveContrast:.18,weaveTiling:52,weaveNormalStrength:.67}:{}
+   {colorMap,mapScale:5.7,roughness:.8,weaveContrast:.18,weaveTiling:52,weaveNormalStrength:.67}:{}
  }}
  return {id:type,type,name,regions,visible:true}
 }
@@ -76,23 +76,30 @@ const doc={
  version:3,engine:'epic',name:'Mundstuhl · Ghoul',preset:'neutral',pose:'relaxed',
  ranges:{showMeasurements:false},targets:{0:178,28:-1.6,27:-1.05,10:34},
  head:{...faceSettings(),...ghoul},
- look:{textureOverrides:true,mapFaceStrength:96,skin:'#a96643',eyeColor:'#64471f',eyeInnerColor:'#855821',eyeInnerMix:58,eyeRing:73,
-  eyeFibres:82,eyeVeins:89,eyeVesselReach:93,eyeIris:71,eyePupil:27,eyeWetness:31,
+ look:{textureOverrides:true,mapFaceStrength:96,skin:'#a96643',eyeColor:'#60441b',eyeInnerColor:'#855821',eyeInnerMix:58,eyeRing:73,
+  eyeFibres:82,eyeVeins:89,eyeVesselReach:93,eyeIris:88,eyePupil:24,eyeWetness:31,
   hair:'studio',groom:partedHair(),hairColor:'#37241b',showHair:true,browDensity:7,browColor:'#483025',
   clothing:true,shade:'studio',light:'nocturne',details:95,
-  backdrop:'#262411',ambientPower:56,ambientColor:'#ffdfb4',keyPower:118,
-  keyElevation:32,lightAngle:62,fillPower:52,fillColor:'#ffe3c3',edgePower:38,
-  rimIndependent:true,rimAngle:81,rimElevation:18,rimPower:192,rimColor:'#ff9d39',
-  point1Power:.26,point1X:-18,point1Y:172,point1Z:-19,point1Color:'#ff912b',
+  backdrop:'#23230f',ambientPower:56,ambientColor:'#ffdfb4',keyPower:123,
+  keyElevation:32,lightAngle:62,fillPower:52,fillColor:'#ffe3c3',edgePower:24,
+  rimIndependent:true,rimAngle:86,rimElevation:29,rimPower:175,rimColor:'#ffb55b',
+  point1Power:.51,point1X:-16,point1Y:174,point1Z:-10,point1Color:'#ff912b',
   skinScatter:34,skinTexture:99,skinNormal:94,skinGrain:67,skinPoreScale:164,skinCrevice:98,
   skinDry:84,skinCavity:94,skinLines:99,skinEye:86,skinMottle:82,skinSun:45,skinRoughness:86,
-  skinOil:3,skinPatchTone:78,skinPatchFlush:45,skinPatchSize:12,skinSpots:36,
+  skinOil:1,skinPatchTone:78,skinPatchFlush:45,skinPatchSize:12,skinSpots:36,
   ...portrait(photo)},
  wardrobeHash:hash(clothes)
 }
 const body=await getEngine(doc.engine)
 await body.enableReference()
 await body.enableHead()
+// Lokale Vertiefungen unter dem Jochbogen und an den Nasenflügeln.
+const points={17088:[0,2.5,.4,23]}
+for(const [id,dx,dy,dz,r] of [[11424,-.6,0,-1.7,14],[5369,-1.5,1,-1.2,22],[5111,.7,.5,1.2,20]]){
+ points[id]=[dx,dy,dz,r]
+ points[body.head.mirrorVertex(id)]=[-dx,dy,dz,r]
+}
+doc.head.precision={version:1,points}
 const state=normalizeProject({...doc,wardrobe})
 const m=calculate(body,state)
 const point=i=>Array.from(m.positions.subarray(3*i,3*i+3))
@@ -113,7 +120,7 @@ const clothId=hash(cloth)
 doc.attachments.outer={id:clothId,name:'ghoul-halstuch.glb',fit:'anchor'}
 assets['assets/'+clothId]=cloth
 doc.look.outer='custom'
-const focus=origin[1]-.115
+const focus=origin[1]-.122
 doc.viewpoint={position:[0,focus,1.82],target:[0,focus,.045],crop:'head',side:'both'}
 const px=1402/front.height
 const span=pair=>Math.round(px*(pair[1][0]-pair[0][0]))
@@ -131,6 +138,8 @@ assert.equal(hash(files['wardrobe.json']),doc.wardrobeHash)
 const checked=normalizeProject({...JSON.parse(Buffer.from(files['project.json'])),wardrobe:JSON.parse(Buffer.from(files['wardrobe.json']))})
 assert.equal(checked.wardrobe.items[0].regions.lapels.material.color,lapels)
 assert.ok(checked.wardrobe.items[0].regions.lapels.material.colorMap===colorMap)
+assert.deepEqual(checked.head.precision,doc.head.precision)
+assert.deepEqual(checked.head.anatomy,doc.head.anatomy)
 assert.deepEqual(checked.look.groom,doc.look.groom)
 // Mittlere Lippenmarken laut Humanoits Auto Align. Die vertikale Differenz
 // misst die Kieferprobe, ein vollständiger Lippenschluss braucht mehr Punkte.

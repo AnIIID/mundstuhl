@@ -77,7 +77,7 @@ export function portrait(photo){
  return {
   faceMap:face(image),skinMapDepth:153,skinMapRed:124,skinMapSheen:33,skinMapWarm:21,
   skinMapNose:160,skinMapCheek:131,skinMapOuter:140,
-  ...estimateSurface(unwrapLips(image,trace),surfaceExposure(trace)),lipGloss:6,lipTint:60
+  ...estimateSurface(unwrapLips(image,trace),surfaceExposure(trace)),lipGloss:5,lipTint:45
  }
 }
 
@@ -89,11 +89,11 @@ export async function leatherMap(photo){
  const fold=x=>1-Math.abs(2*(x-Math.floor(x))-1)
  for(let j=0;j<size;j++)for(let i=0;i<size;i++){
   const u=i/size,v=j/size
-  const p=sample(image,741+156*fold(u),906+83*fold(2*v))
-  const q=sample(image,747+141*fold(v+.24),909+80*fold(2*u+.36))
-  const ridge=Math.max(light(p),light(q))
+  const p=sample(image,741+156*fold(u+.064*Math.sin(6.2831853*v)),906+83*fold(2*v+.15*Math.sin(12.56637*u)))
+  const q=sample(image,747+141*fold(v+u+.24),909+80*fold(2*u-v+.36))
+  const ridge=Math.max(light(p),light(q)*.91)
   const wear=smooth((ridge-51)/68)
-  const value=clamp(42+1.25*ridge+88*wear,38,255)
+  const value=clamp(41+1.15*ridge+100*wear,38,255)
   pixels.set([value,value*(1-.12*wear),value*(1-.27*wear),255],4*(i+j*size))
  }
  return 'data:image/png;base64,'+Buffer.from(png(size,pixels)).toString('base64')
@@ -103,7 +103,7 @@ export function partedHair(){
  // Den vorderen Fächer nach links kämmen, die rechte Schläfe freilegen.
  // Die hinteren Strähnen reichen bis knapp unter die Ohren.
  const groom={...settings('bob'),renderMode:'strands',density:5900,width:106,coverage:36,length:75,
-  frizz:49,clump:92,gloss:18,roots:68,tips:22,volume:-22,curl:21,part:24,
+  frizz:45,clump:88,gloss:13,roots:68,tips:22,volume:-22,curl:21,part:24,
   rootColor:'#34231e',accent:'#b0805d',zones:{1:{length:65},2:{length:72},3:{length:91}}}
  const group=(sign,end)=>Array.from({length:Math.floor(guides/2*end)},(_,i)=>2*i+sign)
  const left=group(0,.27),right=group(1,.23)
@@ -128,18 +128,21 @@ export function partedHair(){
  for(const i of crown){
   const u=i/guides,dir=i%2?1:-1,phase=i*2.39
   const rear=smooth((u-.35)/.32),loose=i%11===2||i%17===9
-  const path=[1],targetZ=-30-12*Math.sin(Math.PI*u)-9*Math.cos(phase)
+  const path=[1],targetZ=-24-12*Math.sin(Math.PI*u)-9*Math.cos(phase)
   for(let j=1;j<stride/3;j++){
    const k=i*stride+3*j,t=j/(stride/3-1),tip=smooth((t-.49)/.51)
    const arc=Math.sin(t*Math.PI),wave=Math.sin(phase+t*10)
    const sweep=smooth(t/.14)*(1-smooth((t-.12)/.5))*(1-rear)
-   const lift=loose?19:6
+   const lift=loose?13:5
    const x=out[k]*1000,z=out[k+2]*1000
    const fringe=1-smooth((u-.04)/.28),temple=(1-fringe)*(1-rear)
-   const dx=14*sweep+dir*arc*(lift*wave-(dir===1?18:6))+tip*rear*(-.43*x+5*wave)-dir*temple*tip*15
-   const dy=fringe*arc*(loose?5:21)+temple*tip*(loose?-38:29)-(dir===1?9:0)*arc+arc*(lift*(.55+.58*Math.cos(phase+t*8))-8)+tip*rear*(-66+14*Math.sin(phase)-(out[k+1]*1000-1600))
-   const dz=(loose?15:-9)*arc*fringe+rear*tip*(targetZ-z)+fringe*tip*(-27+9*wave)+temple*tip*((loose?8:-49)-z)+arc*(lift*Math.sin(phase+t*7)+rear*9)
-   path.push(...[dx,dy,dz].map(n=>Math.round(n*100)||0))
+   const dx=10*sweep+dir*arc*(lift*wave-(dir===1?14:7))+tip*rear*(-.43*x+5*wave)-dir*temple*tip*15
+   const dy=fringe*arc*(loose?21:28)+temple*tip*(loose?2:34)-(dir===1?6:0)*arc+arc*(lift*(.55+.58*Math.cos(phase+t*8))-8)+tip*rear*(-66+14*Math.sin(phase)-(out[k+1]*1000-1600))
+   const dz=(loose?1:-8)*arc*fringe+rear*tip*(targetZ-z)+fringe*tip*(-27+9*wave)+temple*tip*((loose?-32:-49)-z)+arc*(lift*Math.sin(phase+t*7)+rear*9)
+   // Vereinzelte feine Seitensträhnen folgen einer eigenen Bogenlinie.
+   const wisp=loose&&u>.15&&u<.51
+   const fly=wisp?13*Math.sin(t*4):0
+   path.push(...[dx+dir*fly,dy-(wisp?12*tip:0),dz].map(n=>Math.round(n*100)||0))
   }
   hits.push([i,path])
  }
@@ -194,6 +197,8 @@ export async function surfaceMaps(body,photo,profiles){
   const grain=light(sample(sheet,295+37*Math.sin(x*.078+z*.10),350+28*Math.sin(y*.092+z*.04)))-105
   const variation=clamp(mix*1.52*(shade-101)+(1-mix)*(.82*(light(patch)-104)+.54*(light(nape)-85))+.51*grain,-83,71)
   const detail=side*(1-weight)*eye*lip
+  const sideNeck=neck*smooth((y+204)/34)*smooth((48-z)/26)
+  const neckPatch=sample(sheet,283+39*Math.sin(.041*z+.04*x),432+29*Math.sin(.059*y+.012*x))
   const mouth=front*(1-lip)
   const socket=front*bell((a-32)/20)*bell((y-9)/13)
   const cavity=smooth((v-440)/14)*smooth((524-v)/14)*smooth((37-Math.abs(u-567))/12)*clamp((89-l)/54)
@@ -201,13 +206,13 @@ export async function surfaceMaps(body,photo,profiles){
   let ambient=0
   for(const [du,dv] of [[-8,0],[8,0],[0,-8],[0,8],[-4,-4],[4,4],[-4,4],[4,-4]])
    ambient+=light(sample(image,u+du,v+dv))/8
-  const nostril=smooth((1-Math.hypot((a-7)/6.7,(y+31)/12))/.39)*smooth((z-98)/18)
-  const gain=clamp((120/(ambient+18))**.44,.68,1.44)*(1-.69*cavity)
-  const tint=[1,.72,.54],lipColor=y>-63.4?[83,38,19]:[123,58,33]
+  const nostril=smooth((1-Math.hypot((a-7.7)/8.1,(y+30)/13.6))/.55)*smooth((z-98)/18)
+  const gain=clamp((120/(ambient+18))**.44,.68,1.44)*(1-.53*cavity)
+  const tint=[1,.72,.54],lipColor=y>-63.4?[98,50,27]:[142,72,42]
   for(let k=0;k<3;k++){
-   const tone=base[k]+detail*variation*tint[k]+weight*(gain*pixel[k]-base[k])
+   const tone=base[k]+detail*(variation+sideNeck*(light(neckPatch)-88)*.88)*tint[k]+weight*(gain*pixel[k]-base[k])
    const albedo=tone*(1-mouth)+mouth*(lipColor[k]+(l-83)*.4)
-   color[i*4+k]=Math.round(clamp(albedo*(1-.49*socket)*(1-.18*neck)*(1-.65*nostril),0,255))
+   color[i*4+k]=Math.round(clamp(albedo*(1-.55*socket)*(1-.18*neck)*(1-.57*nostril),0,255))
   }
   relief[i]=detail*variation/98+weight*(clamp((l-ambient)/(ambient+24),-.72,.52)-.49*cavity)
  }
