@@ -1,6 +1,0 @@
-# Ghoul in Humanoit am Porträt ausarbeiten
-
-- [x] Vergleich in gleicher Auflösung erfassen und wiederholbare Stapelaufnahme bauen.
-- [x] Stirn, Augen und Nase modellieren und die Haut am geformten Kopf ausrichten.
-- [x] Lederjacke, Halstuch und Licht abstimmen.
-- [ ] Detailvergleich, Ansichten, Wiederholbarkeit und Kiefer prüfen. Vorgehen zur Wiederverwendung sichern.

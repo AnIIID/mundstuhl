@@ -2,70 +2,97 @@
 <html lang="de">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mundstuhl · Ghul im Vergleich</title>
+<title>Mundstuhl · Der Ghul im Vergleich</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0 auto;padding:clamp(12px,3vw,48px);max-width:1450px;background:#151411;color:#f7ecdb;font:16px/1.5 system-ui,sans-serif}
-header,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-h1{font-size:clamp(22px,3vw,34px);font-weight:550;letter-spacing:-.04em;margin:0}
-small,figcaption{font-size:12px;color:#d9bd91;text-transform:uppercase;letter-spacing:.13em}
+body{margin:0 auto;padding:clamp(12px,2.4vw,36px);max-width:1580px;background:#141411;color:#f5eddf;font:15px/1.45 system-ui,sans-serif}
+header,nav,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(24px,3vw,37px);letter-spacing:-.04em;margin:2px 0 0;font-weight:550}
+small,figcaption{font-size:12px;color:#dfbd88;text-transform:uppercase;letter-spacing:.13em}
 nav{justify-content:flex-start;gap:5px}
-button,a{color:inherit;background:transparent;border:1px solid #554b39;font:inherit;font-size:14px;padding:8px 14px;border-radius:4px;text-decoration:none;cursor:pointer}
+button,a{color:inherit;background:transparent;border:1px solid #554b39;font:inherit;font-size:14px;padding:8px 13px;border-radius:4px;text-decoration:none;cursor:pointer}
 button[aria-pressed=true],button:hover,a:hover{color:#211d15;background:#e8c48c}
-main{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:26px 0 16px}
+.row{margin-top:18px;border-top:1px solid #484134;padding-top:16px}
+main{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:20px auto 16px}
 figure{margin:0;min-width:0}
 figcaption{margin-bottom:8px}
-.view{position:relative;overflow:hidden;aspect-ratio:4/5;background:#0e0e0c}
-img{display:block;width:100%}
-#before{position:absolute;width:86%;left:7%;top:-3%}
-#source{position:absolute;width:98.1%;left:.95%;top:1.75%}
-#reference{background:#242311}
-main.side{grid-template-columns:1fr 1fr;max-width:1050px;margin-inline:auto}
-.side #previous{display:none}
-.side .view{aspect-ratio:1}
-.side #model{width:128%;margin:-6.5% 0 0 -14%}
-.side #source{width:200%;top:0;left:0}
+.view{position:relative;overflow:hidden;aspect-ratio:var(--aspect);background:#242311;isolation:isolate}
+img{position:absolute;display:block;max-width:none;user-select:none;pointer-events:none}
+#compare{display:none}
+.side{grid-template-columns:1fr 1fr;max-width:1160px}
+.side #previous,.single figure:not(#now),[hidden]{display:none!important}
+.single{display:block;max-width:var(--detail)}
+.single #compare{display:block}
+.diff #compare{mix-blend-mode:difference}
+.diff .view{filter:brightness(2)}
+.wipe #compare{clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+.wipe .view:after{content:'';position:absolute;top:0;bottom:0;left:var(--cut);border-left:1px solid #fff9}
+input{width:100%;margin:12px 0 0;accent-color:#e8c48c;cursor:ew-resize}
 footer{color:#bdb5a8;font-size:14px}
-p{margin:0;max-width:70ch}
-@media(max-width:760px){main{grid-template-columns:1fr 1fr;gap:4px}#previous{display:none}figcaption{font-size:10px;letter-spacing:.06em}button{padding:7px 9px}}
+p{margin:0;max-width:79ch}
+@media(max-width:780px){main{grid-template-columns:1fr 1fr;gap:5px}#previous{grid-column:span 2;width:50%;order:3}figcaption{font-size:10px;letter-spacing:.06em}button{padding:7px 9px}}
 </style>
-<header><div><small>Mundstuhl / Humanoit</small><h1>Der Ghul im Vergleich</h1></div>
-<nav aria-label="Blickwinkel">
-<button data-view="front" aria-pressed="true">Front</button>
-<button data-view="dreiviertel">Dreiviertel</button>
-<button data-view="links">Blick nach links</button>
-<button data-view="rechts">Blick nach rechts</button>
-<button data-view="hinten">Hinten</button>
-</nav></header>
+<header><div><small>Mundstuhl &nbsp;/&nbsp; Humanoit</small><h1>Der Ghul im Vergleich</h1></div>
+<nav id="angles" aria-label="Blickwinkel">
+<button data-view="front">Front</button><button data-view="dreiviertel">Dreiviertel</button>
+<button data-view="links">Blick nach links</button><button data-view="rechts">Blick nach rechts</button>
+<button data-view="hinten">Hinten</button></nav></header>
+<div class="row" id="controls">
+<nav id="areas" aria-label="Ausschnitt">
+<button>Porträt</button><button>Gesicht</button><button>Stirn</button><button>Augen</button><button>Nase</button><button>Jacke</button>
+</nav>
+<nav id="modes" aria-label="Vergleich">
+<button>Nebeneinander</button><button>Schieber</button><button>Differenz</button>
+</nav></div>
 <main>
-<figure id="previous"><figcaption>Vorher</figcaption><div class="view"><img id="before" src="ghoul-humanoit-vorher.png" alt="Bisherige 3D-Figur"></div></figure>
-<figure><figcaption id="caption">Original</figcaption><div class="view" id="reference"><img id="source" src="../../quelle/ghoul-lederjacke.png" alt="Vorlage"></div></figure>
-<figure><figcaption>Humanoit · aktuell</figcaption><div class="view"><img id="model" src="ghoul-humanoit-front.png" alt="Aktuelle Figur im Editor"></div></figure>
+<figure id="previous"><figcaption>Vorher · 3D</figcaption><div class="view"><img id="before" src="ghoul-humanoit-vorher.png" alt="Bisherige Figur"></div></figure>
+<figure><figcaption id="caption">Original</figcaption><div class="view"><img id="source" alt="Vorlage"></div></figure>
+<figure id="now"><figcaption id="label">Humanoit · aktuell</figcaption><div class="view"><img id="model" alt="Aktuelle Figur im Editor"><img id="compare" src="../../quelle/ghoul-lederjacke.png" alt=""></div>
+<input aria-label="Anteil des Originals" type="range" min="0" max="100" value="50" hidden></figure>
 </main>
-<footer><p id="note">Die Frontansichten sind an Augenhöhe und Augenabstand ausgerichtet.</p><a href="http://localhost:5848/editor" target="_blank" rel="noopener">Editor öffnen ↗</a></footer>
+<footer><p id="note"></p><a href="http://localhost:5848/editor" target="_blank" rel="noopener">Editor öffnen ↗</a></footer>
 <script>
-const main=document.querySelector('main'), buttons=document.querySelectorAll('button')
-const source=document.querySelector('#source'), model=document.querySelector('#model')
-const note=document.querySelector('#note'), caption=document.querySelector('#caption')
-const original=source.src,frontNote=note.textContent
-// Ausschnitt im Referenzbogen in Prozent der Spaltenbreite.
-const framing={links:[100,0,0],rechts:[100,-100,0],hinten:[100,0,-100],dreiviertel:[100,0,-100]}
-for(const button of buttons)button.onclick=()=>{
- const id=button.dataset.view,front=id==='front'
- for(const b of buttons)b.setAttribute('aria-pressed',String(b===button))
- main.classList.toggle('side',!front)
- model.src='ghoul-humanoit-'+id+'.png'
- source.src=front?original:'../../quelle/ghoul-profile-nacken-dreiviertel.png'
- source.removeAttribute('style')
- if(!front){
-  const [scale,x,y]=framing[id]
-  source.style.width=2*scale+'%'
-  source.style.left=x+'%'
-  source.style.top=y+'%'
-  if(id==='dreiviertel')source.style.transform='scaleX(-1)'
- }
- caption.textContent=front?'Original':id==='dreiviertel'?'KI-Referenz · gespiegelt':'KI-Referenz'
- note.textContent=front?frontNote:'Die zusätzlichen Perspektiven sind aus dem Frontalbild abgeleitet. Rechts siehst Du die drehbare Figur als Aufnahme aus Humanoit.'
+const $=q=>document.querySelector(q), main=$('main'),slider=$('input')
+const original='../../quelle/ghoul-lederjacke.png'
+const crops=[[0,0,1122,1402],[280,62,562,652],[430,165,283,214],[392,310,340,156],[460,384,204,194],[42,665,1038,650]]
+const framing={links:[0,0],rechts:[-100,0],hinten:[0,-100],dreiviertel:[0,-100]}
+let angle='front',area=1,mode=0
+function frame(el,x,y,w,h,offset=0){
+ el.style.cssText='width:'+112200/w+'%;left:'+(-100*x/w)+'%;top:'+(-100*(y+offset)/h)+'%'
 }
+function draw(){
+ const side=angle!=='front',single=!side&&mode!==0
+ const [x,y,w,h]=side?[119,71,884,884]:crops[area]
+ $('#controls').hidden=side
+ main.className=side?'side':['','single wipe','single diff'][mode]
+ main.style.setProperty('--aspect',w+'/'+h)
+ main.style.setProperty('--detail',Math.min(1180,Math.round(670*w/h))+'px')
+ for(const [id,index] of [['angles',angle],['areas',area],['modes',mode]])
+  $('#'+id).querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String((b.dataset.view??i)===index)))
+ $('#model').src='ghoul-humanoit-'+angle+'.png'
+ $('#source').src=side?'../../quelle/ghoul-profile-nacken-dreiviertel.png':original
+ frame($('#model'),x,y,w,h)
+ frame($('#before'),x,y,w,h,16)
+ frame($('#compare'),x,y,w,h)
+ if(side){
+  const [a,b]=framing[angle]
+  $('#source').style.cssText='width:200%;left:'+a+'%;top:'+b+'%;transform:'+(angle==='dreiviertel'?'scaleX(-1)':'none')
+ }else frame($('#source'),x,y,w,h)
+ $('#caption').textContent=side?'KI-Referenz'+(angle==='dreiviertel'?' · gespiegelt':''):'Original'
+ $('#label').textContent=single?(mode===1?'Original links · Humanoit rechts':'Absolute RGB-Differenz · doppelte Helligkeit'):'Humanoit · aktuell'
+ slider.hidden=side||mode!==1
+ $('#note').textContent=side?'Die Zusatzansichten sind aus der Front abgeleitet. Rechts siehst Du die gedrehte 3D-Figur.':
+  mode===2?'Hell markiert Abweichungen zwischen Vorlage und aktueller Figur. Auch Licht, Haare und Material verändern den Pixelwert.':
+  mode===1?'Verschiebe die Trennlinie mit dem Regler oder den Pfeiltasten.':'Gleicher Ausschnitt in allen drei Bildern. Die frühere 3D-Aufnahme ist um 16 Pixel an der Augenhöhe ausgerichtet.'
+}
+slider.oninput=()=>main.style.setProperty('--cut',slider.value+'%')
+for(const id of ['angles','areas','modes'])$('#'+id).querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{
+ if(id==='angles')angle=b.dataset.view
+ if(id==='areas')area=i
+ if(id==='modes')mode=i
+ draw()
+})
+slider.oninput()
+draw()
 </script>
 </html>

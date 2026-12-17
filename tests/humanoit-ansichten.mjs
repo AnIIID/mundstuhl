@@ -6,9 +6,12 @@ const angles={front:'front',dreiviertel:'threeQuarter',links:'left',rechts:'righ
 const prefix=process.env.GH_RUN||'probe'
 const views=process.env.GH_ALL?Object.keys(angles):['front','dreiviertel']
 const camera='select[aria-label="Camera angle"]'
-export default async ({cdp,eval:run,sleep,url,select,title})=>{
- assert.equal(await url(),'http://localhost:5848/editor')
- assert.match(prefix,/^[a-z0-9-]+$/)
+export default async ({cdp,eval:run,sleep,url,select,title,goto})=>{
+ const editor='http://localhost:5848/editor'
+ if(await url()!==editor)await goto(editor)
+ assert.equal(await url(),editor)
+ for(let i=0;i<60&&!await run("!!document.querySelector('canvas')");i++)await sleep(250)
+ assert.match(prefix,/^[a-z0-9-]+$/i)
  if(!process.env.GH_CURRENT){
   const count=()=>run(`document.querySelectorAll('button[title*="Ghoul"],button[aria-label*="Ghoul"]').length`)
   const before=await count()
