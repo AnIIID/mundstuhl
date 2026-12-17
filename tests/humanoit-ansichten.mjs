@@ -31,6 +31,10 @@ export default async ({cdp,eval:run,sleep,url,select,title,goto})=>{
   await sleep(2600)
  }
  assert.match(await title(),/Ghoul/)
+ const mode=process.env.GH_CLAY?'clay':'studio'
+ await run(`document.querySelector('button[data-id="${mode}"][aria-pressed="false"]')?.click()`)
+ await sleep(600)
+ assert.equal(await run(`document.querySelector('button[data-id="${mode}"]').getAttribute('aria-pressed')`),'true')
  const result=[]
  try{
   await cdp('Emulation.setDeviceMetricsOverride',{width:2630,height:1546,deviceScaleFactor:1,mobile:false})
