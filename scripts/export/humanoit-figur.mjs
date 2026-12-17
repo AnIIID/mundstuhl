@@ -1,19 +1,28 @@
 // Gesichtsregler des Humanoit-Editors, relativ zum neutralen Gesicht.
 export const ghoul={
  preset:'neutral',
+ lashes:'ShortSparse',
+ expression:{corrugatorL:.48,corrugatorR:.57,depressorBrowL:.28,depressorBrowR:.31,procerus:.32,lidRaise:.15},
+ teeth:{wear:.55,recession:.35,variation:.24},
+ transforms:{nose:{translation:[0,-1.8,-8],scale:.86},cheek_L:{translation:[-1,0,-3]}},
+ edits:{17088:[0,1.8,-10],17148:[0,-1.8,-2],11424:[-2,0,-1.5],5369:[-1,0,-2]},
  values:{
   faceWidth:-15,temples:-52,forehead:22,skullDepth:8,
   browHeight:-52,browArch:-28,browDepth:72,
-  eyeSize:5,eyeDepth:-44,eyeSpace:18,eyeTilt:20,eyeOpen:-8,
-  bridge:-90,noseDepth:-100,noseWidth:24,noseLength:-25,tipAngle:38,
+  eyeSize:5,eyeDepth:-44,eyeSpace:50,eyeWidth:18,eyeTilt:20,eyeOpen:-8,
+  bridge:-90,noseDepth:-100,noseWidth:-13,noseLength:41,tipAngle:56,
   cheekbone:88,cheekHeight:38,cheekVolume:-100,
-  mouthWidth:14,upperLip:-35,lowerLip:-18,cornerLift:-13,
-  jawWidth:-36,jawHeight:-24,chinLength:28,chinWidth:12,chinDepth:42,
+  mouthWidth:62,mouthHeight:-30,upperLip:-57,lowerLip:-37,cornerLift:-13,
+  jawWidth:-23,jawHeight:-24,chinLength:5,chinWidth:12,chinDepth:42,
   earAngle:38,earSize:22
  }
 }
 
 import {readFileSync,writeFileSync} from 'node:fs'
+import {portrait,partedHair} from './humanoit-portrait.mjs'
+import {companionPaths} from '../../_tools/humanoit/services/companion-install.mjs'
+import {landmarks} from '../../_tools/humanoit/src/precision/balance/geometry.js'
+import {validate} from '../../_tools/humanoit/src/platform/project-file.js'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 import {zipSync,unzipSync} from '../../_tools/humanoit/node_modules/fflate/esm/index.mjs'
@@ -25,9 +34,6 @@ const hash=data=>createHash('sha256').update(data).digest('hex')
 const json=data=>Buffer.from(JSON.stringify(data,null,2))
 const photo=readFileSync('quelle/ghoul-lederjacke.png')
 const id=hash(photo)
-const front={id,name:'ghoul-lederjacke.png',flip:false,...registerFace(
- {x:0,y:(396-701)/1402},{x:0,y:(678-701)/1402},{x:0,y:.035},{y:-.075})}
-validateReference(front)
 for(const [key,n] of Object.entries(ghoul.values)){
  const def=controls.find(c=>c.id===key)
  assert.ok(def&&def.min<=n&&n<=def.max,key)
@@ -42,23 +48,57 @@ const leather='#452d20'
 const wardrobe=normalizeWardrobe({version:2,selected:'motoJacket',items:[
  garment('motoJacket','Lederjacke',{whole:leather,body:leather,lapels:'#543724',sleeves:leather,
   thread:'#a16e40',hardware:'#b78a50',welts:'#2b1d15',belt:leather}),
- garment('longTee','Unterhemd',{whole:'#59412c'}),
+ garment('longTee','Unterhemd',{whole:'#59412c',body:'#59412c',finish:'#765338',sleeves:'#59412c'}),
  garment('cargo','Cargohose',{whole:'#302b22'}),garment('boots','Schnürstiefel')
 ]})
 const clothes=json(packWardrobe(wardrobe))
+// Die Node-Version der Engine sucht ohne diese Angabe im alten Paketordner.
+process.env.HUMANOIT_PACKAGES_ROOT??=companionPaths().root
+const {getEngine,calculate}=await import('../../_tools/humanoit/src/app/models.js')
+const {normalizeProject}=await import('../../_tools/humanoit/src/app/storage.js')
 const doc={
  version:3,engine:'epic',name:'Mundstuhl · Ghoul',preset:'neutral',pose:'relaxed',
+ targets:{0:178,28:-1.6,27:-1.05,10:34},
  head:{...faceSettings(),...ghoul},
- look:{skin:'#995535',eyeColor:'#775326',eyeInnerColor:'#be8836',eyeRing:73,
-  hair:'crop',hairColor:'#4a3022',showHair:true,clothing:true,shade:'studio',light:'nocturne',details:95},
- attachments:{faceReferenceFront:front},wardrobeHash:hash(clothes)
+ look:{skin:'#b97650',eyeColor:'#765125',eyeInnerColor:'#bc8437',eyeInnerMix:58,eyeRing:73,
+  eyeFibres:82,eyeVeins:60,eyeIris:45,eyePupil:31,eyeWetness:74,
+  hair:'studio',groom:partedHair(),hairColor:'#513629',showHair:true,browDensity:7,browColor:'#483025',
+  clothing:true,shade:'studio',light:'nocturne',details:95,
+  skinScatter:34,skinTexture:99,skinNormal:94,skinGrain:67,skinPoreScale:164,skinCrevice:98,
+  skinDry:84,skinCavity:94,skinLines:99,skinEye:86,skinMottle:82,skinSun:45,skinRoughness:68,
+  skinOil:13,skinPatchTone:78,skinPatchFlush:45,skinPatchSize:12,skinSpots:36,
+  ...portrait(photo)},
+ wardrobeHash:hash(clothes)
 }
+const body=await getEngine(doc.engine)
+await body.enableReference()
+await body.enableHead()
+const state=normalizeProject({...doc,wardrobe})
+const m=calculate(body,state)
+const point=i=>Array.from(m.positions.subarray(3*i,3*i+3))
+const {origin,chin,marks}=landmarks(point,body.head.mirrorVertex)
+const headY=m.joints[body.jointNames.indexOf('head')*3+1]+.052
+const front={id,name:'ghoul-lederjacke.png',flip:false,...registerFace(
+ {x:0,y:(396-701)/1402},{x:0,y:(678-701)/1402},{x:origin[0],y:origin[1]-headY},{y:chin[1]-headY})}
+validateReference(front)
+doc.attachments={faceReferenceFront:front}
+const focus=origin[1]-.061
+doc.viewpoint={position:[0,focus,1.57],target:[0,focus,.045],crop:'head',side:'both'}
+const px=1402/front.height
+const span=pair=>Math.round(px*(pair[1][0]-pair[0][0]))
+const row=p=>Math.round(396+px*(origin[1]-p[1]))
+console.log('Frontprojektion in Pixeln',{eyes:span(marks.eyeSpace),mouth:span(marks.mouthWidth),
+ nose:span(marks.noseWidth),noseY:row(marks.noseLength),lipY:row(marks.mouthHeight),
+ tipDepthMM:Math.round((point(17088)[2]-point(2909)[2])*1000)})
+assert.ok(m.positions.every(Number.isFinite))
 const bytes=zipSync({'project.json':json(doc),'wardrobe.json':clothes,['assets/'+id]:photo},
  {mtime:new Date(2026,0,1),level:1})
+await validate(bytes,hash)
 const files=unzipSync(bytes)
 assert.equal(hash(files['assets/'+id]),id)
 assert.equal(hash(files['wardrobe.json']),doc.wardrobeHash)
-const checked=normalizeWardrobe(JSON.parse(Buffer.from(files['wardrobe.json'])))
-assert.equal(checked.items[0].regions.lapels.material.color,'#543724')
-console.log(Object.keys(ghoul.values).length,checked.items.map(g=>g.name),bytes.length)
+const checked=normalizeProject({...JSON.parse(Buffer.from(files['project.json'])),wardrobe:JSON.parse(Buffer.from(files['wardrobe.json']))})
+assert.equal(checked.wardrobe.items[0].regions.lapels.material.color,'#543724')
+assert.deepEqual(checked.look.groom,doc.look.groom)
+console.log(Object.keys(ghoul.values).length,checked.wardrobe.items.map(g=>g.name),bytes.length)
 writeFileSync('ergebnis/ghoul-lederjacke.humanoit',bytes)

@@ -6,7 +6,8 @@
 - [x] GLB-Lader und Gesichtssteuerung in Mundstuhl ergänzen. Das separate Prüfmodell verwendet die Originalvorlage und 24 eigene Formen.
 - [x] Dieselbe Aufnahme im Browser zwischen beiden 3D-Ansichten wechseln. Alle 12 Prüfungen des neuen Tests und 12 des bisherigen 3D-Mesh-Tests bestanden.
 - [x] Lippenabstand am Prüfmodell an 35 Punktpaaren messen. Maximal 24,25 mm bei A, 0 mm bei M/B/P. Deutscher Beispielsatz 3,76 s bis zum Ende abgespielt, Kiefer bei M/B/P und zum Schluss geschlossen.
-- [ ] Nach Andrés Freigabe Companion verbinden und die notwendigen Epic-Pakete installieren. Die Download-Schaltfläche bestätigt die Anbieterbedingungen.
+- [x] Originalbild an der Humanoit-Schablone ausrichten, Haut und Lippen übertragen, Scheitel und Silhouette formen und das Archiv lokal prüfen.
+- [x] Lokalen Zustand prüfen. Companion im ACC-Profil verbunden, Paketprüfung 15/15, Import der Figur im Editor erfolgreich. Keine Anbieterbedingungen durch den Agenten bestätigt.
 - [ ] Entwurf im Editor öffnen und visuell gegen das Original abstimmen. Insbesondere Nasenhöhle, Narben, Frisur und Silhouette prüfen.
 - [ ] „Joints and shapes“ lokal exportieren, den echten Humanoit-Ghoul in Mundstuhl mit beiden Aufnahmen prüfen und den Lippenschluss neu vermessen.
 
