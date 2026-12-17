@@ -14,16 +14,16 @@ export async function scarf(){
   const a=2*PI*i/cols,v=j/rows,c=cos(a),s=sin(a)
   const front=Math.max(0,c),apron=front**4
   const drape=.55*front**2+.45*apron*(1-abs(s))
-  const fold=v*4.4+.22*sin(a*3+v*5)+.19*s+.044*sin(7*a-v*4)
-  const ridge=.0045*cos(2*PI*fold)+.0016*sin(4*PI*fold)
-  const fringe=v**16*(.0028*sin(47*a)+.0016*sin(76*a))
-  const r=.074+.019*v+.003*sin(5*a+3*v)+ridge
+  const fold=v*5.65+.32*sin(a*3+v*5)+.19*s+.044*sin(7*a-v*4)
+  const ridge=.0054*cos(2*PI*fold)+.0016*sin(4*PI*fold)
+  const fringe=v**10*(.0048*sin(47*a)+.0027*sin(76*a)+.004*sin(23*a))
+  const r=.065+.025*v+.003*sin(5*a+3*v)+ridge
   const x=s*r-.007*v*apron
-  const y=1.47-.018*abs(s)-.065*drape-v*(.046+.061*drape)+.005*s+.003*sin(4*a+v*6)+fringe
-  const z=(.078+.011*v+ridge)*c+.014+front**2*(.009+.046*v)+.002*sin(6*a+v*7)
+  const y=1.491-.017*abs(s)-.096*drape-v*(.059+.057*drape)+.005*s+.003*sin(4*a+v*6)+fringe
+  const z=(.069+.021*v+ridge)*c+.014+front**2*(.009+.076*v)+.002*sin(6*a+v*7)
   positions.push(x,y,z)
   uv.push(x*5+.5,(y-1.28)*5+z*.55)
-  const grain=1+.09*sin(i*98+j*71)+.075*cos(i*19-j*33)+.05*sin(11*a+v*28)
+  const grain=1+.15*sin(i*98+j*71)+.075*cos(i*19-j*33)+.05*sin(11*a+v*28)
   const color=tint.clone().multiplyScalar(grain*(.81+.22*cos(2*PI*fold))*(j===rows?1.55:1))
   colors.push(color.r,color.g,color.b)
   if(j===rows)continue
@@ -53,7 +53,7 @@ export async function scarf(){
    const u=x+.64*sin(y*.048),v=y+.76*cos(x*.062)
    const cross=(Math.floor(u/5)+Math.floor(v/5))%2
    const warp=abs(sin(u*PI/5)),weft=abs(sin(v*PI/5))
-   const shade=115+67*(cross?warp:weft)+23*warp*weft+50*rand()+9*sin(u*.18+v*.28)
+   const shade=91+79*(cross?warp:weft)+23*warp*weft+50*rand()+9*sin(u*.18+v*.28)
    const c=Math.min(255,Math.round(shade))
    pixels.set([c,c,c,255],4*(x+y*size))
   }

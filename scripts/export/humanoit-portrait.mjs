@@ -7,12 +7,12 @@ import {settings,validateGroom,guides,preset,style,stride} from '../../_tools/hu
 
 // Nur Pixel lesen. Sämtliche Oberflächendaten werden in Humanoits
 // Materialkoordinaten berechnet, die Referenz bleibt unverändert.
-function readPixels(photo){
+function readPixels(photo,width=1122,height=1402){
  const data=execFileSync('_tools/venv/Scripts/python.exe',['-I','-c',
-  'from PIL import Image; import sys,io; im=Image.open(io.BytesIO(sys.stdin.buffer.read())); assert im.size==(1122,1402); sys.stdout.buffer.write(im.convert("RGBA").tobytes())'
+  'from PIL import Image; import sys,io; im=Image.open(io.BytesIO(sys.stdin.buffer.read())); assert im.size==tuple(map(int,sys.argv[1:])); sys.stdout.buffer.write(im.convert("RGBA").tobytes())',String(width),String(height)
  ],{input:photo,maxBuffer:8e6})
- assert.equal(data.length,1122*1402*4)
- return {width:1122,height:1402,data}
+ assert.equal(data.length,width*height*4)
+ return {width,height,data}
 }
 
 // Höhe in neutralen Millimetern, Bildzeile, Mittellinie und Pixel/mm.
@@ -77,16 +77,34 @@ export function portrait(photo){
  return {
   faceMap:face(image),skinMapDepth:153,skinMapRed:124,skinMapSheen:33,skinMapWarm:21,
   skinMapNose:160,skinMapCheek:131,skinMapOuter:140,
-  ...estimateSurface(unwrapLips(image,trace),surfaceExposure(trace)),lipGloss:14,lipTint:72
+  ...estimateSurface(unwrapLips(image,trace),surfaceExposure(trace)),lipGloss:6,lipTint:60
  }
+}
+
+// Das Bruststück der Jacke liefert die feinen hellen Brüche. Zwei
+// versetzte, periodische Ausschnitte verdecken die Kanten der Kachel.
+export async function leatherMap(photo){
+ const {png}=await import('../../_tools/humanoit/src/hair-studio/locks/game-glb.js')
+ const image=readPixels(photo),size=384,pixels=new Uint8Array(size*size*4)
+ const fold=x=>1-Math.abs(2*(x-Math.floor(x))-1)
+ for(let j=0;j<size;j++)for(let i=0;i<size;i++){
+  const u=i/size,v=j/size
+  const p=sample(image,741+156*fold(u),906+83*fold(2*v))
+  const q=sample(image,747+141*fold(v+.24),909+80*fold(2*u+.36))
+  const ridge=Math.max(light(p),light(q))
+  const wear=smooth((ridge-51)/68)
+  const value=clamp(42+1.25*ridge+88*wear,38,255)
+  pixels.set([value,value*(1-.12*wear),value*(1-.27*wear),255],4*(i+j*size))
+ }
+ return 'data:image/png;base64,'+Buffer.from(png(size,pixels)).toString('base64')
 }
 
 export function partedHair(){
  // Den vorderen Fächer nach links kämmen, die rechte Schläfe freilegen.
  // Die hinteren Strähnen reichen bis knapp unter die Ohren.
- const groom={...settings('bob'),density:8300,width:66,coverage:52,length:74,
-  frizz:47,clump:62,gloss:22,roots:50,tips:25,volume:-18,curl:14,part:12,
-  rootColor:'#34231e',accent:'#997057',zones:{1:{length:65},2:{length:72},3:{length:91}}}
+ const groom={...settings('bob'),renderMode:'strands',density:5900,width:106,coverage:36,length:75,
+  frizz:49,clump:92,gloss:18,roots:68,tips:22,volume:-22,curl:21,part:24,
+  rootColor:'#34231e',accent:'#b0805d',zones:{1:{length:65},2:{length:72},3:{length:91}}}
  const group=(sign,end)=>Array.from({length:Math.floor(guides/2*end)},(_,i)=>2*i+sign)
  const left=group(0,.27),right=group(1,.23)
  groom.lockGroups=[{name:'Stirnsträhnen',guides:left},{name:'Schläfe',guides:right}]
@@ -102,18 +120,42 @@ export function partedHair(){
  brush('Grow',crown.filter(i=>i%11===0),[0,0,0],.82,.82)
  brush('Grab',crown.filter(i=>i%13===0),[.002,.007,.008],.48,.78)
  brush('Tint',left.filter(i=>i%10===0),[0,0,0],.69,.55)
- validateGroom(groom,false,{project:true})
+
  const base=preset(groom.cut),roots=Float32Array.from({length:guides*3},(_,i)=>base.src[Math.floor(i/3)*stride+i%3])
+ // Den Scheitel seitlich versetzen. Die Spitzen hinter den Ohren ziehen
+ // zum Nacken ein. Einzelne Leitsträhnen lösen sich aus der Kontur.
+ const {out}=style(base,groom,roots),hits=[]
+ for(const i of crown){
+  const u=i/guides,dir=i%2?1:-1,phase=i*2.39
+  const rear=smooth((u-.35)/.32),loose=i%11===2||i%17===9
+  const path=[1],targetZ=-30-12*Math.sin(Math.PI*u)-9*Math.cos(phase)
+  for(let j=1;j<stride/3;j++){
+   const k=i*stride+3*j,t=j/(stride/3-1),tip=smooth((t-.49)/.51)
+   const arc=Math.sin(t*Math.PI),wave=Math.sin(phase+t*10)
+   const sweep=smooth(t/.14)*(1-smooth((t-.12)/.5))*(1-rear)
+   const lift=loose?19:6
+   const x=out[k]*1000,z=out[k+2]*1000
+   const fringe=1-smooth((u-.04)/.28),temple=(1-fringe)*(1-rear)
+   const dx=14*sweep+dir*arc*(lift*wave-(dir===1?18:6))+tip*rear*(-.43*x+5*wave)-dir*temple*tip*15
+   const dy=fringe*arc*(loose?5:21)+temple*tip*(loose?-38:29)-(dir===1?9:0)*arc+arc*(lift*(.55+.58*Math.cos(phase+t*8))-8)+tip*rear*(-66+14*Math.sin(phase)-(out[k+1]*1000-1600))
+   const dz=(loose?15:-9)*arc*fringe+rear*tip*(targetZ-z)+fringe*tip*(-27+9*wave)+temple*tip*((loose?8:-49)-z)+arc*(lift*Math.sin(phase+t*7)+rear*9)
+   path.push(...[dx,dy,dz].map(n=>Math.round(n*100)||0))
+  }
+  hits.push([i,path])
+ }
+ groom.edits.push({op:'Shape',hits})
+ brush('Tint',crown.filter(i=>i%7===1||i%13===5),[0,0,0],.52,.92)
+ validateGroom(groom,false,{project:true})
  assert.ok(style(base,groom,roots).out.every(Number.isFinite))
  return groom
 }
 
 // Die UV-Inseln des bearbeitbaren Kopfes reichen über den Hals bis zum
 // Schlüsselbein. Die 3D-Anker bleiben beim Sprechen an derselben Hautstelle.
-export async function surfaceMaps(body,photo){
+export async function surfaceMaps(body,photo,profiles){
  const {png}=await import('../../_tools/humanoit/src/hair-studio/locks/game-glb.js')
  const {dilate}=await import('../../_tools/humanoit/src/studio/bake.js')
- const size=1536,image=readPixels(photo),base=[152,93,57]
+ const size=2048,image=readPixels(photo),sheet=readPixels(profiles,1254,1254),base=[149,89,52]
  const color=new Uint8Array(size*size*4),relief=new Float32Array(size*size)
  const normal=new Uint8Array(color.length)
  const {indices,uv,anchor,baseIndex}=body
@@ -128,17 +170,29 @@ export async function surfaceMaps(body,photo){
   const lip=smooth((Math.hypot(x/28,(y+63)/7)-1)/.4)
   const hair=smooth((v-(165+Math.max(0,624-u)*.91+Math.max(0,u-635)*1.25))/25)
   const jaw=smooth((-y-33)/72)
-  const edge=smooth((68-30*jaw-a)/16)
+  const edge=smooth((66-28*jaw-a)/14)
   const pixel=sample(image,u,v),l=light(pixel)
   const background=smooth((pixel[0]-pixel[1]-3)/14)
-  const weight=front*eye*lip*hair*edge*background
-  // Seitlich gibt es keine Ansicht. Kleine Hautpartien vom Hals und
-  // der Wange in überlappenden, räumlich versetzten Streifen fortführen.
-  const side=smooth((y+236)/57)*smooth((87-y)/49)*smooth((z+76)/64)
-  const tx=x*.043+z*.051+.28*Math.sin(y*.08),ty=y*.057+x*.023+.31*Math.cos(z*.077)
-  const c1=sample(image,557+47*Math.sin(tx),747+39*Math.sin(ty))
-  const c2=sample(image,655+29*Math.sin(tx*1.52+.8),478+16*Math.sin(ty*2.08))
-  const variation=clamp(.62*(light(c1)-72)+.53*(light(c2)-113),-57,46)
+  const weight=front*eye*lip*hair*edge*background*(1-.82*neck*smooth((a-14)/20))
+  // Beide Seiten über Augenhöhe, Ohrmitte und Kieferkante ausrichten.
+  // Nur die Wangen und der Hals werden projiziert. Kein Auge, Haar oder
+  // Jackenkragen der Seitenansicht darf auf das Gesicht geraten.
+  const side=smooth((y+224)/45)*smooth((80-y)/32)
+  const sx=clamp(351-z*1.72,196,430),sy=clamp(269-y*1.64,168,541)
+  const px=x>0?sx:1254-sx
+  const cheek=smooth((sx-193)/35)*smooth((336-sx)/39)*smooth((sy-248)/47)*smooth((416-sy)/32)
+  const throat=smooth((sy-373)/46)*smooth((488-sy-.49*(sx-272))/24)*smooth((sx-205)/57)
+  const ear=smooth((a-69)/14)*smooth((52-Math.abs(z))/29)
+  const mix=Math.max(cheek,throat,ear)*smooth((a-20)/22)
+  const profile=sample(sheet,px,sy)
+  // Freie Übergänge zwischen den Projektionen mit unverdeckter Haut
+  // füllen. Räumliche Phase vermeidet eine Naht am Hinterkopf.
+  const tx=x*.038+z*.043+.39*Math.sin(y*.053),ty=y*.036+x*.017+.32*Math.cos(z*.064)
+  const patch=sample(sheet,299+35*Math.sin(tx),353+28*Math.sin(ty))
+  const nape=sample(sheet,294+52*Math.sin(tx+1),1020+13*Math.sin(ty*1.85))
+  const shade=light(profile)
+  const grain=light(sample(sheet,295+37*Math.sin(x*.078+z*.10),350+28*Math.sin(y*.092+z*.04)))-105
+  const variation=clamp(mix*1.52*(shade-101)+(1-mix)*(.82*(light(patch)-104)+.54*(light(nape)-85))+.51*grain,-83,71)
   const detail=side*(1-weight)*eye*lip
   const mouth=front*(1-lip)
   const socket=front*bell((a-32)/20)*bell((y-9)/13)
@@ -147,14 +201,15 @@ export async function surfaceMaps(body,photo){
   let ambient=0
   for(const [du,dv] of [[-8,0],[8,0],[0,-8],[0,8],[-4,-4],[4,4],[-4,4],[4,-4]])
    ambient+=light(sample(image,u+du,v+dv))/8
-  const gain=clamp((119/(ambient+18))**.57,.66,1.62)*(1-.84*cavity)
+  const nostril=smooth((1-Math.hypot((a-7)/6.7,(y+31)/12))/.39)*smooth((z-98)/18)
+  const gain=clamp((120/(ambient+18))**.44,.68,1.44)*(1-.69*cavity)
   const tint=[1,.72,.54],lipColor=y>-63.4?[83,38,19]:[123,58,33]
   for(let k=0;k<3;k++){
    const tone=base[k]+detail*variation*tint[k]+weight*(gain*pixel[k]-base[k])
    const albedo=tone*(1-mouth)+mouth*(lipColor[k]+(l-83)*.4)
-   color[i*4+k]=Math.round(clamp(albedo*(1-.41*socket),0,255))
+   color[i*4+k]=Math.round(clamp(albedo*(1-.49*socket)*(1-.18*neck)*(1-.65*nostril),0,255))
   }
-  relief[i]=detail*variation/148+weight*(clamp((l-ambient)/(ambient+24),-.72,.52)-.49*cavity)
+  relief[i]=detail*variation/98+weight*(clamp((l-ambient)/(ambient+24),-.72,.52)-.49*cavity)
  }
  for(let k=0;k<indices.length;k+=3){
   const A=vertices[indices[k]],B=vertices[indices[k+1]],C=vertices[indices[k+2]]
@@ -174,8 +229,8 @@ export async function surfaceMaps(body,photo){
  }
  for(let i=0;i<relief.length;i++){
   if(!color[4*i+3])continue
-  const dx=((relief[i-1]??0)-(relief[i+1]??0))*1.18
-  const dy=((relief[i+size]??0)-(relief[i-size]??0))*1.18
+  const dx=((relief[i-1]??0)-(relief[i+1]??0))*1.45
+  const dy=((relief[i+size]??0)-(relief[i-size]??0))*1.45
   const scale=127/Math.hypot(dx,dy,1)
   normal.set([128+scale*dx,128+scale*dy,128+scale,255],4*i)
  }
