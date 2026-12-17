@@ -65,6 +65,8 @@ function selectAvatar(value,vault=false){
  const next=value?1:vault?2:0
  const changed=avatarIndex!==next
  if(changed){endLidTest();configureRig.end()}
+ if(next!==0&&humanActive)$('#humanToggle').click()
+ $('#humanToggle').disabled=next!==0
  if(next!==0&&skinV2Active)$('#layoutReset').click()
  if(value&&meshActive)$('#meshToggle').click()
  $('#meshToggle').disabled=value
@@ -444,7 +446,9 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  const lab=skinLabActive
  if(lab&&!isNora)p.skinLab={mode:$('#skinMode').value}
  const begin=lab||p.v2?performance.now():0
- if(meshActive){
+ if(humanActive){
+  humanDraw?.(p,+$('#humanTurn').value)
+ }else if(meshActive){
   meshDraw??=createBust()
   meshDraw(p)
  }else render(isNora,p,layers)
@@ -937,6 +941,7 @@ async function init(){
   openLive()
  }
  if(!skinV2Active&&new URLSearchParams(location.search).get('haut')==='2')$('#v2Toggle').click()
+ if(new URLSearchParams(location.search).get('haut')==='4'&&!humanActive)$('#humanToggle').click()
  if(new URLSearchParams(location.search).get('haut')==='3'&&!meshActive)$('#meshToggle').click()
 }
 
@@ -949,6 +954,24 @@ function saveLocal(key,value){
  catch{notice('Speichern im Browser nicht möglich.',true)}
 }
 let meshDraw,meshActive=false
+let humanDraw,humanActive=false,humanRequest=0
+async function openHuman(file){
+ const request=++humanRequest
+ const info=$('#humanInfo')
+ info.textContent='Gesichtsformen laden …'
+ try{
+  const {loadHuman}=await import('./humanoit.js')
+  const draw=await loadHuman(file)
+  if(request!==humanRequest){draw.dispose();return}
+  humanDraw?.dispose()
+  humanDraw=draw
+  $('#portrait').append(draw.canvas)
+  info.textContent=draw.label
+  paint()
+ }catch(error){
+  if(request===humanRequest)info.textContent=(humanDraw?humanDraw.label+' · ':'')+error.message
+ }
+}
 let skinStats,skinLabActive=false,skinV2Active=false
 function resetSkinStats(){
  skinStats={start:0,n:0,skin:0,cpu:0}
@@ -1102,6 +1125,17 @@ function configureLayout(){
    otherControls=current
   }
   panelKey=key
+  humanActive=key==='humanPanels'
+  if(humanActive){
+   if(!$('#editPanel').hidden)$('#rigTab').click()
+   if(view.depth)$('#photoView').click()
+  }
+  document.body.classList.toggle('showHuman',humanActive)
+  $('#humanSounds').hidden=!humanActive
+  $('#humanPanel').hidden=!humanActive
+  $('#portrait').classList.toggle('human',humanActive)
+  pressed($('#humanToggle'),humanActive)
+  if(humanActive&&!humanDraw)openHuman()
   meshActive=key==='meshPanels'
   $('#meshPanel').hidden=!meshActive
   $('#portrait').classList.toggle('bust',meshActive)
@@ -1128,6 +1162,18 @@ function configureLayout(){
   if(swap)sliders.gap.oninput()
   else paint()
  }
+ $('#humanToggle').onclick=()=>switchLayout(humanActive?'panels':'humanPanels')
+ for(const button of document.querySelectorAll('#humanSounds button')){
+  button.onclick=()=>previewSound(button.textContent)
+ }
+ $('#humanOpen').onclick=()=>$('#humanFile').click()
+ $('#humanFile').onchange=e=>{
+  const file=e.target.files[0]
+  if(file)openHuman(file)
+  e.target.value=''
+ }
+ $('#humanFront').onclick=()=>{$('#humanTurn').value=0;paint()}
+ $('#humanTurn').oninput=()=>paint()
  $('#meshToggle').onclick=()=>switchLayout(meshActive?'panels':'meshPanels')
  $('#meshPanel').oninput=()=>paint()
  $('#meshFront').onclick=()=>{$('#meshTurn').value=0;paint()}

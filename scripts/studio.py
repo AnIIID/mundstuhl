@@ -25,6 +25,11 @@ PORTS = (8775, 8764, 8766, 8767, 8768, 8769, 8770, 8771, 8772, 8773, 8774,)
 busy = threading.Lock()
 assets = {"/" + p.relative_to(ROOT).as_posix()
           for folder in ("web", "daten") for p in (ROOT / folder).glob("*.js")}
+three = "/_tools/humanoit/node_modules/three/"
+assets.update(three + file for file in (
+    "build/three.module.js", "build/three.core.js", "examples/jsm/loaders/GLTFLoader.js",
+    "examples/jsm/utils/BufferGeometryUtils.js"))
+assets.update({"/_tools/ghoul-humanoit.glb", "/_tools/ghoul-probe.glb"})
 piper = "/_tools/piper/"
 assets.update(piper + "de_DE-thorsten-low.onnx" + suffix for suffix in ("", ".json"))
 assets.update(piper + "node_modules/onnxruntime-web/dist/ort" + suffix
@@ -144,7 +149,7 @@ def stream_voice(handler, speaker, text):
 
 
 class Studio(SimpleHTTPRequestHandler):
-    server_version = "Mundstuhl/16"
+    server_version = "Mundstuhl/17"
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map,
                       ".mjs": "text/javascript", ".wasm": "application/wasm"}
 
@@ -313,7 +318,7 @@ def ready(port):
     try:
         conn.request("HEAD", "/web/ghoul.html")
         response = conn.getresponse()
-        return response.status == 200 and response.getheader("Server", "").startswith("Mundstuhl/16 ")
+        return response.status == 200 and response.getheader("Server", "").startswith("Mundstuhl/17 ")
     except (OSError, http.client.HTTPException):
         return False
     finally:

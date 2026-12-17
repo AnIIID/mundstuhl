@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mundstuhl · Ghul</title>
+<script type="importmap">{"imports":{"three":"/_tools/humanoit/node_modules/three/build/three.module.js","three/addons/":"/_tools/humanoit/node_modules/three/examples/jsm/"}}</script>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='8'%20fill='%23c0f582'/%3E%3Cpath%20fill='%23141716'%20d='M2%2014Q12%205%2016%2010Q20%205%2030%2014C24%2030%208%2030%202%2014Z'/%3E%3Cpath%20fill='%23fffbee'%20d='M7%2013L13%2012L11%2020ZM19%2012L25%2013L21%2020Z'/%3E%3Cpath%20fill='%23ff7868'%20d='M10%2022Q16%2017%2022%2022Q16%2026%2010%2022'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="studio.css?v=25">
 </head>
@@ -36,6 +37,7 @@
  <button id="labToggle" aria-pressed="false" aria-controls="skinLab">Echtzeitlabor</button>
  <button id="v2Toggle" aria-pressed="false" aria-controls="skinV2">Haut V2</button>
  <button id="meshToggle" aria-pressed="false" aria-controls="meshPanel">3D-Mesh</button>
+ <button id="humanToggle" aria-pressed="false" aria-controls="humanPanel">Humanoit</button>
  <span class="status" id="status" role="status">Porträt laden …</span>
  <button id="config" aria-label="Einstellungen" aria-expanded="true" aria-controls="inspector"><svg><use href="#settings"/></svg></button>
 </header>
@@ -119,6 +121,16 @@
   </footer>
  </aside>
  <section>
+  <div id="humanPanel" hidden>
+   <div class="row">
+    <button id="humanOpen">GLB laden</button>
+    <input type="file" id="humanFile" accept=".glb" hidden>
+    <label>Drehung <input id="humanTurn" type="range" min="-180" max="180" value="0"></label>
+    <button id="humanFront">Frontal</button>
+    <a href="http://localhost:5848/editor" target="_blank" rel="noopener">Editor ↗</a>
+   </div>
+   <small id="humanInfo" role="status"></small>
+  </div>
   <div id="meshPanel" hidden>
    <div class="row">
     <select id="meshStyle" aria-label="Oberfläche"><option>Haut</option><option>Haut + Punkte</option><option>Drahtnetz</option></select>
@@ -263,6 +275,11 @@
    <small>Geschätzte Tiefe der Vorderseite. Die Kamera verändert die gespeicherte Pose nicht.</small>
   </div>
   <div id="rigPanel">
+   <div class="block" id="humanSounds" hidden>
+    <h2>Lautprobe</h2>
+    <div class="row"><button>A</button><button>O</button><button>U</button><button>M</button><button>B</button><button>P</button></div>
+    <small>Standbild wählen. Mit Abspielen läuft die Aufnahme weiter.</small>
+   </div>
    <div class="block" id="overlays"><h2>Überlagerungen</h2>
    <div id="layers">
     <label><input id="rig" type="checkbox">Skelett</label>
@@ -379,6 +396,6 @@ document.write('<script src="../daten/'+(studioMode?'lautabgleich':'lautpaare')+
 <script src="spur.js?v=19"></script>
 <script src="live.js"></script>
 <script src="qwen.js?v=22"></script>
-<script src="studio.js?v=31"></script>
+<script src="studio.js?v=32"></script>
 </body>
 </html>

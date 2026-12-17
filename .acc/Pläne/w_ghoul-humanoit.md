@@ -1,4 +1,17 @@
 # Ghoul in Humanoit
-- [ ] Humanoit lokal installieren und verfügbare Charakterdaten prüfen.
-- [ ] Ghoul nach der Lederjacken-Vorlage als editierbare Figur gestalten.
-- [ ] Mundstuhl mit der Figur verbinden und am gleichen Ton inklusive Lippenschluss prüfen.
+
+- [x] Humanoit-Editor lokal installieren und Charakterdaten prüfen. Stand c2bf0ab, 0/15 Pflichtdateien. Der Editor läuft auf http://localhost:5848/editor.
+- [x] Editierbaren Entwurf mit 31 Reglern, vier Kleidungsstücken und Frontreferenz erstellen. Reglerbereiche, Garderobe, Referenzposition und Prüfsummen mit dem Generator kontrolliert.
+- [x] GLB-Lader und Gesichtssteuerung in Mundstuhl ergänzen. Das separate Prüfmodell verwendet die Originalvorlage und 24 eigene Formen.
+- [x] Dieselbe Aufnahme im Browser zwischen beiden 3D-Ansichten wechseln. Alle 12 Prüfungen des neuen Tests und 12 des bisherigen 3D-Mesh-Tests bestanden.
+- [x] Lippenabstand am Prüfmodell an 35 Punktpaaren messen. Maximal 24,25 mm bei A, 0 mm bei M/B/P. Deutscher Beispielsatz 3,76 s bis zum Ende abgespielt, Kiefer bei M/B/P und zum Schluss geschlossen.
+- [ ] Nach Andrés Freigabe Companion verbinden und die notwendigen Epic-Pakete installieren. Die Download-Schaltfläche bestätigt die Anbieterbedingungen.
+- [ ] Entwurf im Editor öffnen und visuell gegen das Original abstimmen. Insbesondere Nasenhöhle, Narben, Frisur und Silhouette prüfen.
+- [ ] „Joints and shapes“ lokal exportieren, den echten Humanoit-Ghoul in Mundstuhl mit beiden Aufnahmen prüfen und den Lippenschluss neu vermessen.
+
+## Wiederholen
+
+- Den Editor mit `D:\Projekte\mundstuhl\scripts\humanoit.ps1` starten. Das Skript richtet bei Bedarf die lokale Kopie und das Prüfmodell ein.
+- Den Projektentwurf `D:\Projekte\mundstuhl\ergebnis\ghoul-lederjacke.humanoit` zum Bearbeiten als Kopie öffnen. Der Generator `D:\Projekte\mundstuhl\scripts\export\humanoit-figur.mjs` schreibt den Ausgangsentwurf.
+- Mundstuhl über `D:\Projekte\mundstuhl\Mundstuhl.cmd` starten. Für den Vergleich „Humanoit“ wählen und „GLB laden“. Alternativ den lokalen Export als `D:\Projekte\mundstuhl\_tools\ghoul-humanoit.glb` ablegen. Private Modelle bleiben lokal.
+- Browser-Test mit MUNDSTUHL_URL und browser-script --acc --new --front über `D:\Projekte\mundstuhl\tests\ghoul-humanoit.mjs`. Die geometrische Nahtmessung ist spezifisch für das Prüfmodell.

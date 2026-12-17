@@ -16,4 +16,9 @@ if ($Install -or !(Test-Path node_modules/three/build/three.module.js)) {
     npm.cmd ci --no-audit --no-fund
     if ($LASTEXITCODE) { throw 'Installation fehlgeschlagen' }
 }
+Push-Location ../..
+try {
+    node scripts/export/ghoul-probe.mjs
+    if ($LASTEXITCODE) { throw 'Prüfmodell fehlt' }
+} finally { Pop-Location }
 npm.cmd run dev

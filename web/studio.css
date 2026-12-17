@@ -351,3 +351,18 @@ header button{white-space:nowrap}
 #effects label{display:block;margin:10px 0;font-size:13px}
 #effects output{float:right;font:var(--mono)}
 #effects input{display:block;margin:5px 0}
+#humanPanel{padding:7px 16px;background:var(--panel);font-size:12px}
+#humanPanel .row{flex-wrap:wrap}
+#humanPanel label{display:flex;align-items:center;gap:8px}
+#humanTurn{width:106px}
+#humanPanel a{color:var(--lime);margin-left:auto;text-decoration:none}
+#humanInfo{font-size:12px}
+#humanOpen,#humanToggle[aria-pressed=true]{background:#34402c;color:var(--lime)}
+#humanToggle{font-size:12px}
+#portrait.human canvas:not(#human),#portrait:not(.human) #human,.human~#viewTools{display:none}
+@media(max-width:800px){header{overflow-x:auto}header .status,header .subtitle,header .divider{display:none}}
+.showHuman :is(#shape,#figures,#overlays,#editTab,#skinOption,#guide,#jawHint){display:none}
+.showHuman #tabs{grid-template-columns:1fr 1fr}
+#humanSounds .row{gap:4px;margin-bottom:8px}
+#humanSounds button{background:var(--fill);flex:1}
+#humanSounds button:hover,#humanSounds button:focus-visible{color:var(--lime)}
