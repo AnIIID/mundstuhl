@@ -2,5 +2,5 @@
 
 - [x] Vergleich in gleicher Auflösung erfassen und wiederholbare Stapelaufnahme bauen.
 - [x] Stirn, Augen und Nase modellieren und die Haut am geformten Kopf ausrichten.
-- [ ] Lederjacke, Halstuch und Licht abstimmen.
+- [x] Lederjacke, Halstuch und Licht abstimmen.
 - [ ] Detailvergleich, Ansichten, Wiederholbarkeit und Kiefer prüfen. Vorgehen zur Wiederverwendung sichern.

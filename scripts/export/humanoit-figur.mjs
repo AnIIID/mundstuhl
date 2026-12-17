@@ -14,7 +14,7 @@ export const ghoul={
  lashes:'ShortSparse',
  expression:{corrugatorL:.48,corrugatorR:.57,depressorBrowL:.28,depressorBrowR:.31,procerus:.32,lidRaise:0,squint:.17,blink:.065},
  teeth:{wear:.55,recession:.35,variation:.24},
- transforms:{nose:{translation:[0,-2,-12],scale:.77},cheek_L:{translation:[-1,0,-3]}},
+ transforms:{nose:{translation:[2.15,-2,-12],scale:.77},cheek_L:{translation:[-1,0,-3]}},
  edits:{17088:[0,3,-14],17148:[0,-1.8,-2],11424:[-2,0,-1.5],5369:[-1,0,-2]},
  values:{
   faceWidth:-15,temples:-52,forehead:92,skullDepth:8,
@@ -29,6 +29,7 @@ export const ghoul={
 }
 
 import {readFileSync,writeFileSync} from 'node:fs'
+import {sculpt,projection} from './humanoit-relief.mjs'
 import {scarf} from './humanoit-halstuch.mjs'
 import {portrait,partedHair,surfaceMaps,leatherMap} from './humanoit-portrait.mjs'
 import {companionPaths} from '../../_tools/humanoit/services/companion-install.mjs'
@@ -55,16 +56,16 @@ for(const [key,n] of Object.entries(ghoul.values)){
 function garment(type,name,colors={}){
  const regions={}
  for(const [key,color] of Object.entries(colors))regions[key]={material:{color,
-  ...type==='motoJacket'&&['whole','body','lapels','sleeves'].includes(key)?
-   {colorMap,mapScale:5.7,roughness:.8,weaveContrast:.18,weaveTiling:52,weaveNormalStrength:.67}:{}
+  ...(type==='motoJacket'&&['whole','body','lapels','sleeves'].includes(key)||type==='longTee'&&key==='body')?
+   {colorMap,mapScale:8.3,roughness:.79,weaveContrast:.18,weaveTiling:52,weaveNormalStrength:.67}:{}
  }}
  return {id:type,type,name,regions,visible:true}
 }
-const leather='#765843',lapels='#896843'
+const leather='#73604c',lapels='#765c40'
 const wardrobe=normalizeWardrobe({version:2,selected:'motoJacket',items:[
  garment('motoJacket','Lederjacke',{whole:leather,body:leather,lapels,sleeves:leather,
-  thread:'#a16e40',hardware:'#b78a50',welts:'#2b1d15',belt:leather}),
- garment('longTee','Unterhemd',{whole:'#59412c',body:'#59412c',finish:'#765338',sleeves:'#59412c'}),
+  thread:'#a16e40',hardware:'#906734',welts:'#2b1d15',belt:leather}),
+ garment('longTee','Unterhemd',{whole:'#3b291a',body:'#65503b',finish:'#765338',sleeves:'#59412c'}),
  garment('cargo','Cargohose',{whole:'#302b22'}),garment('boots','Schnürstiefel')
 ]})
 const clothes=json(packWardrobe(wardrobe))
@@ -76,14 +77,14 @@ const doc={
  version:3,engine:'epic',name:'Mundstuhl · Ghoul',preset:'neutral',pose:'relaxed',
  ranges:{showMeasurements:false},targets:{0:178,28:-1.6,27:-1.05,10:34},
  head:{...faceSettings(),...ghoul},
- look:{textureOverrides:true,mapFaceStrength:100,skin:'#a96643',eyeColor:'#50320f',eyeInnerColor:'#734915',eyeInnerMix:58,eyeRing:73,
-  eyeFibres:35,eyeVeins:89,eyeVesselReach:93,eyeIris:66,eyePupil:1,eyeWetness:19,
-  hair:'studio',groom:partedHair(),hairColor:'#563524',showHair:true,browDensity:7,browColor:'#483025',
+ look:{textureOverrides:true,mapFaceStrength:100,skin:'#a96643',eyeColor:'#624018',eyeInnerColor:'#80521a',eyeInnerMix:58,eyeRing:73,
+  eyeFibres:35,eyeVeins:66,eyeVesselReach:93,eyeIris:66,eyePupil:1,eyeWetness:19,
+  hair:'studio',groom:partedHair(),hairColor:'#3b261b',showHair:true,browDensity:7,browColor:'#483025',
   clothing:true,shade:'studio',light:'nocturne',details:95,
   backdrop:'#23230f',ambientPower:66,ambientColor:'#ffdfb4',keyPower:114,
-  keyElevation:32,lightAngle:62,fillPower:39,fillColor:'#ffe3c3',edgePower:24,
-  rimIndependent:true,rimAngle:101,rimElevation:23,rimPower:200,rimColor:'#ffb55b',
-  point1Power:.58,point1X:-17,point1Y:177,point1Z:-6,point1Color:'#ff982d',point2Power:.11,point2X:-19,point2Y:140,point2Z:-6,point2Color:'#ffac41',
+  keyElevation:32,lightAngle:58,fillPower:39,fillColor:'#ffe3c3',edgePower:24,
+  rimIndependent:true,rimAngle:63,rimElevation:23,rimPower:200,rimColor:'#ffb55b',
+  point1Power:.56,point1X:-16,point1Y:178,point1Z:-6,point1Color:'#ff9e38',point2Power:.055,point2X:-19,point2Y:140,point2Z:-6,point2Color:'#ffac41',
   skinScatter:7,skinTexture:99,skinNormal:94,skinGrain:67,skinPoreScale:164,skinCrevice:98,
   skinDry:84,skinCavity:94,skinLines:99,skinEye:86,skinMottle:82,skinSun:45,skinRoughness:95,
   skinOil:1,skinPatchTone:78,skinPatchFlush:45,skinPatchSize:12,skinSpots:36,
@@ -101,7 +102,6 @@ for(const [id,dx,dy,dz,r] of [[11424,-.6,0,-1.7,14],[5369,-1.5,1,-1.2,22],[5111,
 }
 doc.head.precision={version:1,points}
 const state=normalizeProject({...doc,wardrobe})
-import {sculpt,projection} from './humanoit-relief.mjs'
 const initial=calculate(body,state)
 const eyeY=p=>landmarks(i=>p.subarray(3*i,3*i+3),body.head.mirrorVertex).origin[1]
 const focus=eyeY(initial.positions)-.1296
@@ -120,9 +120,9 @@ for(const [slot,data] of Object.entries(await surfaceMaps(body,photo,profiles,pr
  doc.attachments[slot]={id:key,name:'ghoul-'+slot+'.png'}
  assets['assets/'+key]=data
 }
-const cloth=await scarf()
+const cloth=await scarf(colorMap)
 const clothId=hash(cloth)
-doc.attachments.outer={id:clothId,name:'ghoul-halstuch.glb',fit:'anchor'}
+doc.attachments.outer={id:clothId,name:'ghoul-halstuch-lederbesatz.glb',fit:'anchor'}
 assets['assets/'+clothId]=cloth
 doc.look.outer='custom'
 doc.viewpoint={position:[0,focus,1.82],target:[0,focus,.045],crop:'head',side:'both'}
