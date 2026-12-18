@@ -358,13 +358,7 @@ header button{white-space:nowrap}
 @media(max-width:450px){header strong{font-size:0;gap:0}header{gap:2px}}
 @media(max-width:350px){header strong{display:none}}
 
-#entry{width:min(390px,92vw);padding:30px;background:var(--panel);color:inherit;border:1px solid var(--line);border-radius:18px}
-#entry::backdrop{background:#080b0acc;backdrop-filter:blur(8px)}
-#entry small,#entry a,#effects output{color:var(--lime)}
-#entry h1{margin:10px 0;font-size:26px}
-#entry p{line-height:1.55;color:var(--muted)}
-#entry button.primary{width:100%;padding:14px}
-#entry a{font-size:12px}
+#effects output{color:var(--lime)}
 #effects{margin:18px 0}
 #effects select,#effects input{width:100%}
 #effects label{display:block;margin:10px 0;font-size:13px}
@@ -385,3 +379,54 @@ header button{white-space:nowrap}
 #humanSounds .row{gap:4px;margin-bottom:8px}
 #humanSounds button{background:var(--fill);flex:1}
 #humanSounds button:hover,#humanSounds button:focus-visible{color:var(--lime)}
+
+#modes{display:flex;align-items:center;margin-left:clamp(4px,2vw,38px);gap:3px}
+#modes>*{width:auto;padding:9px 13px;font-size:14px;font-weight:500;gap:7px;color:#c3cbc6;white-space:nowrap}
+#modes [aria-current],#experiments:has(+ :popover-open){background:#303b29;color:var(--lime)}
+#modes span{text-transform:uppercase;font:600 10px 'Segoe UI';letter-spacing:.8px;color:var(--lime)}
+#experiments{anchor-name:--experiments}
+#experiments svg{width:12px}
+#experimentsMenu{position-anchor:--experiments;inset:auto;top:anchor(bottom);right:anchor(right);margin:7px 0;padding:6px;border:1px solid var(--line);border-radius:11px;background:var(--panel);box-shadow:0 12px 30px #0006;max-height:80vh}
+#experimentsMenu>*{font-size:14px;width:100%;justify-content:start;padding:10px 16px}
+#speaker,#writing,#sendRow small{display:none}
+#sendRow{display:contents}
+.conversation :is(#config,#menu,#playlist,#align,#transcript,#hz,#viewTools,#viewHint,#magnify,#gazeControl){display:none}
+.conversation section{display:grid;grid-template-columns:1fr clamp(330px,34vw,620px);grid-template-rows:1fr auto}
+.conversation .stage{grid-area:1/1}
+.conversation #transport{grid-area:2/1;padding-bottom:18px;border-top:1px solid var(--line)}
+.conversation form{grid-area:1/2/3/3;display:flex;flex-flow:column nowrap;gap:14px;margin:0;padding:clamp(18px,2.2vw,36px);background:var(--panel);border-left:1px solid var(--line);min-height:0}
+.conversation #speaker{display:block}
+.conversation #voice{font-size:15px;padding:12px}
+.conversation #writing,.conversation #sendRow{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.conversation #writing{margin-top:10px;font-size:16px;font-weight:600}
+#count{font:var(--mono);color:var(--muted)}
+.conversation #words{min-height:80px;padding:17px;font-size:17px;line-height:1.55;background:var(--base);scrollbar-width:thin}
+.conversation #sendRow small{display:block;margin:0}
+.conversation #generate{flex-direction:row;padding:13px 20px;font-size:15px}
+@media(max-width:850px){
+ header .subtitle,header .divider,#modes span{display:none}
+ #modes{margin:0;gap:0}
+ #modes>*{padding:9px;font-size:13px}
+}
+@media(max-width:700px){
+ header{gap:4px;padding:0 5px}
+ header strong{font-size:0;gap:0}
+ .conversation section{grid-template-columns:100%;grid-template-rows:minmax(170px,1fr) auto minmax(230px,40%)}
+ .conversation form{grid-area:3/1;padding:12px 16px;gap:8px;overflow:auto;border:0;border-top:1px solid var(--line)}
+ .conversation #transport{padding-bottom:10px}
+ .conversation #speaker{display:flex;align-items:center;gap:10px}
+ .conversation #voice{width:48%;min-width:0;font-size:13px;padding:9px}
+ .conversation #voiceHint{margin:0;line-height:1.2}
+ .conversation #writing{display:none}
+ .conversation #words{padding:9px 12px;font-size:16px}
+ .conversation #generate{padding:9px 13px;font-size:14px}
+ .conversation header .status{display:none}
+ .conversation #speaker .error{color:#ffa47a}
+}
+@media(max-width:510px){
+ header strong,#experiments svg{display:none}
+ #modes>*{font-size:12px;padding:9px 6px}
+ #menu,#config{padding:5px}
+ .conversation #modes{width:100%;justify-content:space-around}
+}
+@media(max-width:365px){#modes>*{padding-inline:3px;font-size:11px}}

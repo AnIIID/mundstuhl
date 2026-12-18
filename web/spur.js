@@ -32,6 +32,7 @@ function germanSpeech(text){
 
 // CTC verankert Buchstaben. IPA-Paare sind nur bei den zwei Referenztexten belegt.
 function buildScore(take){
+ if(!studioMode)return ()=>{}
  const {marks=[],text=''}=take
  const track=$('#transcript'),pairs=$('#pairs'),sounds=$('#sounds')
  track.replaceChildren()

@@ -40,6 +40,7 @@ assets.update("/ergebnis/" + name + ".mp4" for name in (
     "morgen-nora-kontakt", "morgen-nora-zahnlicht", "vergleich/morgen-nora-zahnlicht", "morgen-nora", "morgen-v8", "morgen-v10-vace", "vergleich/morgen-kiefer-v10",
     "baecker-v8", "baecker-v9-vace", "baecker-v10-vace", "mama-v10-vace", "bruecke-v8"))
 assets.add("/_tools/gnm/diego-labor.json")
+assets.add("/_tools/phonetik/thorsten.onnx")
 # Only these public extracts are served. Private laboratory runs stay local.
 assets.update("/_tools/riglabor/ghoul/" + filename for filename in (
     "motion.json", "Diego0.wav", "Diego1.wav", "Diego2.wav", "Gereon0.wav", "Carolin0.wav"))
@@ -150,7 +151,7 @@ def stream_voice(handler, speaker, text):
 
 
 class Studio(SimpleHTTPRequestHandler):
-    server_version = "Mundstuhl/18"
+    server_version = "Mundstuhl/19"
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map,
                       ".mjs": "text/javascript", ".wasm": "application/wasm"}
 
@@ -165,7 +166,7 @@ class Studio(SimpleHTTPRequestHandler):
             return self.send_error(404)
         if self.path == "/":
             self.send_response(302)
-            self.send_header("Location", "/web/ghoul.html?live=1&haut=3")
+            self.send_header("Location", "/web/ghoul.html?aufnahme=DiegoGNM")
             self.end_headers()
             return
         if self.path in ("/daten/lautpaare.js", "/daten/nora-live.js"):
@@ -319,7 +320,7 @@ def ready(port):
     try:
         conn.request("HEAD", "/web/ghoul.html")
         response = conn.getresponse()
-        return response.status == 200 and response.getheader("Server", "").startswith("Mundstuhl/18 ")
+        return response.status == 200 and response.getheader("Server", "").startswith("Mundstuhl/19 ")
     except (OSError, http.client.HTTPException):
         return False
     finally:

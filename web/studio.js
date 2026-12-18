@@ -21,7 +21,7 @@ function configureVoices(){
   $('#voiceHint').textContent=voiceSelect.value?'Live im Browser · Enter zum Abschicken':'Keine lokale deutsche Stimme gefunden.'
  }
  function refresh(){
-  const last=voiceSelect.value
+  const last=voiceSelect.value||readLocal('voice','')
   const voices=localVoices()
   voiceSelect.replaceChildren()
   voiceSelect.add(new Option('Piper · Thorsten','piper'))
@@ -35,7 +35,10 @@ function configureVoices(){
   if(last&&[...voiceSelect.options].some(o=>o.value===last))voiceSelect.value=last
   describe()
  }
- voiceSelect.onchange=describe
+ voiceSelect.onchange=()=>{
+  saveLocal('voice',voiceSelect.value)
+  describe()
+ }
  $('#audition').onclick=()=>speakQwen('Hallo André. So klingt meine Stimme. Wie gefällt sie dir?',voiceSelect.value,true).catch(e=>notice(e.message,true))
  window.speechSynthesis?.addEventListener('voiceschanged',refresh)
  refresh()
@@ -224,7 +227,7 @@ function configure(){
  }
  const left=on=>pane($('#menu'),$('#library'),on)
  const right=on=>pane($('#config'),$('#inspector'),on)
- function layout(){left(!compact.matches);right(!compact.matches)}
+ function layout(){left(studioMode&&!compact.matches);right(studioMode&&!compact.matches)}
  compact.onchange=layout
  layout()
  $('#menu').onclick=()=>{if(compact.matches)right(false);left($('#library').hidden)}
@@ -614,6 +617,7 @@ function showTiming(take){
  if(take.fallback)$('#source').textContent=take.voice.name+' · '+take.fallback
 }
 function register(take,name){
+ if(!studioMode)return
  const b=take.button=document.createElement('button')
  b.innerHTML='<svg><use href="#'+(take.frames||take.demo?'film':'bars')+'"/></svg><span></span>'
  b.lastChild.textContent=name
@@ -817,7 +821,7 @@ const learner=(()=>{
  function coverage(){
   const out=$('#pairCoverage')
   out.textContent=''
-  if(!model.clips.length||!words.value.trim())return
+  if(!studioMode||!model.clips.length||!words.value.trim())return
   // Entwurf nur zählen. Ohne Videomessung entstehen keine Lernziele.
   const letters=germanSpeech(words.value)?.spoken.toLowerCase().replaceAll('ß','ss').match(/[a-zäöü]+/g)
   if(!letters)return
@@ -904,7 +908,33 @@ const learner=(()=>{
  return {get model(){return model},init,sync,enabled,coverage}
 })()
 
+function configureModes(){
+ const params=new URLSearchParams(location.search)
+ const current=!studioMode?'#conversation':!params.size||params.get('aufnahme')==='DiegoGNM'?'#standard':'#experiments'
+ $(current).setAttribute('aria-current','page')
+ const menu=$('#experimentsMenu')
+ menu.onclick=()=>menu.hidePopover()
+ if(studioMode)return
+ for(const [id,query] of Object.entries({layoutReset:'studio=1',labToggle:'labor=1',v2Toggle:'haut=2',meshToggle:'haut=3',humanToggle:'haut=4'})){
+  const button=$('#'+id)
+  if(id==='layoutReset'){button.hidden=true;continue}
+  const link=document.createElement('a')
+  link.textContent=button.textContent
+  link.href='?studio=1&'+query
+  button.hidden=true
+  button.after(link)
+ }
+ $('#speaker').append(voiceSelect,$('#voiceHint'))
+ voiceSelect.setAttribute('aria-label','Stimme')
+ $('#generate span').textContent='Sprechen'
+ $('#generate').title='Sprechen mit Enter'
+ $('#words').placeholder='Was soll der Ghul sagen?'
+ const count=()=>$('#count').textContent=words.value.length.toLocaleString('de-DE')+' Zeichen'
+ words.addEventListener('input',count)
+ count()
+}
 async function init(){
+ configureModes()
  configure()
  configureRig()
  configureEyes()
@@ -924,7 +954,7 @@ async function init(){
   render.loadVault(vault.querySelector('img'))
   vault.disabled=false
  }).catch(()=>notice('Vault Boy konnte nicht geladen werden',true))
- if(studioMode)await schaedel.load()
+ await schaedel.load()
  learner.init()
  if(studioMode){
   const first=register({...paarTest[0],lab:schaedel.sentences[0]},'Guten Morgen')
@@ -939,8 +969,9 @@ async function init(){
   $('#source').textContent='Live · bereit für Deinen Text'
   $('#motion').textContent='Figur wählen und Text eingeben'
   updateSubmit()
-  openLive()
+  words.focus()
  }
+ if(studioMode&&new URLSearchParams(location.search).get('labor')==='1')$('#labToggle').click()
  if(!skinV2Active&&new URLSearchParams(location.search).get('haut')==='2')$('#v2Toggle').click()
  if(new URLSearchParams(location.search).get('haut')==='4'&&!humanActive)$('#humanToggle').click()
  if(new URLSearchParams(location.search).get('haut')==='3'&&!meshActive)$('#meshToggle').click()
@@ -1030,6 +1061,7 @@ async function compareSkin(){
 }
 
 function configureLayout(){
+ if(!studioMode)return
  let panelKey='panels',sizes=readLocal(panelKey,{})
  const handles=[]
  function handle(el,title,axis=1,sign=1,after=true){

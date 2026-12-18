@@ -6,19 +6,9 @@
 <title>Mundstuhl · Ghul</title>
 <script type="importmap">{"imports":{"three":"/_tools/humanoit/node_modules/three/build/three.module.js","three/addons/":"/_tools/humanoit/node_modules/three/examples/jsm/"}}</script>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='8'%20fill='%23c0f582'/%3E%3Cpath%20fill='%23141716'%20d='M2%2014Q12%205%2016%2010Q20%205%2030%2014C24%2030%208%2030%202%2014Z'/%3E%3Cpath%20fill='%23fffbee'%20d='M7%2013L13%2012L11%2020ZM19%2012L25%2013L21%2020Z'/%3E%3Cpath%20fill='%23ff7868'%20d='M10%2022Q16%2017%2022%2022Q16%2026%2010%2022'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="studio.css?v=26">
+<link rel="stylesheet" href="studio.css?v=27">
 </head>
 <body>
-<dialog id="entry" aria-labelledby="entryTitle">
- <small>MUNDSTUHL · LIVE</small>
- <h1 id="entryTitle">Deine Figur spricht.</h1>
- <p>Thorsten · Deutsch · 63 MB<br>Die Stimme läuft lokal im Browser.</p>
- <button class="primary" id="loadVoice">Modell laden und starten</button>
- <p id="entryState" role="status"></p>
- <button id="skipVoice">Andere Stimme verwenden</button>
- <a href="?studio=1">Aufnahmestudio</a>
- <a href="?aufnahme=DiegoGNM&amp;zoom=1&amp;tempo=.5">Schädellabor · Diego mit GNM</a>
-</dialog>
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg">
  <symbol id="bars" viewBox="0 0 24 24"><path d="M2 10v4m4-8v12m4-16v20m4-15v10m4-13v16m4-10v4"/></symbol>
  <symbol id="panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 4v16"/></symbol>
@@ -34,11 +24,19 @@
 <header>
  <button id="menu" aria-label="Menü" aria-expanded="true" aria-controls="library"><svg><use href="#panel"/></svg></button>
  <strong><svg><use href="#bars"/></svg>Mundstuhl</strong><span class="divider"></span><span class="subtitle">Ghul</span>
+ <nav id="modes" aria-label="Modus">
+  <a id="standard" href="?aufnahme=DiegoGNM">Diego GNM</a>
+  <a id="conversation" href="?live=1">Konversation <span>Live</span></a>
+  <button id="experiments" popovertarget="experimentsMenu">Experimente <svg viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"/></svg></button>
+ </nav>
+ <div popover id="experimentsMenu">
+ <a href="?studio=1">Aufnahmestudio</a>
  <button id="layoutReset" title="Größen der Bereiche zurücksetzen">Standardlayout</button>
  <button id="labToggle" aria-pressed="false" aria-controls="skinLab">Echtzeitlabor</button>
  <button id="v2Toggle" aria-pressed="false" aria-controls="skinV2">Haut V2</button>
  <button id="meshToggle" aria-pressed="false" aria-controls="meshPanel">3D-Mesh</button>
  <button id="humanToggle" aria-pressed="false" aria-controls="humanPanel">Humanoit</button>
+ </div>
  <span class="status" id="status" role="status">Porträt laden …</span>
  <button id="config" aria-label="Einstellungen" aria-expanded="true" aria-controls="inspector"><svg><use href="#settings"/></svg></button>
 </header>
@@ -277,9 +275,12 @@
    <div id="transcript" aria-label="Gesprochener Text"></div>
   </div>
   <form>
-   <textarea id="words" maxlength="500" rows="2" required aria-label="Sprechtext" placeholder="Was soll der Avatar sagen?"></textarea>
+   <div id="speaker"></div>
+   <div id="writing"><label for="words">Sprechtext</label><output id="count"></output></div>
+   <textarea id="words" rows="2" required aria-label="Sprechtext" placeholder="Was soll der Avatar sagen?"></textarea>
    <button type="button" id="align" hidden title="Eingegebenen Text am Videoton ausrichten">Text zuordnen</button>
-   <button id="generate" class="primary" type="submit" disabled title="Enter zum Abschicken, Umschalt + Enter für eine neue Zeile"><svg><use href="#send"/></svg><span>Abschicken</span></button>
+   <div id="sendRow"><small>Umschalt + Enter für einen Absatz</small>
+   <button id="generate" class="primary" type="submit" disabled title="Enter zum Abschicken, Umschalt + Enter für eine neue Zeile"><svg><use href="#send"/></svg><span>Abschicken</span></button></div>
   </form>
  </section>
  <aside id="inspector">
@@ -402,17 +403,19 @@
 </main>
 <script>
 const studioMode=new URLSearchParams(location.search).get('live')!=='1'
+document.body.classList.toggle('conversation',!studioMode)
 document.write('<script src="../daten/'+(studioMode?'nora':'nora-live')+'.js"><\/script>')
 document.write('<script src="../daten/'+(studioMode?'lautabgleich':'lautpaare')+'.js"><\/script>')
 </script>
 <script src="../daten/lautdaten.js"></script>
 <script src="nora.js?v=4"></script>
 <script src="laute.js"></script>
-<script src="schaedel.js?v=5"></script>
+<script src="schaedel.js?v=6"></script>
 <script src="kopf.js?v=29"></script>
-<script src="spur.js?v=19"></script>
-<script src="live.js"></script>
-<script src="qwen.js?v=22"></script>
-<script src="studio.js?v=33"></script>
+<script src="spur.js?v=20"></script>
+<script src="live.js?v=2"></script>
+<script src="../daten/lautzeiten.js"></script>
+<script src="qwen.js?v=23"></script>
+<script src="studio.js?v=34"></script>
 </body>
 </html>

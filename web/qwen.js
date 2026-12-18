@@ -321,30 +321,6 @@ async function piperRequest(id,text,signal,receive){
  }
  if(part)await flush()
 }
-function openLive(){
- const dialog=$('#entry')
- dialog.showModal()
- $('#loadVoice').onclick=async e=>{
-  const button=e.currentTarget
-  button.disabled=true
-  $('#entryState').textContent='Stimme wird geladen …'
-  try{
-   await piperCall('')
-   if(!dialog.open)return
-   voiceSelect.value='piper'
-   voiceSelect.onchange()
-   dialog.close()
-   words.focus()
-  }catch(e){$('#entryState').textContent=e.message}
-  finally{button.disabled=false}
- }
- $('#skipVoice').onclick=()=>{
-  voiceSelect.value=localVoices()[0]?.voiceURI||qwenId(qwenVoices[0])
-  voiceSelect.onchange()
-  dialog.close()
-  words.focus()
- }
-}
 let bus
 const effectInputs=['delayMs','echoMix','roomMix'].map(id=>document.getElementById(id))
 function applyMix(){
@@ -362,7 +338,7 @@ for(const input of effectInputs)input.oninput=()=>{
  document.getElementById('preset').selectedIndex=4
  applyMix()
 }
-if(studioMode){
+{
  document.getElementById('preset').selectedIndex=0
  effectInputs[1].value=effectInputs[2].value=0
 }

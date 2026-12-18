@@ -134,7 +134,7 @@ const schaedel=(()=>{
  // Ohne Tonpuffer (Browserstimme) ähnliche gemessene Bewegungsabschnitte
  // anhand des geschätzten Öffnungsverlaufs suchen. Das ist keine Tonanalyse.
  function match(take){
-  if(!library||take.frames||take.lab||!take.marks)return
+  if(!studioMode||!library||take.frames||take.lab||!take.marks)return
   const n=Math.ceil(take.media.duration*25)
   const gaps=Array.from({length:n},(_,i)=>lautRig.target(take,i/25)[0]/(span/1.72))
   const result=Array.from({length:n},()=>new Float64Array(23))
@@ -223,7 +223,7 @@ const schaedel=(()=>{
      sources.push({label,key:lab.audio.replace(/\.wav$/,''),lab:{...lab,mean:speaker.mean},url:folder+lab.audio})
     }
    }
-   for(const [i,take] of paarTest.entries()){
+   if(studioMode)for(const [i,take] of paarTest.entries()){
     const bytes=Uint8Array.from(atob(take.wav),c=>c.charCodeAt(0))
     const digest=await crypto.subtle.digest('SHA-256',bytes)
     const hash=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('')
@@ -269,7 +269,8 @@ const schaedel=(()=>{
  }
  async function start(fallback){
   const params=new URLSearchParams(location.search)
-  const take=[...sources,gnm].find(item=>item.key===params.get('aufnahme'))
+  const key=params.get('aufnahme')??(params.size?'':'DiegoGNM')
+  const take=[...sources,gnm].find(item=>item.key===key)
   if(!take)return fallback.click()
   for(const [key,selector] of [['modus','#driverMode'],['tempo','#speed']]){
    const value=params.get(key)
