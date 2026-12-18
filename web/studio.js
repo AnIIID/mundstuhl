@@ -88,6 +88,17 @@ function selectAvatar(value,vault=false){
  if(changed)configureRig.end(true)
  for(const [i,id] of avatarIds.entries())pressed($('#'+id),i===next)
  const name=$('#'+avatarIds[next]).textContent.trim()
+ // Die Wahl folgt den Links, ohne den Standard für andere Tabs zu ändern.
+ for(const id of ['standard','conversation','gnmLink']){
+  const link=$('#'+id),url=new URL(link.href)
+  if(next===2)url.searchParams.set('figur','vault')
+  else url.searchParams.delete('figur')
+  link.href=url.href
+ }
+ if(!studioMode){
+  $('#liveAvatar').value=avatarIds[next]
+  words.placeholder=next===2?'Was soll Vault Boy sagen?':'Was soll der Ghul sagen?'
+ }
  $('.stage').setAttribute('aria-label',name)
  $('.subtitle').textContent=value?'Archiv · Nora':name
  document.title='Mundstuhl · '+name
@@ -945,6 +956,7 @@ function configureModes(){
   button.after(link)
  }
  $('#speaker').append(voiceSelect,$('#voiceHint'))
+ $('#liveAvatar').onchange=e=>selectAvatar(false,e.target.value==='vault')
  voiceSelect.setAttribute('aria-label','Stimme')
  $('#generate span').textContent='Sprechen'
  $('#generate').title='Sprechen mit Enter'
@@ -970,12 +982,18 @@ async function init(){
  configureRig.end(true)
  configurePlates()
  const vault=$('#vault')
- vault.querySelector('img').decode().then(()=>{
+ const requestedVault=new URLSearchParams(location.search).get('figur')==='vault'
+ const ready=vault.querySelector('img').decode().then(()=>{
   render.loadVault(vault.querySelector('img'))
   vault.disabled=false
+  $('#liveAvatar').disabled=false
  }).catch(()=>notice('Vault Boy konnte nicht geladen werden',true))
  await schaedel.load()
  learner.init()
+ if(requestedVault){
+  await ready
+  if(!vault.disabled)selectAvatar(false,true)
+ }
  if(studioMode){
   const first=register({...paarTest[0],lab:schaedel.sentences[0]},'Guten Morgen')
   register({...paarTest[1],lab:schaedel.sentences[1]},'Wir probieren')

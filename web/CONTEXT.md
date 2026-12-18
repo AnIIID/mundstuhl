@@ -1,6 +1,6 @@
 # Browserlogik
 
-- 3D-Mesh (haut=3) über createBust in kopf.js. Ringprofile in Porträtpixeln bei 320 px Breite. Front-UVs je Figur, Rückseite geschätzt. Doppelringe an Lidern und Lippen trennen.
+- 3D-Mesh (haut=3) über createBust. Ringprofile bei 320 px Breite. Front-UVs je Figur, Rückseite geschätzt. Doppelringe an Lidern und Lippen trennen.
 
 - kopf.js verteilt Wangenziele vor der Projektion. cheekSurface begrenzt 3D-Dehnung. Lippenrig führt Naht, äußere Doppelreihe teilt Hautknoten.
 - Haut V2 (haut=2) nur am Ghul. jawV2 folgt Quellwinkel oder Lauten. createSkinV2 ersetzt Wangenmechanik. ARAP im Porträt, dann 3D-Kanten begrenzen.
@@ -12,21 +12,21 @@
 - transfer.html nutzt createNora.transfer mit der Videouhr (25 Hz). Ton nur im Studio-Clip.
 - laute.js verbindet Gruppen und Profile, lautdiagnose.js zeigt Paare. Skriptreihenfolge beachten.
 - ghoul.html über Studio. nora.js vermisst Videos. kopf.js nutzt Porträtpixel und Radiant.
+- figur=vault nutzt in kopf.js die 1199×1312-Kontur mit Haarmaske und fester Kulisse.
 - schaedel.js glättet bei 25 Hz. jawRotation dreht Kinn und Zahnanker um die 3D-Achse. Lippenspalt separat, Seitenspur optional, kein Vorschub.
-- DiegoGNM nutzt indexAt/timeAt für eigene Bildzeiten. Konturwahl ändert nur den Spalt. Kein Lernclip.
+- DiegoGNM behält Ghul oder Vault. indexAt/timeAt für Bildzeiten. Konturwahl ändert nur den Spalt. Kein Lernclip.
 - live.js teilt Texte. Systemstimmen melden Wortzeiten. Sprünge zum Wortanfang.
-- Qwen-Abschnitte bündeln Kurzsätze bis 55 Zeichen. Vorlauf-Stille fällt je Abschnitt weg. Schätzung rechnet 0,45 s Pause je innerem Satzzeichen.
-- spur.js zeigt IPA nur für kuratierte Paare. germanSpeech verknüpft Sprechform und Schrift. CTC expandiert ß zu ss, Live zählt es einfach.
+- Qwen bündelt bis 55 Zeichen, kürzt Vorlauf. Geschätzte Zusatzpause je Zeichengruppe 0,45 s, Komma halb.
+- spur.js zeigt IPA für kuratierte Paare. germanSpeech normalisiert Zahlen vor Satzzeichen. CTC expandiert ß zu ss, Live nicht.
 - Halskette am Brustkorb. torsoPose folgt Medienzeit. Haut und Körperplatte teilen Versatz. PNG-Platten als 4∶5-Vollbilder, Kopf und Vorderhaar mit Alpha.
 - Rig-Punkte je Figur in Porträtpixeln. Entweder parent (Punktindex) oder dock (feste Griff-ID). Augenuhr nur außerhalb der Wiedergabe.
-- Gleiche Griffe für Anzeige und Treffer. Korrekturen dx/dy für Ruhe und volle Öffnung in Porträtpixeln.
-- Ein Griff für beide Lippenkanten. Halsachse ändert Rotation, Schultermarken folgen Brustkorb.
+- Anzeige und Treffer teilen Griffe, beide Lippenkanten einen. dx/dy in Ruhe und offen in Porträtpixeln. Halsachse dreht, Schultern folgen Brustkorb.
 
-- Einstieg DiegoGNM. Konversation (?live=1) nutzt lokale Abschnittszeiten, Piper-Dauern oder IPA-Schätzung. /align nur für kurze Studioaufnahmen.
+- Einstieg DiegoGNM. ?live=1 mit Abschnittszeiten, Piper-Dauern oder IPA-Schätzung. /align für kurze Studioaufnahmen.
 - Blickziel per Klick mit lokalem Tracker. Ohne Kamera Blick nach vorn. Verdeckter Tab beendet Stream.
-- Porträt und Relief teilen Knoten. Reliefkamera nach Rig-Korrekturen. Ohrseiten = Bildseiten. Beim Ziehen Zoom und Projektion zurückrechnen.
-- Freie Anker speichern u/v im Modellraum. Beim Treffen im Relief sichtbare Dreiecksfläche zurückprojizieren. dx/dy in Porträtpixeln.
+- Porträt und Relief teilen Knoten. Kamera nach Rig-Korrekturen. Ohrseiten = Bildseiten. Zoom und Projektion zurückrechnen.
+- Freie Anker mit u/v im Modellraum. Im Relief sichtbares Dreieck zurückprojizieren. dx/dy in Porträtpixeln.
 - f1/f2 verschieben Lidmasken. Feinversatz in Bildpixeln, Seiten aus Bildsicht. Nur Vorschau übersteuert Lidwert ohne Medienzeit.
 
-- Erster Text lernt aus B. Weitere Lehrer nur mit Videovermessung und Text. Bewegung und Haut nur nach Medienzeit.
-- Halshaut folgt dem mittleren Halsglied und Fixpunkten. Eigene Bildplatten nutzen Alpha statt Kinnkontur.
+- Erst aus B lernen. Weitere Lehrer mit Videovermessung und Text. Bewegung und Haut nach Medienzeit.
+- Halshaut folgt Halsmitte und Fixpunkten. Eigene Platten mit Alpha statt Kinnkontur.

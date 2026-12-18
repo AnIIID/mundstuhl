@@ -262,7 +262,7 @@ const schaedel=(()=>{
     gapKey='glr'
     $('#recordings').hidePopover()
    }
-   if(isNora||take===gnm&&avatarIndex!==0)selectAvatar(false)
+   if(isNora)selectAvatar(false)
    activate(take)
    if(frameIndex>0)jump(timeAt(take.lab,Math.min(frameIndex,(take.lab.frames||take.lab.D).length-1)))
   }).finally(sync)

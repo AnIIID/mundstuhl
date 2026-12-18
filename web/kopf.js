@@ -54,16 +54,61 @@ async function createHead(canvas,overlay){
  uniform bool nora,vault;
  // Augen und Lippen des Vault Boy im gemeinsamen Rig ausrichten.
  // Am Metallrahmen bleibt die Abbildung unverändert.
+ const vec2 vaultSize=vec2(1199.,1312.);
+ vec2 vaultUV(vec2 coord){
+  vec2 p=coord*vec2(1122.,1402.);
+  // Über dem Scheitel Platz zum Nicken lassen. Augen und Mund bleiben
+  // an denselben Rig-Punkten. Nur die Kopfebene wird umgerechnet.
+  p.y-=28.+28.*(1.-smoothstep(55.,350.,p.y));
+  p.x-=.145*(p.x-561.)*(1.-smoothstep(100.,235.,abs(p.x-561.)));
+  return p/vec2(1122.,1402.);
+ }
  vec4 portraitSample(sampler2D source,vec2 coord){
-  if(vault){
-   vec2 p=coord*vec2(1122.,1402.);
-   float mask=(1.-smoothstep(150.,490.,abs(p.x-561.)))
-             *smoothstep(45.,350.,p.y)*(1.-smoothstep(600.,920.,p.y));
-   p.y-=28.*mask;
-   p.x-=.145*(p.x-561.)*mask*(1.-smoothstep(100.,235.,abs(p.x-561.)));
-   coord=p/vec2(1122.,1402.);
+  return texture(source,vault?vaultUV(coord):coord);
+ }
+ // Der rote Kanal enthält die Kontur. Nur im grünen Randstreifen der
+ // Haare zwischen warmen Strähnen und dunklem Hintergrund trennen.
+ float vaultAlpha(vec2 coord,vec3 rgb){
+  vec2 m=texture(fringe,coord).rg;
+  float gold=smoothstep(.04,.18,rgb.r-rgb.b)*smoothstep(.17,.37,rgb.r);
+  float y=coord.y*vaultSize.y;
+  float hair=m.g*smoothstep(35.,44.,y)*(1.-smoothstep(350.,364.,y));
+  return mix(m.r,gold,hair);
+ }
+ vec3 vaultBase(vec2 pixel,vec2 size){
+  vec2 p=pixel/size*vaultSize;
+  float d=abs(p.x-598.);
+  // Atmung und Schulterversatz innerhalb des Anzugs auslaufen lassen.
+  float seam=575.+.45*d+65.*smoothstep(165.,215.,d);
+  float carry=smoothstep(seam,seam+84.,p.y)*(1.-smoothstep(1190.,1270.,p.y));
+  p-=carry*bodyOffset/size*vaultSize;
+  vec3 original=texture(bodyPlate,p/vaultSize).rgb;
+  if(p.y<36.||p.y>654.||d>300.)return original;
+  // Die verdeckte Kulisse aus den freien Streifen neben Haar und Ohr
+  // fortsetzen. Sie bleibt im Bildraum, auch wenn sich der Kopf dreht.
+  float span=296.-54.*smoothstep(320.,360.,p.y)-60.*smoothstep(492.,528.,p.y);
+  if(d>=span)return original;
+  float inset=span-d;
+  vec2 bg=vec2(598.+(p.x<598.?-1.:1.)*(span+.23*inset),p.y);
+  vec3 wall=texture(bodyPlate,bg/vaultSize).rgb;
+  if(d<120.){
+   vec2 other=vec2(1196.-bg.x,bg.y);
+   wall=mix(texture(bodyPlate,other/vaultSize).rgb,wall,.5+.5*smoothstep(0.,120.,d));
   }
-  return texture(source,coord);
+  if(p.y<440.)return wall;
+  // Den Hals zwischen den Ohren aus der Haut unter dem Kinn fortsetzen.
+  // Nur der obere Ansatz folgt dem Halsglied, nie die Wand oder der Rahmen.
+  vec2 q=p-(1.-smoothstep(484.,637.,p.y))*neckMotion;
+  float x=q.x-598.;
+  float edge=158.-.045*max(0.,565.-q.y);
+  float neck=(1.-smoothstep(edge-2.,edge+2.,abs(x)))*smoothstep(440.,483.,p.y);
+  float hidden=max(0.,645.-.0021*x*x-q.y);
+  // Unter dem Kinn keine einzelne Pixelreihe über den Hals strecken.
+  q.x-=sign(x)*min(15.,hidden*.42)*smoothstep(95.,155.,abs(x));
+  q.y+=hidden*1.55;
+  vec3 skin=texture(bodyPlate,q/vaultSize).rgb*(1.-.33*smoothstep(0.,55.,hidden));
+  float base=smoothstep(605.,631.,p.y)*smoothstep(115.,152.,d);
+  return mix(mix(wall,skin,neck),original,base);
  }
  out vec4 color;
 
@@ -156,10 +201,6 @@ async function createHead(canvas,overlay){
  // Unterkiefer der Lederjacken-Vorlage. Links liegt die beleuchtete
  // Wangenkante deutlich näher am Hals als die rechte.
  float jawEdge(float x){
-  if(vault){
-   float d=abs(x-561.);
-   return 699.-.00275*d*d-.65*max(0.,d-107.)-2.6*max(0.,d-151.);
-  }
   float d=abs(x-553.)*(x<553.?1.045:.98);
   return 682.-.00185*d*d-.36*max(0.,d-46.)-.30*max(0.,d-95.)
    -.70*max(0.,d-134.)-1.6*max(0.,d-151.);
@@ -172,13 +213,6 @@ async function createHead(canvas,overlay){
   vec2 p=screen-w*mobility*neckMotion;
   float edge=jawEdge(p.x)+4.;
   float hidden=max(0.,edge-p.y);
-  if(vault){
-   // Breiterer Hals und tiefere Ohrläppchen in dieser Vorlage.
-   vec2 base=p+vec2(0.,hidden*1.14);
-   float outside=smoothstep(158.,173.,abs(p.x-561.));
-   base.y=mix(base.y,max(p.y,584.),outside*(1.-smoothstep(215.,245.,abs(p.x-561.))));
-   return portraitSample(bodyPlate,base/size).rgb*(1.-.24*smoothstep(0.,27.,hidden));
-  }
   // Hinter der Kinnkante liegt im Foto kein Hals. In einem weichen
   // Streifen nach unten ausweichen und die freigelegte Haut abschatten.
   vec2 skin=p;
@@ -228,7 +262,14 @@ async function createHead(canvas,overlay){
    vec2 screen=pixel-bodyOffset;
    // Der obere Metallrand liegt vor dem bewegten Haar. Beim Nicken
    // darf er weder mitwandern noch ein zweites Mal im Bild erscheinen.
-   float rim=vault?40.:48.;
+   if(vault){
+    vec4 head=skinAt(size);
+    float alpha=vaultAlpha(vaultUV(uv),head.rgb);
+    if(pixel.y<40.)alpha=0.;
+    color=vec4(mix(vaultBase(pixel,size),strainMap(head.rgb),alpha),1.);
+    return;
+   }
+   float rim=48.;
    if(!nora&&plateCount==0&&(pixel.y<rim||pixel.y<130.&&abs(pixel.x-561.)>445.)){
     color=portraitSample(face,pixel/size);
     return;
@@ -252,19 +293,12 @@ async function createHead(canvas,overlay){
    vec2 q=uv*size;
    if(!nora){
     if(q.y<rim){
-     float x=vault&&abs(q.x-561.)<125.?q.x+170.:q.x;
-     moving=portraitSample(face,vec2(x,rim+.5)/size);
+     moving=portraitSample(face,vec2(q.x,rim+.5)/size);
     }
     float lower=smoothstep(498.,548.,q.y)*
      (1.-smoothstep(164.,212.,abs(q.x-553.))*(1.-smoothstep(558.,592.,q.y)));
     float under=smoothstep(-5.,6.,q.y-jawEdge(q.x));
     float fixedPart=max(lower*under,smoothstep(682.,718.,q.y));
-    if(vault){
-     // Bei der kontrastreichen Kulisse den Übergang seitlich
-     // auslaufen lassen, bevor er sichtbare Querlinien erzeugt.
-     float side=smoothstep(245.,327.,min(abs(q.x-561.),abs(screen.x-561.)));
-     fixedPart=max(side,smoothstep(567.,584.,q.y)*under);
-    }
     if(fixedPart>0.)moving.rgb=mix(moving.rgb,collar(screen,size),fixedPart);
     color=vec4(moving.rgb,1.);
     return;
@@ -341,8 +375,29 @@ async function createHead(canvas,overlay){
  const uniforms=Object.fromEntries(['vault','inspect','showStrain','showBinding','jawSide','gaze','eyeLeft','eyeRight','lids','chinDelta','neckMotion','nora','bodyPlate','fringe','plateCount','photoPose'].map(name=>[name,gl.getUniformLocation(program,name)]))
  gl.uniform1i(uniforms.bodyPlate,1)
  gl.uniform1i(uniforms.fringe,2)
- let vaultTexture
- render.loadVault=image=>{vaultTexture=texture(image)}
+ let vaultTexture,vaultMask
+ render.loadVault=image=>{
+  vaultTexture=texture(image)
+  // Pfad in Originalpixeln. Rot und Grün bleiben unabhängig, damit
+  // dunkle Locken im Inneren und feine helle Außenhaare erhalten bleiben.
+  const mask=document.createElement('canvas')
+  mask.width=1199;mask.height=1312
+  const ctx=mask.getContext('2d')
+  const hair=`M386 369 Q374 335 359 305 Q337 260 344 210
+   Q349 154 397 150 C378 91 432 53 478 63 Q443 99 489 110
+   C576 4 685 29 734 148 Q792 152 817 242 Q823 287 793 367`
+  const outline=new Path2D(hair+`
+   C813 348 818 399 808 430 Q809 492 783 498 Q771 501 763 496
+   C756 583 705 612 647 630 Q601 644 548 630
+   C487 605 439 582 428 500 Q384 511 382 428 C369 402 372 362 386 365 Z`)
+  ctx.fillStyle='black';ctx.fillRect(0,0,mask.width,mask.height)
+  ctx.filter='blur(1.1px)'
+  ctx.fillStyle='red';ctx.fill(outline)
+  ctx.globalCompositeOperation='lighter'
+  ctx.strokeStyle='lime';ctx.lineWidth=44;ctx.lineJoin='round'
+  ctx.filter='blur(4px)';ctx.stroke(new Path2D(hair))
+  vaultMask=texture(mask)
+ }
  let plates=[]
  render.plates=images=>{
   const next=images.map(texture)
@@ -655,7 +710,7 @@ async function createHead(canvas,overlay){
   gl.uniform1i(uniforms.nora,+isNora)
   gl.uniform1i(uniforms.plateCount,stack.length)
   gl.activeTexture(gl.TEXTURE2)
-  gl.bindTexture(gl.TEXTURE_2D,stack[2]||portraitBase)
+  gl.bindTexture(gl.TEXTURE_2D,p.vault?vaultMask:stack[2]||portraitBase)
   gl.activeTexture(gl.TEXTURE1)
   gl.bindTexture(gl.TEXTURE_2D,isNora?portraitTexture:stack[0]||portraitBase)
   gl.activeTexture(gl.TEXTURE0)

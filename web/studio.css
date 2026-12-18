@@ -395,8 +395,9 @@ header button{white-space:nowrap}
 .conversation .stage{grid-area:1/1}
 .conversation #transport{grid-area:2/1;padding-bottom:18px;border-top:1px solid var(--line)}
 .conversation form{grid-area:1/2/3/3;display:flex;flex-flow:column nowrap;gap:14px;margin:0;padding:clamp(18px,2.2vw,36px);background:var(--panel);border-left:1px solid var(--line);min-height:0}
-.conversation #speaker{display:block}
-.conversation #voice{font-size:15px;padding:12px}
+.conversation #speaker{display:grid;grid-template-columns:minmax(108px,36%) 1fr;gap:8px}
+.conversation #speaker select{min-width:0;width:100%;font-size:15px;padding:12px 9px}
+.conversation #voiceHint{grid-column:1/-1;margin:0}
 .conversation #writing,.conversation #sendRow{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .conversation #writing{margin-top:10px;font-size:16px;font-weight:600}
 #count{font:var(--mono);color:var(--muted)}
@@ -414,8 +415,7 @@ header button{white-space:nowrap}
  .conversation section{grid-template-columns:100%;grid-template-rows:minmax(170px,1fr) auto minmax(230px,40%)}
  .conversation form{grid-area:3/1;padding:12px 16px;gap:8px;overflow:auto;border:0;border-top:1px solid var(--line)}
  .conversation #transport{padding-bottom:10px}
- .conversation #speaker{display:flex;align-items:center;gap:10px}
- .conversation #voice{width:48%;min-width:0;font-size:13px;padding:9px}
+ .conversation #speaker select{font-size:13px;padding:9px}
  .conversation #voiceHint{margin:0;line-height:1.2}
  .conversation #writing,.conversation #back,.conversation #next{display:none}
  .conversation #words{padding:9px 12px;font-size:16px}
