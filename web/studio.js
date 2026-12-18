@@ -378,7 +378,7 @@ function paint(t=media?.currentTime||0,eyeTime=t){
   Object.assign(p,active.gestures[i])
   sampleHead(p,active.gestures,t)
  }
- if(eyeTime!==t)p.blink=eyePose(eyeTime).blink
+ if(eyeTime!==t&&!active.lab?.gnm)p.blink=eyePose(eyeTime).blink
  // Nur im Stillstand die neutrale Rig-Pose zeigen.
  const neutral=editing&&media.paused
  if(!preview&&!neutral&&learner.enabled(active)){
@@ -471,7 +471,7 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  seek.value=t
  progress(seek)
  $('#clock').value=(active.voice&&!media.completed?'≈ ':'')+clock(t)+' / '+clock(media.duration)
- lastFrame=Math.floor(t*25+.00001)
+ lastFrame=schaedel.indexAt(active.lab,t)
  schaedel.cursor(lastFrame,p.jawAngle)
 }
 function previewJaw(percent){
@@ -517,7 +517,7 @@ function playing(on){
  let shown=-1
  function tick(){
   const time=media.currentTime
-  // Die 25-Hz-Messwerte bleiben einzeln anwählbar. Dazwischen die
+  // Die Messwerte bleiben einzeln anwählbar. Dazwischen die
   // Kopfdrehung zur tatsächlichen Medienzeit darstellen.
   if(!media.seeking&&time!==shown){paint(time);shown=time}
   timer=requestAnimationFrame(tick)
@@ -531,8 +531,8 @@ play.onclick=()=>{
  if(media.ended||media.currentTime>=media.duration)media.currentTime=0
  media.play().catch(e=>notice(e.message,true))
 }
-$('#back').onclick=()=>jump((lastFrame-1)/25)
-$('#next').onclick=()=>jump((lastFrame+1)/25)
+$('#back').onclick=()=>jump(schaedel.timeAt(active?.lab,lastFrame-1))
+$('#next').onclick=()=>jump(schaedel.timeAt(active?.lab,lastFrame+1))
 let resume=false
 seek.onpointerdown=()=>{resume=media&&!media.paused}
 seek.onpointercancel=()=>{resume=false}
@@ -602,10 +602,11 @@ function showTiming(take){
  $('#align').hidden=!take.file&&!retry
  $('#align').textContent=retry?'Ton abgleichen':'Text zuordnen'
  $('#align').title=retry?'Gespeicherten Ton ohne neue Sprachausgabe am ursprünglichen Text ausrichten':'Eingegebenen Text am Videoton ausrichten'
- $('#source').textContent=take.lab?.B?take.label+' · Originalton':take.frames?take.found+' / '+take.frames.length+' Bilder erkannt · Originalton':
+ $('#source').textContent=take.lab?.B||take.lab?.gnm?take.label+' · Originalton':take.frames?take.found+' / '+take.frames.length+' Bilder erkannt · Originalton':
   take.aligned?take.voice.name+' · Text am Ton ausgerichtet':
   take.voice?take.voice.name+' · Live · Zeitangaben geschätzt':'Serena · Deutsch · '+clock(media.duration)
- $('#motion').textContent=take.lab?'Die Kalibrierung steuert das Gesicht. Skelett zeigt Schädel, Hals, Kiefer und Zahnanker.':take.frames?'Kopf und Mimik aus dem Video. Bei Lücken bleibt die Kopfpose erhalten.':
+ $('#motion').textContent=take.lab?.gnm?'GNM steuert Kiefer, Mundform, Brauen und Lider. Die Konturwahl ändert nur den Lippenspalt. Kopfpose neutral.':
+ take.lab?'Die Kalibrierung steuert das Gesicht. Skelett zeigt Schädel, Hals, Kiefer und Zahnanker.':take.frames?'Kopf und Mimik aus dem Video. Bei Lücken bleibt die Kopfpose erhalten.':
  take.aligned?'Qwen3-TTS · Lokaler Tonabgleich. Mundformen aus Buchstaben.':
  take.piper?'Piper · Lautzeiten geschätzt':take.qwen?take.fallback||'Qwen3-TTS · Zeitmarken geschätzt. Springen ist bis zum geladenen Ton möglich.':
  take.voice?'Beim Fortsetzen oder Ändern des Tempos setzt die Stimme am Wortanfang ein.':

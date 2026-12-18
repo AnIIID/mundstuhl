@@ -59,8 +59,65 @@ const schaedel=(()=>{
    pitch:limit(h[16],.15),yaw:limit(-h[17],.18),roll:limit(h[18],.105)
   }
  }
+ // Nur die lokale Diego-Probe hat eigene Bildzeiten. Die übrigen Spuren
+ // behalten die 25-Hz-Uhr inklusive der bisherigen Endposition.
+ const gnm={key:'DiegoGNM',label:'Diego · GNM / MediaPipe',lab:{gnm:true}}
+ let gapKey='glr'
+ async function loadGnm(signal){
+  const res=await fetch('../_tools/gnm/diego-labor.json',{signal}).catch(()=>null)
+  signal.throwIfAborted()
+  if(!res?.ok)throw Error('GNM-Probe fehlt. Lokalen Diego-Export erstellen.')
+  const {frames,atlas,wav}=await res.json()
+  const image=new Image()
+  image.src='data:image/webp;base64,'+atlas
+  await image.decode()
+  if(image.width!==5760||image.height!==1400||frames.length!==60||
+     frames.some((r,i)=>!['ms','glr','mp','jaw','blink','brow','stretch','pucker','funnel','corner'].every(k=>Number.isFinite(r[k]))||
+      i>0&&![33,34].includes(r.ms-frames[i-1].ms)))throw Error('GNM-Probe unvollständig.')
+  gnm.wav=wav
+  Object.assign(gnm.lab,{frames,image})
+ }
+ function indexAt(clip,t){
+  if(!clip?.gnm)return Math.floor(t*25+.00001)
+  const ms=clip.frames[0].ms+t*1000
+  return Math.max(0,clip.frames.findLastIndex(r=>r.ms<=ms+.001))
+ }
+ function timeAt(clip,i){
+  if(!clip?.gnm)return i/25
+  const rows=clip.frames
+  return (rows[clamp(i,0,rows.length-1)].ms-rows[0].ms)/1000
+ }
+ function gnmPose(r){
+  // Versuchsskalierung für den Ghoul. Beide Konturen mit derselben
+  // Kontaktschwelle. OpenXR jaw_drop ist kein gemessener Gelenkwinkel.
+  const round=clamp(3*(r.funnel+r.pucker))
+  return {
+   gap:clamp((r[gapKey]-2)*1.5,0,24),angle:clamp(1.35*r.jaw,0,.39),
+   width:clamp(45*r.stretch-12*round,-15,12),round,corner:limit(22*r.corner,5),
+   blink:clamp(r.blink),brow:limit(32*r.brow,7),
+   chin:1,cheek:1,tilt:0,pitch:0,yaw:0,roll:0
+  }
+ }
+ let displayed=-1,displayedKey
+ function showGnm(i){
+  if(displayed===i&&displayedKey===gapKey)return
+  displayed=i
+  displayedKey=gapKey
+  const {frames,image}=gnm.lab,r=frames[i]
+  const number=(v,n)=>v.toFixed(n).replace('.',',')
+  $('#gnmTime').value=number(r.ms/1000,3)+' s'
+  for(const [panel,col] of [['#gnm>div',0],['#glr',2],['#mp',1]]){
+   const ctx=$(panel+' canvas').getContext('2d')
+   ctx.drawImage(image,i%6*960+320*col,Math.floor(i/6)*140,320,140,0,0,320,140)
+  }
+  for(const key of ['glr','mp']){
+   $('#'+key+' output').value=number(r[key],2)+' px'
+   pressed($('#'+key),gapKey===key)
+  }
+ }
  function frame(take,t,interpolate=false){
   const clip=take.lab
+  if(clip.gnm)return gnmPose(clip.frames[indexAt(clip,t)])
   const i=clamp(Math.floor(t*25+.00001),0,clip.D.length-1)
   const mode=clip.B?$('#driverMode').value:'D'
   const head=mode==='D'?clip.D[i]:clip.B[i]
@@ -109,31 +166,39 @@ const schaedel=(()=>{
   $('#transcript').hidden=!!clip
   $('#gapChart').hidden=!clip
   if(!clip)return
-  const last=clip.D.length-1
-  const scale=42/Math.max(.15,...clip.B.map(v=>v[1]),...clip.D.map(v=>v[1]))
-  for(const [id,rows] of [['#videoGap',clip.B],['#audioGap',clip.D]]){
-   const line=rows.map((v,i)=>(1000*i/last).toFixed(2)+','+(44-v[1]*scale).toFixed(2))
+  const a=clip.gnm?clip.frames.map(r=>r.glr):clip.B.map(v=>v[1])
+  const b=clip.gnm?clip.frames.map(r=>r.mp):clip.D.map(v=>v[1])
+  const last=a.length-1,scale=42/Math.max(.15,...a,...b)
+  $('#gapChart svg').setAttribute('aria-label',clip.gnm?'Lippenspalt in Pixeln · GNM und MediaPipe':'Lippenspalt im Video und aus dem Ton')
+  for(const [id,rows] of [['#videoGap',a],['#audioGap',b]]){
+   const line=rows.map((v,i)=>(1000*i/last).toFixed(2)+','+(44-v*scale).toFixed(2))
    $(id).setAttribute('d','M'+line.join('L'))
   }
   $('#gapChart svg').onclick=e=>{
    const rect=e.currentTarget.getBoundingClientRect()
-   jump(Math.round(last*(e.clientX-rect.left)/rect.width)/25)
+   jump(timeAt(clip,Math.round(last*(e.clientX-rect.left)/rect.width)))
   }
  }
  function cursor(i,angle){
-  if(!active.lab?.B)return
-  const last=active.lab.D.length-1
+  if(!active.lab?.B&&!active.lab?.gnm)return
+  const last=(active.lab.gnm?active.lab.frames:active.lab.D).length-1
   i=clamp(i,0,last)
+  if(active.lab.gnm)showGnm(i)
   $('#playhead').setAttribute('transform','translate('+1000*i/last+' 0)')
   $('#labFrame').value='#'+i+' · Kiefer '+(angle*180/Math.PI).toFixed(1)+'°'
  }
  function sync(){
   const lab=active?.lab,compare=!!lab?.B
-  $('#reference').value=compare?String(sources.indexOf(active)):''
+  const probe=!!lab?.gnm
+  $('#reference').value=probe?gnm.key:compare?String(sources.indexOf(active)):''
   $('#driveSource').hidden=!compare
-  chart(compare?lab:null)
-  $('#credits').hidden=!library
-  $('#labInfo').textContent=!library?'Lokale Labordaten fehlen. Die Grundbewegung bleibt verfügbar.':
+  $('#gnm').hidden=$('#gnmLegend').hidden=!probe
+  $('#gapLegend').hidden=probe
+  $('#hz').textContent=probe?'29,97 FPS':'25 FPS'
+  chart(compare||probe?lab:null)
+  $('#credits').hidden=!library&&!probe
+  $('#labInfo').textContent=probe?'GNM · 60 Bilder. Kontur anklicken, um den Lippenspalt zu wechseln. Kiefer und Mimik bleiben bei GNM.':
+   !library?'Lokale Labordaten fehlen. Die Grundbewegung bleibt verfügbar.':
    compare?({B:'Kopf und Mund aus der Aufnahme.',C:'Kopf aus Video, Mund und Kiefer aus Ton.',D:'Mund und Gesten aus Ton · '+encoder})[$('#driverMode').value]:
    lab?'Mund und Gesten aus Ton · '+encoder:
    active?.frames?'Gesichtsbewegung aus dem geladenen Video.':
@@ -165,11 +230,21 @@ const schaedel=(()=>{
     const track=data.sentences.find(s=>s.hash===hash)
     if(track)sentences[i]={...track,mean}
    }
-   select.disabled=false
   }catch(e){console.warn('Schädellabor',e)}
+  $('#gnmLink').hidden=true
+  select.add(new Option(gnm.label,gnm.key))
+  select.disabled=false
+  $('#gnmSeal').onclick=()=>jump(timeAt(gnm.lab,7))
+  $('#gnmOpen').onclick=()=>jump(timeAt(gnm.lab,47))
+  for(const key of ['glr','mp'])$('#'+key).onclick=()=>{
+   gapKey=key
+   preview=null
+   if(editing)configureRig.end()
+   paint()
+  }
   select.onchange=()=>{
    if(!select.value)return $('#takes button').click()
-   return openClip(sources[+select.value])
+   return openClip(select.value===gnm.key?gnm:sources[+select.value])
   }
   $('#driverMode').onchange=()=>{
    preview=null
@@ -180,16 +255,21 @@ const schaedel=(()=>{
  }
  function openClip(take,frameIndex=0){
   return run(async signal=>{
+   if(take===gnm&&!take.wav)await loadGnm(signal)
    if(!take.media)await prepare(take,signal)
    signal.throwIfAborted()
-   if(isNora)selectAvatar(false)
+   if(take===gnm){
+    gapKey='glr'
+    $('#recordings').hidePopover()
+   }
+   if(isNora||take===gnm&&avatarIndex!==0)selectAvatar(false)
    activate(take)
-   if(frameIndex>0)jump(Math.min(frameIndex,take.lab.D.length-1)/25)
+   if(frameIndex>0)jump(timeAt(take.lab,Math.min(frameIndex,(take.lab.frames||take.lab.D).length-1)))
   }).finally(sync)
  }
  async function start(fallback){
   const params=new URLSearchParams(location.search)
-  const take=sources.find(item=>item.key===params.get('aufnahme'))
+  const take=[...sources,gnm].find(item=>item.key===params.get('aufnahme'))
   if(!take)return fallback.click()
   for(const [key,selector] of [['modus','#driverMode'],['tempo','#speed']]){
    const value=params.get(key)
@@ -202,7 +282,11 @@ const schaedel=(()=>{
   if(params.get('zoom')==='1')$('#zoom').click()
   const i=Number(params.get('bild'))
   await openClip(take,Number.isInteger(i)?i:0)
-  if(!active)fallback.click()
+  if(!active){
+   const message=statusNode.textContent
+   await fallback.onclick()
+   notice(message,true)
+  }
   else if(params.has('kieferprobe')){
    const amount=Number(params.get('kieferprobe'))
    if(Number.isFinite(amount))previewJaw(clamp(amount,0,100))
@@ -213,7 +297,7 @@ const schaedel=(()=>{
    key,marks:lab.letterTimes,rows:lab.B.map(u=>transfer(u,u,lab.mean))
   }))
  }
- return {load,start,frame,sync,match,sentences,cursor,teachers}
+ return {load,start,frame,sync,match,sentences,cursor,teachers,indexAt,timeAt}
 })()
 
 // Zwei Halsglieder wie speech.neck, aber in den Ruhekoordinaten des Ghouls.

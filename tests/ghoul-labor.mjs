@@ -9,10 +9,10 @@ export default async ({goto,eval:ev,sleep,click,cdp} )=>{
   }
   throw Error(expr+' · '+await ev('statusNode.textContent'))
  }
- await goto(base)
+ await goto(base+'web/ghoul.html?studio=1')
  await wait('!play.disabled&&!busy')
  assert.ok(await ev('location.pathname==="/web/ghoul.html"&&!isNora&&!!active.lab?.D'))
- assert.equal(await ev('$("#reference").options.length'),6)
+ assert.equal(await ev('$("#reference").options.length'),7)
  assert.equal(await ev('(async()=> (await fetch("/_tools/riglabor/vergleich.js")).status)()'),404)
  await click('#skeleton')
  assert.ok(await ev('layers.rig&&!!render.bones'))
