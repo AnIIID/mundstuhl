@@ -6,6 +6,31 @@ function localVoices(){
  return (window.speechSynthesis?.getVoices()||[]).filter(v=>v.localService&&/^de(?:[-_]|$)/i.test(v.lang))
 }
 
+// Immer nach der Zahlenaussprache teilen. Nur ein überlanges Einzelwort
+// braucht eine harte Grenze. Satzzeichen bleiben beim vorigen Abschnitt.
+function speechParts(text,limit){
+ const parts=[]
+ let part=''
+ function flush(){
+  if(/[\p{L}\p{N}]/u.test(part))parts.push(part)
+  part=''
+ }
+ for(let word of text.split(/\s+/u)){
+  if(!word)continue
+  if(part&&part.length+1+word.length>limit)flush()
+  while(word.length>limit){
+   const end=/[\uD800-\uDBFF]/.test(word[limit-1])?limit-1:limit
+   part=word.slice(0,end)
+   flush()
+   word=word.slice(end)
+  }
+  part+=(part?' ':'')+word
+  if(/[.!?…][“”"»)]*$/u.test(word)||part.length>=limit/2&&/[,;:]$/.test(word))flush()
+ }
+ flush()
+ return parts
+}
+
 // Die Zeitachse ist für die Navigation fest. Während der Wiedergabe verankert
 // jedes gemeldete Wort die Uhr neu. charIndex zählt UTF-16-Codeeinheiten.
 function liveTrack(text,voice){
@@ -70,7 +95,14 @@ function livePlayer(text,voice,segments,duration){
    if(utterance)return
    if(this.ended)position=0
    const first=segments.findLast(s=>s.start<=position)
-   const u=new SpeechSynthesisUtterance(text.slice(first.index))
+   const start=segments.indexOf(first)
+   let end=start+1
+   while(end<segments.length&&segments[end].index-first.index<200){
+    if(/[.!?…]\s+$/u.test(text.slice(segments[end-1].index,segments[end].index)))break
+    end++
+   }
+   const nextPart=segments[end]
+   const u=new SpeechSynthesisUtterance(text.slice(first.index,nextPart?.index))
    u.lang=voice.lang
    u.voice=voice
    u.rate=rate
@@ -97,6 +129,7 @@ function livePlayer(text,voice,segments,duration){
    u.onend=()=>{
     if(utterance!==u)return
     utterance=origin=null
+    if(nextPart){position=nextPart.start;return this.play()}
     position=duration
     if(this.loop)return this.play()
     this.onpause?.()

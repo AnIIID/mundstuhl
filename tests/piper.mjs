@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict'
 
 export default async ({cdp,goto,click,eval:ev,sleep})=>{
- await goto(process.env.MUNDSTUHL_URL||'http://127.0.0.1:8775/')
- for(let i=0;i<100&&!await ev('entry.open');i++)await sleep(50)
- assert.ok(await ev("entry.open&&meshActive&&!words.value&&!media.duration&&!takes.children.length&&typeof paarTest==='undefined'&&!noraProfile.tracks"))
- await click('#loadVoice')
- for(let i=0;i<150&&await ev('entry.open');i++)await sleep(100)
- assert.ok(await ev("piperReady&&voice.value==='piper'"),await ev('entryState.textContent'))
+ await cdp('Page.addScriptToEvaluateOnNewDocument',{source:"Object.defineProperty(window,'localStorage',{value:sessionStorage})"})
+ await goto(new URL('/web/ghoul.html?live=1',process.env.MUNDSTUHL_URL||'http://127.0.0.1:8775/').href)
+ for(let i=0;i<100&&!await ev('!!active');i++)await sleep(50)
+ assert.ok(await ev("!studioMode&&!words.value&&!media.duration&&!takes.children.length&&typeof paarTest==='undefined'&&!noraProfile.tracks"))
+ await ev("voiceSelect.value='piper';voiceSelect.onchange();void 0")
  const {result:{value:results}}=await cdp('Runtime.evaluate',{expression:'('+probe.toString()+')()',userGesture:true,awaitPromise:true,returnByValue:true})
- assert.ok(results.streaming&&results.samples===3&&results.delay===172,JSON.stringify(results))
+ assert.ok(results.streaming&&results.samples===3&&results.dry&&results.timing,JSON.stringify(results))
  return results
 }
 
@@ -25,6 +24,7 @@ async function probe(){
  document.querySelector('form').requestSubmit()
  while(streamRequest)await new Promise(r=>setTimeout(r,25))
  piperCall=original
+ const timing=active.sections.length===3&&active.sections.every(s=>s.timing==='piper'&&s.marks.at(-1)[0]<=s.duration)
  const old=bus
  bus=null
  const ctx=new OfflineAudioContext(1,24000,48000)
@@ -35,6 +35,6 @@ async function probe(){
  src.start()
  bus=old
  const data=(await ctx.startRendering()).getChannelData(0)
- const peak=i=>data.indexOf(Math.max(...data.slice(i,i+5000)),i)
- return {firstMs,samples,streaming,delay:(peak(9000)-peak(1000))/48}
+ return {firstMs,samples,streaming,dry:!data.slice(9000).some(Boolean),timing}
+
 }

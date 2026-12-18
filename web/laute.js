@@ -44,6 +44,13 @@ const lautRig=(()=>{
   const out=[]
   for(let i=0;i<marks.length;i++){
    const [time,c]=marks[i],prev=marks[i-1]?.[1]||'|',next=marks[i+1]?.[1]
+   if(marks[i][2]){
+    // Direkt aus Lautschrift, ohne die Buchstabenregeln für ei, ch und h.
+    const code=marks[i][2]
+    const at=Math.max((out.at(-1)?.at??-1)+.005,time-('BP'.includes(code)?.052:.022))
+    out.push({at,code,time})
+    continue
+   }
    if(c==='|'||c==='h'&&prev!=='|')continue
    let code='T'
    for(const [j,g] of ['b','p','m','h','a','eä','iy','oö','uü','fvw','szß'].entries())

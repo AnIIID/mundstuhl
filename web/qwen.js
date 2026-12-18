@@ -154,6 +154,7 @@ function pcmPlayer(ctx,estimate){
     schedule(block)
    }
    length+=buffer.duration
+   return (buf.length-buffer.length)/hz
   },
   async samples16k(){
    // Exakt dieselben Blöcke und derselbe gekürzte Vorlauf wie bei play().
@@ -201,17 +202,38 @@ async function alignQwen(take,signal){
  signal.throwIfAborted()
  // Auch wenn die Zuordnung scheitert, kennt der Puffer die Sprechpausen.
  take.quiet=speechPauses(samples)
- if(!take.form)throw Error('Tonabgleich braucht bis zu 500 Zeichen in deutscher Sprechform.')
+ if(!take.form||take.form.spoken.length>500)throw Error('Tonabgleich braucht bis zu 500 Zeichen in deutscher Sprechform.')
  const {marks,cues}=await alignSamples(take.form.spoken,samples,signal)
  signal.throwIfAborted()
  if(!marks?.length||!cues?.length)throw Error('Keine Zeitmarken erhalten.')
  Object.assign(take,{marks,cues,aligned:true,fallback:null,gestures:null})
 }
 
+// Zeiten der Synthese (Thorsten) oder deutsche Lautdauern aus dem
+// Paartraining. Qwen gibt nur PCM aus. Dort bleibt die Zuordnung geschätzt.
+function soundTrack(symbols,durations,trim=0){
+ const measured=durations?.length===symbols.length
+ const marks=[[0,'|']]
+ const groups={B:'b',P:'p',M:'m',H:'h',A:'aɑɐ',E:'eɛə',I:'iɪj',O:'oɔøœ',U:'uʊyʏ',F:'fv',S:'szʃʒç'}
+ let time=-trim
+ for(const [i,c] of symbols.entries()){
+  const key=i===0?'^'+c:c+(symbols[i+1]??'$')
+  const dt=measured?durations[i]:(lautZeiten.pair[key]??lautZeiten.single[c]??4)*.016
+  if(c===' ')marks.push([Math.max(0,time),'|'])
+  else if(/\p{L}/u.test(c)&&!['ˈ','ˌ','ː'].includes(c)){
+   const code=Object.keys(groups).find(k=>groups[k].includes(c))??'T'
+   marks.push([Math.max(0,time+dt/2),c,code])
+  }
+  time+=dt
+ }
+ return {marks,duration:time,measured}
+}
+
 async function speakQwen(text,id,audition=false,sent=null,originalText=text){
  const piper=id==='piper'
  const name=piper?'Thorsten':qwenVoices.find(v=>qwenId(v)===id)
- const form=germanSpeech(text),spoken=form?.spoken??text
+ const form=germanSpeech(text,Infinity),spoken=form?.spoken??text
+ const direct=audition||!studioMode||spoken.length>500
  const take={...liveTrack(spoken,{name:piper?'Piper · Thorsten':'Qwen · '+name}),text,form,originalText}
  const estimate=take.media.duration
  audioEngine??=new AudioContext()
@@ -224,6 +246,10 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text){
  take.qwen=true
  take.piper=piper
  take.sent=sent
+ if(!studioMode){
+  take.sections=[]
+  $('#stop').hidden=false
+ }
  notice((piper?'Piper · ':'Qwen · ')+name+' lädt …')
  try{
   await ready
@@ -241,17 +267,53 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text){
   }
   if(!piper&&warming)await warming
   stream.signal.throwIfAborted()
-  await (piper?piperRequest:qwenRequest)(id,spoken,stream.signal,msg=>{
-   if(!piper)warmUntil=performance.now()+270000
-   player.append(msg)
-   if(audition&&player.bufferedTime>0)start()
-  })
-  stream.signal.throwIfAborted()
-  if(!player.bufferedTime)throw Error('Stimme hat keinen Ton geliefert.')
+  const parts=direct?speechParts(spoken,piper?75:110):[spoken]
+  const finished=[]
+  for(const part of parts){
+   stream.signal.throwIfAborted()
+   const startTime=player.bufferedTime
+   const rough=liveTrack(part,take.voice)
+   let track={marks:rough.marks,duration:rough.media.duration-.22}
+   const section={start:startTime,marks:track.marks,cues:rough.cues}
+   if(!studioMode&&!piper){
+    const phones=await piperCall(part,true).catch(()=>null)
+    stream.signal.throwIfAborted()
+    if(phones?.symbols)track=soundTrack(phones.symbols)
+   }
+   function receive(msg){
+    stream.signal.throwIfAborted()
+    if(!piper)warmUntil=performance.now()+270000
+    const skip=player.append(msg)||0
+    if(player.bufferedTime===startTime)return
+    if(take.sections&&take.sections.at(-1)!==section){
+     if(piper&&msg.symbols)track=soundTrack(msg.symbols,msg.durations,skip)
+     section.marks=track.marks
+     section.timing=track.measured?'piper':track.marks===rough.marks?'letters':'pairs'
+     take.sections.push(section)
+    }
+    if(direct)start()
+   }
+   if(piper)receive(await piperCall(part))
+   else await qwenRequest(id,part,stream.signal,receive)
+   stream.signal.throwIfAborted()
+   if(player.bufferedTime<=startTime)throw Error('Stimme hat keinen Ton geliefert.')
+   const length=player.bufferedTime-startTime
+   // Jede Passage beginnt am tatsächlichen Ende der vorherigen.
+   // Bereits gezeigte Lautzentren bei der Korrektur stehen lassen.
+   const end=player.speechEnd>startTime?player.speechEnd-startTime:length
+   const elapsed=Math.max(0,player.currentTime-startTime)
+   if(!track.measured&&elapsed<track.duration){
+    const scale=(end-elapsed)/(track.duration-elapsed)
+    section.marks=track.marks.map(([t,...rest])=>[t<=elapsed?t:elapsed+(t-elapsed)*Math.max(0,scale),...rest])
+    section.cues=[[length,'X']]
+   }
+   section.duration=length
+   for(const [time,c] of rough.marks)finished.push([startTime+time*end/(rough.media.duration-.22),c])
+  }
   player.seal()
-  take.marks=take.marks.map(([t,c])=>[t*(player.speechEnd||player.duration)/(estimate-.22),c])
+  take.marks=finished
   take.cues=[[player.duration,'X']]
-  if(!audition){
+  if(!direct){
    notice('Wörter und Lippen am Ton ausrichten …')
    try{
     await alignQwen(take,stream.signal)
@@ -273,7 +335,10 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text){
  }catch(e){
   player.pause()
   if(player.bufferedTime)player.seal()
-  if(!stream.signal.aborted)notice(e.message,true)
+  if(!stream.signal.aborted){
+   $('#stop').hidden=true
+   notice(e.message,true)
+  }
  }finally{
   if(streamRequest===stream)streamRequest=null
  }
@@ -281,9 +346,9 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text){
 
 let piperWorker,piperReady=false,requestId=0
 const pendingSpeech=new Map()
-function piperCall(text){
+function piperCall(text,onlyPhones=false){
  if(!piperWorker){
-  piperWorker=new Worker('piper.js')
+  piperWorker=new Worker('piper.js?v=2')
   piperWorker.onerror=()=>{
    for(const task of pendingSpeech.values())task.reject(Error('Piper fehlt. Lokale Installation prüfen.'))
    pendingSpeech.clear()
@@ -295,31 +360,15 @@ function piperCall(text){
    const task=pendingSpeech.get(data.id)
    pendingSpeech.delete(data.id)
    if(data.error)return task.reject(Error(data.error))
-   piperReady=true
+   piperReady=data.ready
    task.resolve(data)
   }
  }
  return new Promise((resolve,reject)=>{
   const id=++requestId
   pendingSpeech.set(id,{resolve,reject})
-  piperWorker.postMessage({id,text})
+  piperWorker.postMessage({id,text,onlyPhones})
  })
-}
-async function piperRequest(id,text,signal,receive){
- let part=''
- async function flush(){
-  signal.throwIfAborted()
-  const block=await piperCall(part)
-  signal.throwIfAborted()
-  receive(block)
-  part=''
- }
- for(const word of text.split(/\s+/)){
-  if(part&&part.length+word.length>55)await flush()
-  part+=(part?' ':'')+word
-  if(/[.!?…]$/.test(word)||part.length>=24&&/[,;:]$/.test(word))await flush()
- }
- if(part)await flush()
 }
 let bus
 const effectInputs=['delayMs','echoMix','roomMix'].map(id=>document.getElementById(id))

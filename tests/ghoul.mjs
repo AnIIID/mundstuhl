@@ -11,7 +11,7 @@ export default async ({goto,eval:ev,sleep,click,cdp} )=>{
   }
   throw Error(expr)
  }
- await goto(base+'web/ghoul.html')
+ await goto(base+'web/ghoul.html?studio=1')
  await until('!play.disabled')
  const report=await ev('('+check.toString()+')()')
  assert.equal(report.positions,32)

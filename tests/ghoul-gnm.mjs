@@ -53,6 +53,7 @@ export default async ({cdp,goto,eval:ev,sleep,click,select})=>{
  for(const path of ['gnm/diego-expressions.npy','riglabor/Diego.webm']){
   assert.equal(await ev('(async()=> (await fetch("/_tools/'+path+'")).status)()'),404)
  }
+ await click('#experiments')
  await click('#meshToggle')
  await click('#gnmOpen')
  await wait('meshActive&&lastFrame===47&&!media.seeking')

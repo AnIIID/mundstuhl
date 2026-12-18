@@ -244,6 +244,7 @@
    <input type="range" id="seek" min="0" max="1" value="0" step=".001" aria-label="Abspielposition">
    <div class="row">
     <button id="play" aria-label="Abspielen" disabled><svg><use href="#start"/></svg></button>
+    <button id="stop" type="button" aria-label="Wiedergabe und Erzeugung stoppen" title="Stoppen" hidden><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></svg></button>
     <button id="back" title="Ein Bild zurück" aria-label="Ein Bild zurück"><svg class="flip"><use href="#step"/></svg></button>
     <button id="next" title="Ein Bild vor" aria-label="Ein Bild vor"><svg><use href="#step"/></svg></button>
     <output id="clock"></output>
@@ -409,7 +410,7 @@ document.write('<script src="../daten/'+(studioMode?'lautabgleich':'lautpaare')+
 </script>
 <script src="../daten/lautdaten.js"></script>
 <script src="nora.js?v=4"></script>
-<script src="laute.js"></script>
+<script src="laute.js?v=2"></script>
 <script src="schaedel.js?v=6"></script>
 <script src="kopf.js?v=29"></script>
 <script src="spur.js?v=20"></script>

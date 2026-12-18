@@ -61,6 +61,10 @@ function showActiveControls(){
 function notice(message,error=false){
  statusNode.textContent=statusNode.title=message
  statusNode.classList.toggle('error',error)
+ if(!studioMode){
+  $('#voiceHint').classList.toggle('error',error)
+  if(error)$('#voiceHint').textContent=message
+ }
 }
 const avatarIds=['ghoul','nora','vault']
 let avatarIndex=0
@@ -332,7 +336,7 @@ function configure(){
 
 // Nur Text hat keine gemessene Kopfpose. Eine kleine, abschaltbare Bewegung
 // folgt dem Einsatz der Wörter. Jede Position wird allein aus der Zeit berechnet.
-function speechPose(data,t){
+function speechPose(data,t,headTime=t){
  const goal=lautRig.target(data,t)
  const [open,width,round,corner,jaw]=goal.pose
  const accent=data.marks.reduce((sum,[time,c],i)=>{
@@ -342,8 +346,8 @@ function speechPose(data,t){
  },0)
  const energy=clamp(open/55+accent*.4)
  return {code:goal.code,gap:goal[0],width:(width-98)*.68,round:round/100,
-  tilt:energy*Math.sin(t*4)*.68,corner,chin:1+jaw/14,cheek:1,
-  brow:accent*2.7,yaw:.042*Math.sin(2.4*t),pitch:.04*accent-.012*Math.sin(4*t),roll:.018*Math.sin(3*t)}
+  tilt:energy*Math.sin(headTime*4)*.68,corner,chin:1+jaw/14,cheek:1,
+  brow:accent*2.7,yaw:.042*Math.sin(2.4*headTime),pitch:.04*accent-.012*Math.sin(4*headTime),roll:.018*Math.sin(3*headTime)}
 }
 function videoPose(data,t){
  const i=clamp(Math.floor(t*25+.00001),0,data.frames.length-1)
@@ -374,7 +378,9 @@ function jawV2(source,t){
 }
 function paint(t=media?.currentTime||0,eyeTime=t){
  if(!render||!active)return
- const source=preview||(active.lab?schaedel.frame(active,t,skinV2Active):active.frames?videoPose(active,t):speechPose(active,t))
+ const section=active.sections?.findLast(s=>s.start<=t)
+ const local=section?t-section.start:t,voice=section??active
+ const source=preview||(active.lab?schaedel.frame(active,t,skinV2Active):active.frames?videoPose(active,t):speechPose(voice,local,t))
  const p=Object.assign(eyePose(eyeTime),source)
  if(!preview&&!isNora&&active.gestures){
   const i=clamp(Math.floor(t*25+.00001),0,active.gestures.length-1)
@@ -385,8 +391,8 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  // Nur im Stillstand die neutrale Rig-Pose zeigen.
  const neutral=editing&&media.paused
  if(!preview&&!neutral&&learner.enabled(active)){
-  const hit=articulation.apply(learner.model,active,p,t,$('#useRhythm').checked&&!$('#useRhythm').disabled)
-  if(!skinV2Active&&$('#softTissue').checked)articulation.soften(learner.model,active,p,t)
+  const hit=articulation.apply(learner.model,voice,p,local,$('#useRhythm').checked&&!$('#useRhythm').disabled)
+  if(!skinV2Active&&$('#softTissue').checked)articulation.soften(learner.model,voice,p,local)
   $('#transition').value=hit?hit.id.split('').join(' → ')+' · '+hit.n+' Beispiele':''
  }
  if(skinV2Active){
@@ -527,6 +533,13 @@ function playing(on){
  }
  if(on)timer=requestAnimationFrame(tick)
 }
+$('#stop').onclick=()=>{
+ cancelStream()
+ media?.pause()
+ if(media?.duration)jump(0)
+ notice('Gestoppt')
+ $('#stop').hidden=true
+}
 play.onclick=()=>{
  if(editing)configureRig.end()
  if(!media.paused)return media.pause()
@@ -570,6 +583,7 @@ function activate(take){
   if(media.paused)return
   if(take.voice)notice('Live · '+take.voice.name.split(' - ')[0])
   playing(true)
+  if(!studioMode)$('#stop').hidden=false
   paint()
   if(take.sent!=null){
    const elapsed=Math.round(performance.now()-take.sent)
@@ -584,7 +598,7 @@ function activate(take){
   paint()
  }
  media.onseeked=()=>paint()
- media.onended=()=>{notice('Bereit');paint();startIdle()}
+ media.onended=()=>{$('#stop').hidden=true;notice('Bereit');paint();startIdle()}
  media.loop=$('#repeat').getAttribute('aria-pressed')==='true'
  media.playbackRate=+$('#speed').value
  media.currentTime=0
@@ -601,7 +615,7 @@ function activate(take){
  startIdle()
 }
 function showTiming(take){
- const retry=take.qwen&&take.media.completed&&!take.aligned&&!!take.form&&take.media.duration<=90
+ const retry=take.form?.spoken.length<=500&&take.qwen&&take.media.completed&&!take.aligned&&!!take.form&&take.media.duration<=90
  $('#align').hidden=!take.file&&!retry
  $('#align').textContent=retry?'Ton abgleichen':'Text zuordnen'
  $('#align').title=retry?'Gespeicherten Ton ohne neue Sprachausgabe am ursprünglichen Text ausrichten':'Eingegebenen Text am Videoton ausrichten'
@@ -748,10 +762,11 @@ $('form').onsubmit=e=>{
   try{text=normalizeGerman(originalText).trim()}
   catch{return notice('Aussprache fehlgeschlagen. nrmlz deaktivieren und erneut starten.',true)}
   normalizeStatus.textContent=text
-  if(!text||text.length>500)return notice('Sprechform muss 1 bis 500 Zeichen lang sein.',true)
+  if(!text)return notice('Die Sprechform ist leer.',true)
  }
  if(skinLabActive)$('#speechLive').textContent='Warte auf Sprachstart …'
  if($('#askGroq').checked){
+  if(text.length>500)return notice('Groq-Fragen sind auf 500 Zeichen begrenzt. Zum Vorlesen Groq abwählen.',true)
   askGroq(text).catch(e=>notice(e.message,true))
   return
  }
@@ -1061,7 +1076,6 @@ async function compareSkin(){
 }
 
 function configureLayout(){
- if(!studioMode)return
  let panelKey='panels',sizes=readLocal(panelKey,{})
  const handles=[]
  function handle(el,title,axis=1,sign=1,after=true){
@@ -1133,6 +1147,7 @@ function configureLayout(){
   handles.forEach(fn=>fn())
   saveLocal(panelKey,sizes)
  }
+ if(studioMode){
  handle($('#library'),'Breite der Bibliothek',0)
  handle($('#inspector'),'Breite der Einstellungen',0,-1,false)
  handle($('#library'),'Höhe der Bibliothek')
@@ -1141,6 +1156,7 @@ function configureLayout(){
  handle($('form'),'Höhe der Texteingabe',1,-1,false)
  for(const el of document.querySelectorAll('.block,#bas,#guide,#rigInfo')){
   handle(el,el.querySelector('h2,summary').textContent.trim()+' anpassen')
+ }
  }
  const voices={}
  let otherControls

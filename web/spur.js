@@ -1,6 +1,6 @@
 // Das deutsche CTC-Modell kennt nur Buchstaben. Für Synthese und Abgleich
 // dieselbe Sprechform benutzen. Die Anzeige behält die Schreibweise des Nutzers.
-function germanSpeech(text){
+function germanSpeech(text,limit=500){
  const units=['null','eins','zwei','drei','vier','fünf','sechs','sieben','acht','neun',
   'zehn','elf','zwölf','dreizehn','vierzehn','fünfzehn','sechzehn','siebzehn','achtzehn','neunzehn']
  const tens=['','','zwanzig','dreißig','vierzig','fünfzig','sechzig','siebzig','achtzig','neunzig']
@@ -26,7 +26,7 @@ function germanSpeech(text){
  })
  // Auch direkt benachbarte Blöcke wie 42% oder A3 brauchen eine Wortgrenze.
  const spoken=tokens.map((s,i)=>i%2===0&&i&&i<tokens.length-1&&!s?' ':s).join('').replace(/\s+/g,' ').trim()
- if(!/[a-zäöüß]/i.test(spoken)||/[^a-zäöüß .,!?;:…„“”"'()–—-]/i.test(spoken)||spoken.length>500)return null
+ if(!/[a-zäöüß]/i.test(spoken)||/[^a-zäöüß .,!?;:…„“”"'()–—-]/i.test(spoken)||spoken.length>limit)return null
  return {parts,tokens,spoken}
 }
 
@@ -86,13 +86,14 @@ function buildScore(take){
   b.onclick=()=>first?jump(first.time):previewSound(code)
   sounds.append(b)
  }
+ const byTime=new Map(anchors.map(a=>[a.time,a.entry]))
  const items=take.pairs??phones.slice(1).flatMap((b,i)=>{
   const a=phones[i]
   if(b.time-a.time>.32)return []
   return [[a.time,b.time,a.code+' → '+b.code]]
  })
  for(const [start,end,name] of items){
-  const at=t=>anchors.find(a=>Math.abs(a.time-t)<.001)?.entry
+  const at=t=>byTime.get(t)??(take.pairs?anchors.find(a=>Math.abs(a.time-t)<.001)?.entry:null)
   const a=at(start),b=at(end)
   if(!a||!b)continue
   const button=document.createElement('button')
