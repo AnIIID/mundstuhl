@@ -1,6 +1,23 @@
 // Das deutsche CTC-Modell kennt nur Buchstaben. Für Synthese und Abgleich
 // dieselbe Sprechform benutzen. Die Anzeige behält die Schreibweise des Nutzers.
-function germanSpeech(text,limit=500){
+function speechPunctuation(text){
+ // Satzgrenzen müssen auch ohne Leerzeichen beim Phonemwandler ankommen.
+ // Erst nach der Zahlenaussprache anwenden, damit 1.234,56 erhalten bleibt.
+ return text.replace(/(?<=\p{L})['’ʼ](?=\p{L})/gu,'')
+  .replace(/[„“”«»‹›"'‘’(){}[\]]/gu,' ')
+  .replace(/[–—]|\s+-\s+/gu,', ')
+  .replace(/([^\s.!?…,:;])[ \t]*[\r\n]+/gu,'$1. ')
+  .replace(/(?:[.!?…,:;]\s*)+/gu,run=>{
+   if(run.includes('?'))return '? '
+   if(run.includes('!'))return '! '
+   if(/[.…]/u.test(run))return '. '
+   return run[0]+' '
+  })
+  .replace(/\s+([.!?,:;])/gu,'$1').replace(/^[\s.!?,:;-]+/u,'')
+  .replace(/\s+/gu,' ').trim()
+}
+
+function germanSpeech(text,limit=500,system=false){
  const units=['null','eins','zwei','drei','vier','fünf','sechs','sieben','acht','neun',
   'zehn','elf','zwölf','dreizehn','vierzehn','fünfzehn','sechzehn','siebzehn','achtzehn','neunzehn']
  const tens=['','','zwanzig','dreißig','vierzig','fünfzig','sechzig','siebzig','achtzig','neunzig']
@@ -17,16 +34,20 @@ function germanSpeech(text,limit=500){
   return integer+(fraction?' Komma '+digits(fraction):'')
  }
  const symbols={'%':'Prozent','€':'Euro','&':'und','+':'plus'}
- const parts=text.split(/(\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:,\d+)?|[\p{L}\p{M}]+|[%€&+])/u)
+ const short={'z.b.':'zum Beispiel','d.h.':'das heißt','u.a.':'unter anderem','bzw.':'beziehungsweise','dr.':'Doktor','prof.':'Professor'}
+ const parts=text.split(/(\b(?:z\.\s*b|d\.\s*h|u\.\s*a|bzw|dr|prof)\.(?=\s*[\p{L}\d:„“"«])|\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:,\d+)?|[\p{L}\p{M}]+|[%€&+])/iu)
  const tokens=parts.map((part,i)=>{
-  if(i%2===0)return part.replace(/[^\s.,!?;:…„“”"'()–—-]/g,' ')
+  if(i%2===0)return part.replace(/[^\s.,!?;:…„“”"'’ʼ()–—-]/gu,' ')
+  const full=short[part.toLowerCase().replace(/\s/g,'')]
+  if(typeof full==='string')return full
   if(/^\d/.test(part))return number(part)
-  if(symbols[part])return symbols[part]
+  if(Object.hasOwn(symbols,part))return symbols[part]
+  if(system)return part
   return part.normalize('NFC').replaceAll('ẞ','ß').replace(/[^a-zäöüß]/gi,c=>c.normalize('NFD').replace(/\p{M}/gu,''))
  })
  // Auch direkt benachbarte Blöcke wie 42% oder A3 brauchen eine Wortgrenze.
- const spoken=tokens.map((s,i)=>i%2===0&&i&&i<tokens.length-1&&!s?' ':s).join('').replace(/\s+/g,' ').trim()
- if(!/[a-zäöüß]/i.test(spoken)||/[^a-zäöüß .,!?;:…„“”"'()–—-]/i.test(spoken)||spoken.length>limit)return null
+ const spoken=speechPunctuation(tokens.map((s,i)=>i%2===0&&i&&i<tokens.length-1&&!s?' ':s).join(''))
+ if(!/\p{L}/u.test(spoken)||spoken.length>limit||(!system&&/[^a-zäöüß .,!?;:-]/i.test(spoken)))return null
  return {parts,tokens,spoken}
 }
 

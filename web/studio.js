@@ -780,13 +780,15 @@ function deliver(text,originalText,sent){
   speakQwen(text,voiceSelect.value,!studioMode||voiceSelect.value==='piper',sent,originalText).catch(e=>notice(e.message,true))
   return
  }
- cancelStream()
  const voice=localVoices().find(v=>v.voiceURI===voiceSelect.value)
  if(!voice)return notice('Keine lokale deutsche Stimme. Bitte eine deutsche Systemstimme installieren.',true)
  try{
-  const take=liveTrack(text,voice)
+  const form=germanSpeech(text,Infinity,true)
+  const take=liveTrack(form?.spoken??text,voice)
+  Object.assign(take,{text,form})
   take.originalText=originalText
   take.sent=sent
+  cancelStream()
   // Der neue Text hat Vorrang vor noch ladenden Videos oder Aufnahmen.
   busy?.abort()
   register(take,text)

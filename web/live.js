@@ -53,7 +53,7 @@ function liveTrack(text,voice){
   segment.end=t
   last=m.index+m[0].length
  }
- if(!segments.length)throw Error('Bitte Text zum Vorlesen eingeben.')
+ if(!segments.length)throw Error('Bitte Wörter oder Zahlen eingeben. Satzzeichen allein haben keinen Sprechlaut.')
  const duration=t+.22
  const media=livePlayer(text,voice,segments,duration)
  return {text,voice,media,marks,cues:[[duration,'X']]}

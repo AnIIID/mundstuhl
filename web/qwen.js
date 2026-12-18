@@ -221,19 +221,41 @@ function soundTrack(symbols,durations,trim=0,rest=0){
  const measured=durations?.length===symbols.length
  const marks=[[0,'|']]
  const groups={B:'b',P:'p',M:'m',H:'h',A:'aɑɐ',E:'eɛə',I:'iɪj',O:'oɔøœ',U:'uʊyʏ',F:'fv',S:'szʃʒç'}
- let time=-trim
+ let time=-trim,pause=0
  for(const [i,c] of symbols.entries()){
   const key=i===0?'^'+c:c+(symbols[i+1]??'$')
   let dt=measured?durations[i]:(lautZeiten.pair[key]??lautZeiten.single[c]??4)*.016
-  if(!measured&&i<symbols.length-1&&'.!?:;'.includes(c))dt+=rest
-  if(c===' ')marks.push([Math.max(0,time),'|'])
-  else if(/\p{L}/u.test(c)&&!['ˈ','ˌ','ː'].includes(c)){
+  // Piper liefert nach Satzenden oft kein Leerzeichen. Eine Grenze pro
+  // Zeichengruppe, erst am Ende der Pause und nie hinter dem letzten Wort.
+  if(' .!?:;,'.includes(c)){
+   if('.!?:;'.includes(c))pause=rest
+   if(c===',')pause=Math.max(pause,rest*.5)
+   if(i+1<symbols.length&&!' .!?:;,'.includes(symbols[i+1])){
+    if(!measured)dt+=pause
+    marks.push([Math.max(0,time+dt),'|'])
+    pause=0
+   }
+  }else if(/\p{L}/u.test(c)&&!['ˈ','ˌ','ː'].includes(c)){
    const code=Object.keys(groups).find(k=>groups[k].includes(c))??'T'
    marks.push([Math.max(0,time+dt/2),c,code])
   }
   time+=dt
  }
  return {marks,duration:time,measured}
+}
+
+// Vor kleingeschriebenen Folgewörtern lässt eSpeak den Punkt sonst
+// bisweilen aus. Nur die Lautanalyse teilen, Qwen behält den Satzverbund.
+async function sectionPhones(part,signal){
+ const symbols=[]
+ for(const sentence of speechParts(part,Infinity)){
+  signal.throwIfAborted()
+  const phones=await piperCall(sentence,true)
+  symbols.push(...phones.symbols)
+  const end=sentence.at(-1)
+  if('.!?'.includes(end)&&!'.!?'.includes(symbols.at(-1)))symbols.push(end)
+ }
+ return symbols
 }
 
 async function speakQwen(text,id,audition=false,sent=null,originalText=text){
@@ -284,9 +306,9 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text){
    let track={marks:rough.marks,duration:rough.media.duration-.22}
    const section={start:startTime,marks:track.marks,cues:rough.cues}
    if(!studioMode&&!piper){
-    const phones=await piperCall(part,true).catch(()=>null)
+    const symbols=await sectionPhones(part,stream.signal).catch(()=>null)
     stream.signal.throwIfAborted()
-    if(phones?.symbols)track=soundTrack(phones.symbols,null,0,.45)
+    if(symbols?.length)track=soundTrack(symbols,null,0,.45)
    }
    function receive(msg){
     stream.signal.throwIfAborted()
