@@ -190,3 +190,20 @@ Das stumme Video zeigt denselben Ausschnitt dreimal, links die Quelle, mittig Me
 60 Bilder mit 33 oder 34 ms Abstand. Bei 16,583 s ist ein offener Mund mit sichtbaren Zähnen zu erkennen. MediaPipe meldet 2,40 px Spalt und GLR 12,52 px. Bei 15,248 s liegen beide Konturen nahe beieinander auf geschlossenen Lippen. Im gesamten Ausschnitt fallen 31 bzw. 6 Bilder unter 2 px. Diese Schwelle ist eine Vergleichshilfe, kein Nachweis für Kontakt.
 
 Der Median der absoluten zweiten Differenz des Spalts beträgt 0,205 bzw. 0,863 px pro Bild². Das Maß enthält echte Bewegungen und reagiert auf die verschiedene Glättung. Die Pearson-Korrelation beträgt 0,30 für den Spalt, 0,08 für Kieferöffnung und −0,13 für Rundung. Der kurze Ausschnitt erlaubt keine allgemeine Rangfolge. Zahnpositionen, Zunge und rigabhängige Skalierung sind ungeprüft. Vor der Übernahme in Ghoul oder Nora beide Signalwege an markierten Kontaktbildern kalibrieren.
+
+#### Diego im Schädellabor
+
+Die lokale Probe lässt sich nach dem Vergleich aus dem Projektstamm mit PowerShell erneuern.
+
+```powershell
+Set-Location 'D:\Projekte\mundstuhl'
+& 'D:\Projekte\mundstuhl\_tools\gnm\env\Scripts\python.exe' -I 'D:\Projekte\mundstuhl\scripts\export\gnm_labor.py'
+```
+
+Der Export braucht die lokalen Ausdrücke, den zwischengespeicherten OpenXR-Mapper, den Vergleich als CSV und MP4, die Originalaufnahme sowie FFmpeg und FFprobe. Das Studio lädt nur die abgeleitete Probe `D:\Projekte\mundstuhl\_tools\gnm\diego-labor.json` auf Abruf. Die 60 Bildzeiten beziehen sich auf den Videobeginn. Der Ton startet bei 15,022 s im Container, da das erste Bild 7 ms nach dem Ton beginnt. Dauer 2,002 s. Quelle des gekürzten Tons und der Mundbilder ist [Diego Martins / Wikitongues](https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Diego_speaking_Portuguese,_English,_Spanish,_French,_Italian,_and_German.webm), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+Im Startdialog „Schädellabor · Diego mit GNM“ wählen oder im Aufnahmestudio unter „Aufnahmen“ das Schädellabor aufklappen. „Schluss“ und „Öffnung“ springen zu Bild 7 und 47. Die farbigen Kurven und Zahlen zeigen den Spalt in Quellpixeln. Ein Klick auf eine Kontur schaltet ausschließlich den Spalt um.
+
+GNM liefert über OpenXR Kieferöffnung, Lippenrundung und -breite, Mundwinkel, Brauen und Lider für das Porträt. Rundung kombiniert Funneler und Pucker. Die Kopfrotation bleibt neutral. Die Skalierung ist ein Versuch am Ghoul. Der Spalt im Rig ist das 1,5-Fache des Anteils über 2 px, begrenzt auf 24. Der Kiefer nutzt 1,35 × jaw_drop vor der Hebelkorrektur. Die Grenze ist keine anatomisch validierte Kontaktschwelle. Die Probe geht nicht ins Lauttraining ein.
+
+Bei 15,248 s ergibt sich mit beiden Konturen ein geschlossener Mund bei 2,1° modellierter Kieferöffnung. Bei 16,583 s ergeben 12,52 px GLR bzw. 2,40 px MediaPipe am Ghoul 15,8 bzw. 0,6 Rig-Einheiten bei jeweils 4,1°. Im Porträt sind mit GLR die Zähne sichtbar. Die Differenz hängt auch von der Skalierung ab. Die Wiedergabe nutzt die bestehenden Ghoul-Modelle. Sie rekonstruiert weder Diegos Zahnstellung noch seine Zunge.
