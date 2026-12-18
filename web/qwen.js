@@ -49,6 +49,7 @@ function prepareQwen(){
 // Spulen und Stimmenvergleiche verfügbar, ohne nochmals die GPU zu benutzen.
 function pcmPlayer(ctx,estimate){
  const blocks=[],sources=new Set()
+ let detector
  let length=0,lastSound=0,position=0,origin=0,rate=1,playing=false,complete=false,fresh=true
  function schedule(block){
   const skip=Math.max(0,position-block.at)
@@ -148,6 +149,7 @@ function pcmPlayer(ctx,estimate){
    }
    const end=buffer.getChannelData(0).findLastIndex(x=>Math.abs(x)>.004)
    if(end>=0)lastSound=length+(end+1)/hz
+   detector?.append(buffer.getChannelData(0),hz)
    const block={at:length,buffer}
    blocks.push(block)
    if(playing){
@@ -170,7 +172,11 @@ function pcmPlayer(ctx,estimate){
    }
    return (await offline.startRendering()).getChannelData(0)
   },
-  section(){fresh=true},
+  section(detect=false){
+   fresh=true
+   detector=detect?pauseDetector(.14):null
+   return detector?.pauses
+  },
   seal(){complete=true;finish()}
  }
  return player
@@ -183,20 +189,30 @@ function cancelStream(){
 
 // Nur zusammenhängende leise Abschnitte schließen. Kurze Konsonanten
 // und Plosive bleiben der Lautspur überlassen.
-function speechPauses(samples){
- const quiet=[]
- let start=0
- for(let i=0;i<samples.length;i+=160){
-  const end=Math.min(samples.length,i+160)
-  let power=0
-  for(let j=i;j<end;j++)power+=samples[j]*samples[j]
-  if(power>0.003**2*(end-i)){
-   if(i-start>=3200)quiet.push([start/16000,i/16000])
-   start=end
+function pauseDetector(min=.2){
+ const pauses=[]
+ let time=0,last=0
+ return {pauses,append(samples,hz){
+  const step=Math.max(1,Math.round(.01*hz))
+  for(let i=0;i<samples.length;i+=step){
+   const end=Math.min(samples.length,i+step)
+   let power=0
+   for(let j=i;j<end;j++)power+=samples[j]*samples[j]
+   if(power>0.003**2*(end-i)){
+    if(time-last>=min-1e-6)pauses.push([last,time])
+    last=time+(end-i)/hz
+   }
+   time+=(end-i)/hz
   }
- }
- if(samples.length-start>=1600)quiet.push([start/16000,samples.length/16000+.1])
- return quiet
+ },finish(){
+  if(time-last>=.1-1e-6)pauses.push([last,time+.1])
+  return pauses
+ }}
+}
+function speechPauses(samples){
+ const detector=pauseDetector()
+ detector.append(samples,16000)
+ return detector.finish()
 }
 
 async function alignQwen(take,signal){
@@ -219,7 +235,7 @@ async function alignQwen(take,signal){
 // Sekunde ab (Median 0,48 s). Piper schreibt dort nur das Zeichen.
 function soundTrack(symbols,durations,trim=0,rest=0){
  const measured=durations?.length===symbols.length
- const marks=[[0,'|']]
+ const marks=[[0,'|']],breaks=[]
  const groups={B:'b',P:'p',M:'m',H:'h',A:'aɑɐ',E:'eɛə',I:'iɪj',O:'oɔøœ',U:'uʊyʏ',F:'fv',S:'szʃʒç'}
  let time=-trim,pause=0
  for(const [i,c] of symbols.entries()){
@@ -231,7 +247,10 @@ function soundTrack(symbols,durations,trim=0,rest=0){
    if('.!?:;'.includes(c))pause=rest
    if(c===',')pause=Math.max(pause,rest*.5)
    if(i+1<symbols.length&&!' .!?:;,'.includes(symbols[i+1])){
-    if(!measured)dt+=pause
+    if(!measured&&pause){
+     breaks.push({from:time,to:time+dt+pause,weak:pause<rest})
+     dt+=pause
+    }
     marks.push([Math.max(0,time+dt),'|'])
     pause=0
    }
@@ -241,7 +260,42 @@ function soundTrack(symbols,durations,trim=0,rest=0){
   }
   time+=dt
  }
- return {marks,duration:time,measured}
+ return {marks,duration:time,measured,breaks}
+}
+
+// Qwen variiert das Tempo auch für identische Texte. Nur Pausen zwischen
+// zwei hörbaren Einsätzen nutzen. Ein Komma wird oft ohne Pause gesprochen.
+function fitSpeechPauses(track,pauses,end){
+ if(!pauses?.length||!track.breaks?.length)return
+ const anchors=[[0,0]]
+ // Nicht jedes Zeichen erzeugt Stille. Passende Grenzen in Reihenfolge
+ // suchen, unsichere Atempausen überspringen, nie zurückspringen.
+ let rate=end?end/track.duration:1
+ for(const [start,stop] of pauses){
+  const [prev,at]=anchors.at(-1)
+  let best,error=.65
+  for(const b of track.breaks){
+   if(b.from<=prev)continue
+   const scale=(start-at)/(b.from-prev)
+   if(scale<.3||scale>4)continue
+   const delta=Math.abs(stop-(at+rate*(b.to-prev)))+(b.weak?.14:0)
+   if(delta<error){best=b;error=delta}
+  }
+  if(!best)continue
+  anchors.push([best.from,start],[best.to,stop])
+  if(!end)rate=clamp(stop/best.to,.65,2)
+ }
+ const [last,actual]=anchors.at(-1)
+ const finish=end??actual+(track.duration-last)*rate
+ if(!last||finish<=actual||last>=track.duration)return
+ anchors.push([track.duration,finish])
+ let i=1
+ const marks=track.marks.map(([time,...rest])=>{
+  while(time>anchors[i][0]&&i<anchors.length-1)i++
+  const [a,start]=anchors[i-1],[b,stop]=anchors[i]
+  return [start+(time-a)/(b-a)*(stop-start),...rest]
+ })
+ return {marks,duration:finish}
 }
 
 // Vor kleingeschriebenen Folgewörtern lässt eSpeak den Punkt sonst
@@ -301,7 +355,6 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text){
   for(const part of parts){
    stream.signal.throwIfAborted()
    const startTime=player.bufferedTime
-   player.section()
    const rough=liveTrack(part,take.voice)
    let track={marks:rough.marks,duration:rough.media.duration-.22}
    const section={start:startTime,marks:track.marks,cues:rough.cues}
@@ -309,6 +362,23 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text){
     const symbols=await sectionPhones(part,stream.signal).catch(()=>null)
     stream.signal.throwIfAborted()
     if(symbols?.length)track=soundTrack(symbols,null,0,.45)
+   }
+   const pauses=player.section(!!track.breaks?.length)
+   let seen=0,estimateEnd=track.duration
+   function adjust(end){
+    const fitted=fitSpeechPauses(track,pauses,end)
+    if(!fitted)return false
+    const elapsed=player.currentTime-startTime
+    // Bereits dargestellte Laute nicht wiederholen. Die Zeitachse der
+    // Mundformen hängt im Cache an cues und muss neu aufgebaut werden.
+    section.marks=fitted.marks.map((mark,i)=>{
+     const old=section.marks[i]
+     if(old[0]<=elapsed)return old
+     return mark[0]<elapsed?[elapsed,...mark.slice(1)]:mark
+    })
+    estimateEnd=fitted.duration
+    section.cues=[[estimateEnd,'X']]
+    return true
    }
    function receive(msg){
     stream.signal.throwIfAborted()
@@ -321,6 +391,10 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text){
      section.timing=track.measured?'piper':track.marks===rough.marks?'letters':'pairs'
      take.sections.push(section)
     }
+    if(pauses&&pauses.length>seen){
+     seen=pauses.length
+     adjust()
+    }
     if(direct)start()
    }
    if(piper)receive(await piperCall(part))
@@ -332,9 +406,9 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text){
    // Bereits gezeigte Lautzentren bei der Korrektur stehen lassen.
    const end=player.speechEnd>startTime?player.speechEnd-startTime:length
    const elapsed=Math.max(0,player.currentTime-startTime)
-   if(!track.measured&&elapsed<track.duration){
-    const scale=(end-elapsed)/(track.duration-elapsed)
-    section.marks=track.marks.map(([t,...rest])=>[t<=elapsed?t:elapsed+(t-elapsed)*Math.max(0,scale),...rest])
+   if(!track.measured&&!adjust(end)&&elapsed<estimateEnd){
+    const scale=(end-elapsed)/(estimateEnd-elapsed)
+    section.marks=section.marks.map(([t,...rest])=>[t<=elapsed?t:elapsed+(t-elapsed)*Math.max(0,scale),...rest])
     section.cues=[[length,'X']]
    }
    section.duration=length
