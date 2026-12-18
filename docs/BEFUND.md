@@ -184,3 +184,9 @@ foreach ($model in 'glr','gmr') {
 Der letzte Befehl reicht für die eingerichtete Umgebung mit gesetztem $python. Er benötigt FFmpeg, `D:\Projekte\mundstuhl\_tools\riglabor\Diego.webm` und `D:\Projekte\mundstuhl\_tools\face_landmarker.task`. Der OpenXR-Mapper wird beim ersten Lauf geladen. Die 383 Ausdruckskoeffizienten pro Bild bleiben lokal in `D:\Projekte\mundstuhl\_tools\gnm\diego-expressions.npy`.
 
 Das stumme Video zeigt denselben Ausschnitt dreimal, links die Quelle, mittig MediaPipe im Videomodus und rechts GLR edge_xxs mit Einzelbilddetektion. Die Bildmitte folgt MediaPipe. Für die Messung zählen die Originalkoordinaten. Der vertikale Lippenspalt nutzt MediaPipe 14 minus 13 und näherungsweise GLR 233 minus 226. Kopfneigung und seitliche Ansicht beeinflussen diese Projektion. Die Steuersignale stammen separat aus GMR vit_large und dem OpenXR-Mapper ohne Fitter oder zeitliche Glättung. Für die Rundung wird der Mittelwert beider Pucker-Kanäle verwendet.
+
+#### Auswertung von 15,015 bis 16,984 Sekunden
+
+60 Bilder mit 33 oder 34 ms Abstand. Bei 16,583 s ist ein offener Mund mit sichtbaren Zähnen zu erkennen. MediaPipe meldet 2,40 px Spalt und GLR 12,52 px. Bei 15,248 s liegen beide Konturen nahe beieinander auf geschlossenen Lippen. Im gesamten Ausschnitt fallen 31 bzw. 6 Bilder unter 2 px. Diese Schwelle ist eine Vergleichshilfe, kein Nachweis für Kontakt.
+
+Der Median der absoluten zweiten Differenz des Spalts beträgt 0,205 bzw. 0,863 px pro Bild². Das Maß enthält echte Bewegungen und reagiert auf die verschiedene Glättung. Die Pearson-Korrelation beträgt 0,30 für den Spalt, 0,08 für Kieferöffnung und −0,13 für Rundung. Der kurze Ausschnitt erlaubt keine allgemeine Rangfolge. Zahnpositionen, Zunge und rigabhängige Skalierung sind ungeprüft. Vor der Übernahme in Ghoul oder Nora beide Signalwege an markierten Kontaktbildern kalibrieren.
