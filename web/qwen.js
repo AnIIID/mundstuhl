@@ -49,7 +49,7 @@ function prepareQwen(){
 // Spulen und Stimmenvergleiche verfügbar, ohne nochmals die GPU zu benutzen.
 function pcmPlayer(ctx,estimate){
  const blocks=[],sources=new Set()
- let length=0,lastSound=0,position=0,origin=0,rate=1,playing=false,complete=false
+ let length=0,lastSound=0,position=0,origin=0,rate=1,playing=false,complete=false,fresh=true
  function schedule(block){
   const skip=Math.max(0,position-block.at)
   if(skip>=block.buffer.duration)return
@@ -136,10 +136,12 @@ function pcmPlayer(ctx,estimate){
    buf.copyToChannel(data,0)
    // Qwen liefert oft erst einen fast stillen Block. Den Vorlauf bis
    // auf 35 ms entfernen und das Ende für die Zeichenanker festhalten.
+   // Das gilt je Abschnitt: Dessen Lautmarken beginnen bei null.
    let buffer=buf
-   if(!length){
+   if(fresh){
     const onset=data.findIndex(x=>Math.abs(x)>.003)
     if(onset<0)return
+    fresh=false
     const skip=Math.max(0,onset-Math.round(.035*hz))
     buffer=ctx.createBuffer(1,data.length-skip,hz)
     buffer.copyToChannel(data.subarray(skip),0)
@@ -168,6 +170,7 @@ function pcmPlayer(ctx,estimate){
    }
    return (await offline.startRendering()).getChannelData(0)
   },
+  section(){fresh=true},
   seal(){complete=true;finish()}
  }
  return player
@@ -212,14 +215,17 @@ async function alignQwen(take,signal){
 
 // Zeiten der Synthese (Thorsten) oder deutsche Lautdauern aus dem
 // Paartraining. Qwen gibt nur PCM aus. Dort bleibt die Zuordnung geschätzt.
-function soundTrack(symbols,durations,trim=0){
+// rest: Qwen setzt nach Satzzeichen mitten im Abschnitt rund eine halbe
+// Sekunde ab (Median 0,48 s). Piper schreibt dort nur das Zeichen.
+function soundTrack(symbols,durations,trim=0,rest=0){
  const measured=durations?.length===symbols.length
  const marks=[[0,'|']]
  const groups={B:'b',P:'p',M:'m',H:'h',A:'aɑɐ',E:'eɛə',I:'iɪj',O:'oɔøœ',U:'uʊyʏ',F:'fv',S:'szʃʒç'}
  let time=-trim
  for(const [i,c] of symbols.entries()){
   const key=i===0?'^'+c:c+(symbols[i+1]??'$')
-  const dt=measured?durations[i]:(lautZeiten.pair[key]??lautZeiten.single[c]??4)*.016
+  let dt=measured?durations[i]:(lautZeiten.pair[key]??lautZeiten.single[c]??4)*.016
+  if(!measured&&i<symbols.length-1&&'.!?:;'.includes(c))dt+=rest
   if(c===' ')marks.push([Math.max(0,time),'|'])
   else if(/\p{L}/u.test(c)&&!['ˈ','ˌ','ː'].includes(c)){
    const code=Object.keys(groups).find(k=>groups[k].includes(c))??'T'
@@ -268,18 +274,19 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text){
   }
   if(!piper&&warming)await warming
   stream.signal.throwIfAborted()
-  const parts=direct?speechParts(spoken,piper?75:110):[spoken]
+  const parts=direct?speechParts(spoken,piper?75:110,piper?0:55):[spoken]
   const finished=[]
   for(const part of parts){
    stream.signal.throwIfAborted()
    const startTime=player.bufferedTime
+   player.section()
    const rough=liveTrack(part,take.voice)
    let track={marks:rough.marks,duration:rough.media.duration-.22}
    const section={start:startTime,marks:track.marks,cues:rough.cues}
    if(!studioMode&&!piper){
     const phones=await piperCall(part,true).catch(()=>null)
     stream.signal.throwIfAborted()
-    if(phones?.symbols)track=soundTrack(phones.symbols)
+    if(phones?.symbols)track=soundTrack(phones.symbols,null,0,.45)
    }
    function receive(msg){
     stream.signal.throwIfAborted()

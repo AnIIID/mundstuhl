@@ -15,6 +15,7 @@
 - schaedel.js glättet bei 25 Hz. jawRotation dreht Kinn und Zahnanker um die 3D-Achse. Lippenspalt separat, Seitenspur optional, kein Vorschub.
 - DiegoGNM nutzt indexAt/timeAt für eigene Bildzeiten. Konturwahl ändert nur den Spalt. Kein Lernclip.
 - live.js teilt Texte. Systemstimmen melden Wortzeiten. Sprünge zum Wortanfang.
+- Qwen-Abschnitte bündeln Kurzsätze bis 55 Zeichen. Vorlauf-Stille fällt je Abschnitt weg. Schätzung rechnet 0,45 s Pause je innerem Satzzeichen.
 - spur.js zeigt IPA nur für kuratierte Paare. germanSpeech verknüpft Sprechform und Schrift. CTC expandiert ß zu ss, Live zählt es einfach.
 - Halskette am Brustkorb. torsoPose folgt Medienzeit. Haut und Körperplatte teilen Versatz. PNG-Platten als 4∶5-Vollbilder, Kopf und Vorderhaar mit Alpha.
 - Rig-Punkte je Figur in Porträtpixeln. Entweder parent (Punktindex) oder dock (feste Griff-ID). Augenuhr nur außerhalb der Wiedergabe.

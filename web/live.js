@@ -8,7 +8,9 @@ function localVoices(){
 
 // Immer nach der Zahlenaussprache teilen. Nur ein überlanges Einzelwort
 // braucht eine harte Grenze. Satzzeichen bleiben beim vorigen Abschnitt.
-function speechParts(text,limit){
+// Unter min Zeichen bleibt ein Satzende offen: Qwen spricht Kurzsätze als
+// Einzelanfrage gedehnt und mit eigener Stille davor und danach.
+function speechParts(text,limit,min=0){
  const parts=[]
  let part=''
  function flush(){
@@ -25,7 +27,7 @@ function speechParts(text,limit){
    word=word.slice(end)
   }
   part+=(part?' ':'')+word
-  if(/[.!?…][“”"»)]*$/u.test(word)||part.length>=limit/2&&/[,;:]$/.test(word))flush()
+  if(part.length>=min&&/[.!?…][“”"»)]*$/u.test(word)||part.length>=limit/2&&/[,;:]$/.test(word))flush()
  }
  flush()
  return parts
