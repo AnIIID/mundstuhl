@@ -20,7 +20,7 @@ export default async ({cdp,goto,eval:ev,sleep,select,click,fill})=>{
  AudioBufferSourceNode.prototype.start=function(...args){
   const samples=this.buffer.getChannelData(0)
   log.push([Math.round(performance.now()-window.t0),Math.max(...samples.map(Math.abs)),active.voice.name,!!streamRequest])
-  this.disconnect()
+  if(!(this.context instanceof OfflineAudioContext))this.disconnect()
   originalStart.apply(this,args)
  };void 0`)
  const initial=await ev('$("#takes").children.length')

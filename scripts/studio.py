@@ -13,7 +13,6 @@ import tempfile
 import threading
 import time
 import traceback
-import wave
 import webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -81,18 +80,31 @@ def render(text, movie=False, vace=False):
                     cues=[[c["start"], c["value"]] for c in data["mouthCues"]])
 
 
-def align_video(text, pcm):
-    with tempfile.TemporaryDirectory() as folder:
-        wav = Path(folder) / "video.wav"
-        with wave.open(str(wav), "wb") as stream:
-            stream.setparams((1, 2, 16000, 0, "NONE", "NONE"))
-            stream.writeframes(pcm)
-        wav.with_suffix(".txt").write_text(text, encoding="utf8")
-        subprocess.run([sys.executable, "-I", "scripts/align_de.py", str(wav)],
-                       check=True, timeout=300)
-        data = json.loads(wav.with_suffix(".v3.json").read_text("utf8"))
-        return dict(marks=data["metadata"]["ctc"],
-                    cues=[[c["start"], c["value"]] for c in data["mouthCues"]])
+aligner = None
+
+
+def align_pcm(text, pcm):
+    """Abgleich im Serverprozess. Ein eigener Prozess kostet je Satz rund
+    neun Sekunden Importzeit und verdrängt Qwen von der Grafikkarte."""
+    global aligner
+    import importlib.util
+    import numpy as np
+    import torch
+    if aligner is None:
+        spec = importlib.util.spec_from_file_location("align_de", ROOT / "scripts/align_de.py")
+        tool = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(tool)
+        root = ROOT / "_tools/de"
+        net = tool.Wav2Vec2ForCTC.from_pretrained(root, weights_only=True).eval().to(
+            "cuda" if torch.cuda.is_available() else "cpu")
+        aligner = tool, net, json.loads((root / "vocab.json").read_text("utf8"))
+    tool, net, vocab = aligner
+    x = torch.tensor(np.frombuffer(pcm, "<i2").astype(np.float32) / 32768)
+    with torch.inference_mode():
+        scores = net(((x - x.mean()) / x.std())[None].to(net.device)).logits[0]
+    marks = tool.forced(scores.float().cpu().numpy(), text.strip(), vocab)
+    return dict(marks=marks,
+                cues=[[c["start"], c["value"]] for c in tool.cues(marks, len(x) / 16000)])
 
 
 # Alle CUDA-Graphen auf demselben Thread erstellen und wiederverwenden.
@@ -103,8 +115,9 @@ last_stream = 0
 
 
 def release_voice():
-    global model, last_stream
+    global model, last_stream, aligner
     last_stream = 0
+    aligner = None
     if model is not None:
         import torch
         model = None
@@ -151,7 +164,7 @@ def stream_voice(handler, speaker, text):
 
 
 class Studio(SimpleHTTPRequestHandler):
-    server_version = "Mundstuhl/19"
+    server_version = "Mundstuhl/20"
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map,
                       ".mjs": "text/javascript", ".wasm": "application/wasm"}
 
@@ -261,8 +274,14 @@ class Studio(SimpleHTTPRequestHandler):
         if not busy.acquire(False):
             return self.send_error(409)
         try:
-            worker.submit(release_voice).result()
             movie = self.path in ("/film", "/film-vace")
+            if align:
+                try:
+                    body = json.dumps(worker.submit(align_pcm, text, pcm).result()).encode()
+                except ValueError:
+                    return self.send_error(422)
+            else:
+                worker.submit(release_voice).result()
             vace = self.path == "/film-vace"
             if vace:
                 try:
@@ -270,12 +289,7 @@ class Studio(SimpleHTTPRequestHandler):
                         pass
                 except OSError:
                     return self.send_error(503)
-            if align:
-                try:
-                    body = json.dumps(align_video(text, pcm)).encode()
-                except subprocess.CalledProcessError:
-                    return self.send_error(422)
-            else:
+            if not align:
                 body = render(text, True, vace) if movie else json.dumps(render(text)).encode()
         except Exception:
             traceback.print_exc()
@@ -311,6 +325,11 @@ def serve(port):
     global HOST, URL
     HOST = f"127.0.0.1:{port}"
     URL = "http://" + HOST
+    # Der Server läuft ohne Konsole. Ohne Protokoll hinterlässt sein Ende keine Spur.
+    log = open(ROOT / "_tools/studio.log", "a", encoding="utf8", buffering=1)
+    sys.stdout = sys.stderr = log
+    os.dup2(log.fileno(), 2)
+    print(time.strftime("%d.%m.%Y %H:%M:%S"), "Start auf Port", port, "PID", os.getpid())
     with StudioServer(("127.0.0.1", port), Studio) as server:
         server.serve_forever()
 
@@ -320,7 +339,7 @@ def ready(port):
     try:
         conn.request("HEAD", "/web/ghoul.html")
         response = conn.getresponse()
-        return response.status == 200 and response.getheader("Server", "").startswith("Mundstuhl/19 ")
+        return response.status == 200 and response.getheader("Server", "").startswith("Mundstuhl/20 ")
     except (OSError, http.client.HTTPException):
         return False
     finally:

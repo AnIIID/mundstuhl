@@ -12,3 +12,5 @@
 - Training und Modellgeneratoren liegen unter export/.
 
 - Qwen3-TTS 0,6B CustomVoice nutzt einen CUDA-Thread. /qwen liefert bei leerem Text nur das Vorwärmen, sonst PCM16-Blöcke als NDJSON. Vor anderen GPU-Aufträgen und nach fünf Minuten Pause freigeben.
+- /align rechnet im Serverprozess auf demselben CUDA-Thread und lässt Qwen geladen. Ein eigener Prozess je Satz kostet rund neun Sekunden Importzeit.
+- Der Server schreibt nach _tools/studio.log. Aus einem ACC-Agentenlauf über Win32_Process Create starten, sonst endet er mit dem Job des Laufs.
