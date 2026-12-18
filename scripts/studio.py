@@ -39,6 +39,7 @@ assets.update(piper + "node_modules/@diffusionstudio/piper-wasm/build/piper_phon
 assets.update("/ergebnis/" + name + ".mp4" for name in (
     "morgen-nora-kontakt", "morgen-nora-zahnlicht", "vergleich/morgen-nora-zahnlicht", "morgen-nora", "morgen-v8", "morgen-v10-vace", "vergleich/morgen-kiefer-v10",
     "baecker-v8", "baecker-v9-vace", "baecker-v10-vace", "mama-v10-vace", "bruecke-v8"))
+assets.add("/_tools/gnm/diego-labor.json")
 # Only these public extracts are served. Private laboratory runs stay local.
 assets.update("/_tools/riglabor/ghoul/" + filename for filename in (
     "motion.json", "Diego0.wav", "Diego1.wav", "Diego2.wav", "Gereon0.wav", "Carolin0.wav"))
@@ -149,7 +150,7 @@ def stream_voice(handler, speaker, text):
 
 
 class Studio(SimpleHTTPRequestHandler):
-    server_version = "Mundstuhl/17"
+    server_version = "Mundstuhl/18"
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map,
                       ".mjs": "text/javascript", ".wasm": "application/wasm"}
 
@@ -318,7 +319,7 @@ def ready(port):
     try:
         conn.request("HEAD", "/web/ghoul.html")
         response = conn.getresponse()
-        return response.status == 200 and response.getheader("Server", "").startswith("Mundstuhl/17 ")
+        return response.status == 200 and response.getheader("Server", "").startswith("Mundstuhl/18 ")
     except (OSError, http.client.HTTPException):
         return False
     finally:
