@@ -14,14 +14,14 @@
 - ghoul.html über Studio. nora.js vermisst Videos. kopf.js nutzt Porträtpixel und Radiant.
 - schaedel.js glättet bei 25 Hz. jawRotation dreht Kinn und Zahnanker um die 3D-Achse. Lippenspalt separat, Seitenspur optional, kein Vorschub.
 - DiegoGNM nutzt indexAt/timeAt für eigene Bildzeiten. Konturwahl ändert nur den Spalt. Kein Lernclip.
-- live.js nutzt lokale deutsche Stimmen. Wortmeldungen korrigieren Zeiten. Sprünge zum Wortanfang.
+- live.js teilt Texte. Systemstimmen melden Wortzeiten. Sprünge zum Wortanfang.
 - spur.js zeigt IPA nur für kuratierte Paare. germanSpeech verknüpft Sprechform und Schrift. CTC expandiert ß zu ss, Live zählt es einfach.
 - Halskette am Brustkorb. torsoPose folgt Medienzeit. Haut und Körperplatte teilen Versatz. PNG-Platten als 4∶5-Vollbilder, Kopf und Vorderhaar mit Alpha.
 - Rig-Punkte je Figur in Porträtpixeln. Entweder parent (Punktindex) oder dock (feste Griff-ID). Augenuhr nur außerhalb der Wiedergabe.
 - Gleiche Griffe für Anzeige und Treffer. Korrekturen dx/dy für Ruhe und volle Öffnung in Porträtpixeln.
 - Ein Griff für beide Lippenkanten. Halsachse ändert Rotation, Schultermarken folgen Brustkorb.
 
-- Live (?live=1) ohne Satzproben. Piper-Worker liefert Abschnitte, Qwen PCM-Blöcke, beide über voiceBus. Im Studio wartet Qwen außer bei Stimmproben auf /align.
+- Einstieg DiegoGNM. Konversation (?live=1) nutzt lokale Abschnittszeiten, Piper-Dauern oder IPA-Schätzung. /align nur für kurze Studioaufnahmen.
 - Blickziel per Klick mit lokalem Tracker. Ohne Kamera Blick nach vorn. Verdeckter Tab beendet Stream.
 - Porträt und Relief teilen Knoten. Reliefkamera nach Rig-Korrekturen. Ohrseiten = Bildseiten. Beim Ziehen Zoom und Projektion zurückrechnen.
 - Freie Anker speichern u/v im Modellraum. Beim Treffen im Relief sichtbare Dreiecksfläche zurückprojizieren. dx/dy in Porträtpixeln.

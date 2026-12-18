@@ -11,7 +11,7 @@ export default async ({cdp,goto,sleep,eval:ev,click})=>{
   throw Error(expr+' · '+await ev('statusNode.textContent'))
  }
  async function open(){
-  await goto(base+'web/ghoul.html')
+  await goto(base+'web/ghoul.html?studio=1')
   await wait('!busy&&!play.disabled')
  }
  await open()

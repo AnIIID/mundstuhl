@@ -33,10 +33,42 @@ export default async ({cdp,goto,eval:ev,sleep,click})=>{
  assert.ok(!exceptionDetails,exceptionDetails?.exception?.description)
  const r=result.value
  assert.ok(r.duration>40&&r.parts===45&&r.size>1000&&r.stream&&r.clock&&r.stopped&&r.replaced&&r.contacts>30&&r.leaks===0,JSON.stringify(r))
+ let eric
+ if(process.env.MUNDSTUHL_ERIC==='1'){
+  const run=await cdp('Runtime.evaluate',{expression:'('+streamEric.toString()+')()',userGesture:true,awaitPromise:true,returnByValue:true})
+  assert.ok(!run.exceptionDetails,run.exceptionDetails?.exception?.description)
+  eric=run.result.value
+  assert.ok(eric.startsEarly&&eric.size>500&&eric.requests===11&&eric.pairs&&eric.duration>10,JSON.stringify(eric))
+ }
  await click('#experiments')
  await click('#experimentsMenu a[href*="haut=3"]')
  await wait('studioMode&&meshActive&&!busy')
- return {sizes,...r}
+ return {sizes,...r,eric}
+}
+
+async function streamEric(){
+ const text=('Morgen früh fahren wir gemeinsam mit dem Zug nach München. Beim Bäcker kaufen wir fünf frische Brötchen und einen Kaffee. ').repeat(5)+'Am Abend sind wir wieder da.'
+ const original=window.fetch
+ const parts=[]
+ window.fetch=(url,options)=>{
+  if(url==='/align')throw Error('Unerwarteter Tonabgleich')
+  if(url==='/qwen')parts.push(JSON.parse(options.body).text)
+  return original(url,options)
+ }
+ voiceSelect.value='qwen:eric'
+ voiceSelect.onchange()
+ words.value=text
+ const start=performance.now()
+ $('form').requestSubmit()
+ while(streamRequest&&!active.voice.name.includes('Eric'))await new Promise(r=>setTimeout(r,20))
+ const firstMs=Math.round(performance.now()-start)
+ const startsEarly=!!streamRequest&&!media.completed
+ while(streamRequest)await new Promise(r=>setTimeout(r,100))
+ const duration=media.duration
+ $('#stop').click()
+ const pairs=active.sections.length===11&&active.sections.every(s=>s.timing==='pairs')
+ if(parts.filter(Boolean).join(' ')!==text)throw Error('Sprechtext unvollständig')
+ return {size:text.length,firstMs,startsEarly,requests:parts.filter(Boolean).length,pairs,duration}
 }
 
 async function longText(){

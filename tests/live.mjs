@@ -35,7 +35,7 @@ export default async ({goto,eval:ev,sleep,fill,cdp} )=>{
  assert.ok(await ev('!busy&&!navigator.onLine&&active.voice&&active.text.startsWith("Hallo")'))
  await until('seen.includes("André")')
  assert.ok(await ev('seen.includes("Hallo")&&openings.size>2&&$("#pairs").children.length>0'))
- await ev('$("#nora").click();voiceSelect.selectedIndex=localVoices().length-1;words.focus()')
+ await ev('$("#nora").click();voiceSelect.value=localVoices().at(-1).voiceURI;voiceSelect.onchange();words.focus()')
  await fill('#words','Grüße aus Köln, wir testen die neue Stimme.')
  await enter()
  await until('events[1]?.words.length>=2')

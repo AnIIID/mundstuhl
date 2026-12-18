@@ -34,6 +34,7 @@ async function qwenRequest(id,text,signal,receive){
 function prepareQwen(){
  const id=voiceSelect.value,hint=$('#voiceHint')
  if(!id.startsWith('qwen:'))return
+ if(!studioMode)piperCall('',true).catch(()=>{})
  const ready=()=>'Qwen3-TTS · lokal bereit · '+(studioMode?'Neue Texte starten nach Tonabgleich':'Direktstream')
  if(performance.now()<warmUntil){hint.textContent=ready();return}
  hint.textContent='Qwen3-TTS · Modell wird vorbereitet. Du kannst schon abschicken.'
@@ -233,7 +234,7 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text){
  const piper=id==='piper'
  const name=piper?'Thorsten':qwenVoices.find(v=>qwenId(v)===id)
  const form=germanSpeech(text,Infinity),spoken=form?.spoken??text
- const direct=audition||!studioMode||spoken.length>500
+ const direct=audition||piper||!studioMode||spoken.length>500
  const take={...liveTrack(spoken,{name:piper?'Piper · Thorsten':'Qwen · '+name}),text,form,originalText}
  const estimate=take.media.duration
  audioEngine??=new AudioContext()

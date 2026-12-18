@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 export default async ({cdp,goto,sleep,eval:ev})=>{
  await cdp('Page.addScriptToEvaluateOnNewDocument',{source:"Object.defineProperty(window,'localStorage',{value:sessionStorage})"})
  const open=async()=>{
-  await goto(new URL('web/ghoul.html',process.env.MUNDSTUHL_URL||'http://127.0.0.1:8775/').href)
+  await goto(new URL('web/ghoul.html?studio=1',process.env.MUNDSTUHL_URL||'http://127.0.0.1:8775/').href)
   for(let i=0;i<200&&await ev('play.disabled||!!busy');i++)await sleep(60)
   assert.ok(await ev('!play.disabled&&!busy'))
  }
@@ -47,7 +47,7 @@ async function exercise(){
   return requests.length===2?new Response(null,{status:422}):Response.json({marks,cues:[[6,'X']]})
  }
  try{
-  await speakQwen(text,'qwen:ryan')
+  await speakQwen(text,'qwen:ryan',true)
   media.pause()
   jump(2)
   // Der Stream startet mit geschätzten Zeiten. Erst der manuelle

@@ -382,7 +382,7 @@ header button{white-space:nowrap}
 
 #modes{display:flex;align-items:center;margin-left:clamp(4px,2vw,38px);gap:3px}
 #modes>*{width:auto;padding:9px 13px;font-size:14px;font-weight:500;gap:7px;color:#c3cbc6;white-space:nowrap}
-#modes [aria-current],#experiments:has(+ :popover-open){background:#303b29;color:var(--lime)}
+#modes [aria-current],header:has(#experimentsMenu:popover-open) #experiments{background:#303b29;color:var(--lime)}
 #modes span{text-transform:uppercase;font:600 10px 'Segoe UI';letter-spacing:.8px;color:var(--lime)}
 #experiments{anchor-name:--experiments}
 #experiments svg{width:12px}
@@ -417,7 +417,7 @@ header button{white-space:nowrap}
  .conversation #speaker{display:flex;align-items:center;gap:10px}
  .conversation #voice{width:48%;min-width:0;font-size:13px;padding:9px}
  .conversation #voiceHint{margin:0;line-height:1.2}
- .conversation #writing{display:none}
+ .conversation #writing,.conversation #back,.conversation #next{display:none}
  .conversation #words{padding:9px 12px;font-size:16px}
  .conversation #generate{padding:9px 13px;font-size:14px}
  .conversation header .status{display:none}

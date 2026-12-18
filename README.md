@@ -1,8 +1,28 @@
 # Mundstuhl
 
-Unter Windows öffnet `D:\Projekte\mundstuhl\Mundstuhl.cmd` den Live-Einstieg auf dem ersten verfügbaren Studio-Port. **Modell laden und starten** lädt Piper mit Thorsten (Deutsch, 63 MB) im Browser. Figur auswählen, Text eingeben und Enter drücken. Das Aufnahmestudio mit den früheren Beispielen ist im Startdialog erreichbar.
+Unter Windows öffnet `D:\Projekte\mundstuhl\Mundstuhl.cmd` **Diego GNM** mit dem lokalen Vergleich. Fehlt der Export, startet eine Studioaufnahme mit Hinweis. **Experimente** bündelt das Aufnahmestudio und die Versuche zu Haut und 3D.
 
-Einmalig auf einem neuen Rechner mit Python, npm und curl.exe das Skript `D:\Projekte\mundstuhl\scripts\piper_setup.py` ausführen. Es lädt die Laufzeit und das Modell nach `D:\Projekte\mundstuhl\_tools\piper`. Danach bleibt das Vorlesen lokal. Piper erzeugt Satzabschnitte nacheinander. Der erste Abschnitt bestimmt die Startzeit. Lippenzeiten sind geschätzt.
+## Konversation
+
+1. Oben **Konversation · Live** wählen. Rechts die Stimme auswählen, etwa **Qwen · Eric** oder **Piper · Thorsten**. Die Auswahl bleibt in diesem Browser gespeichert.
+2. Text einfügen und **Sprechen** oder Enter drücken. Umschalt + Enter fügt einen Absatz ein. Ein neuer Text unterbricht den alten. Unter dem Porträt lassen sich Wiedergabe und Erzeugung stoppen. Auf schmalen Bildschirmen wandert die Eingabe nach unten.
+3. Der Browser zerlegt auch lange Texte nach der Zahlenaussprache. Ein einzelner Qwen-Auftrag hat weiterhin eine Grenze von 500 Zeichen. Im Live-Modus kommen kürzere Abschnitte direkt in den Player. Der Speicherbedarf für erneute Wiedergabe wächst mit der Dauer. Der separate Tonabgleich im Aufnahmestudio verarbeitet bis zu 500 Zeichen und 90 Sekunden.
+
+Einmalig auf einem neuen Rechner mit Python, npm und curl.exe das Skript `D:\Projekte\mundstuhl\scripts\piper_setup.py` ausführen. Es lädt die Laufzeit und das Modell nach `D:\Projekte\mundstuhl\_tools\piper`. Danach bleibt das Vorlesen lokal. Piper erzeugt Satzabschnitte nacheinander. Der erste Abschnitt bestimmt die Startzeit.
+
+### Deutsche Lautzeiten
+
+In der Konversation nutzt Thorsten mit dem erweiterten lokalen Modell die Dauerwerte aus seiner Synthese. Eric und die anderen Qwen-Stimmen schätzen die Zeiten aus der deutschen Lautschrift und dem trainierten Folgelautmodell. Jeder Abschnitt bekommt einen neuen Startpunkt im Ton. Fehlt die Lautschrift, bleiben Buchstabenzeiten verfügbar. Systemstimmen melden Wortgrenzen. Die Mundbewegung stammt aus den Rig-Profilen und, wenn aktiviert, den vermessenen Lernclips. Diego GNM ist eine eigene Referenzaufnahme.
+
+Das folgende Training ist optional. Es erzeugt `D:\Projekte\mundstuhl\_tools\phonetik\uebung.txt`, die lokale Modellkopie `D:\Projekte\mundstuhl\_tools\phonetik\thorsten.onnx` mit zusätzlicher Zeitausgabe und die Gewichte `D:\Projekte\mundstuhl\daten\lautzeiten.js`. Die 47 unterstützten BAS-Symbole ergeben 2.209 geordnete Übungspaare, auch künstliche. Zwei nasale Vokale fehlen. Dazu kommen 320 deutsche Sätze. Die acht Vergleichssätze gehen nicht in die Mittelwerte ein.
+
+```powershell
+$python = 'D:\Projekte\ACC Tauri\output\qwen3-tts-spike\.venv\Scripts\python.exe'
+uv pip install --python $python --target 'D:\Projekte\mundstuhl\_tools\phonetik' --no-deps onnx ml_dtypes protobuf
+& $python -I 'D:\Projekte\mundstuhl\scripts\export\lautfolgen.py'
+```
+
+## Aufnahmestudio
 
 **Doppelaufnahme** mischt eine um 172 ms verzögerte Stimme hinzu. Versatz, Zweitstimme und Hall lassen sich während der Wiedergabe regeln. Die Effekte gelten für Piper und Qwen. Systemstimmen geben keinen Audiopuffer an die Seite weiter.
 
@@ -23,7 +43,7 @@ Messwerte und Grenzen stehen in `D:\Projekte\mundstuhl\docs\BEFUND.md`.
 
 ## Schädellabor im Ghoul
 
-1. Links eine Aufnahme wählen. **Aus Video** überträgt die Messung. **Mund aus Ton** ersetzt Mund und Kiefer. **Alles aus Ton** wählt zusätzlich Gesten aus der Kalibrierung. Die Wiedergabezeit bleibt beim Wechsel erhalten.
+1. Unter dem Porträt **Aufnahmen** öffnen und im **Schädellabor** eine Aufnahme wählen. **Aus Video** überträgt die Messung. **Mund aus Ton** ersetzt Mund und Kiefer. **Alles aus Ton** wählt zusätzlich Gesten aus der Kalibrierung. Die Wiedergabezeit bleibt beim Wechsel erhalten.
 2. **Skelett** zeigt Schädel und Hals in Türkis, den Unterkiefer in Orange. **Relief** lässt sich durch Ziehen drehen. Die Tiefe des Porträts ist geschätzt.
 3. Auf die Kurve des Lippenspalts klicken oder mit den Pfeiltasten in Einzelschritten springen. [Diego bei Bild 332](http://127.0.0.1:8775/web/ghoul.html?aufnahme=Diego0&modus=D&bild=332&tempo=.5&skelett=1&zoom=1) öffnet die deutsche Passage in halber Geschwindigkeit.
 
@@ -39,7 +59,7 @@ Bei fehlendem Export bleibt das Grundmodell nutzbar. Zum Erneuern der lokalen Da
 
 Im Browser eine installierte deutsche Stimme unter **Stimme für neue Texte** auswählen. **Abschicken** oder Enter spricht sofort mit Ghoul oder Nora. Umschalt + Enter fügt eine neue Zeile ein. Ein neuer Live-Text unterbricht die Wiedergabe oder eine laufende Videoanalyse.
 
-Nach dem Laden braucht die Live-Stimme keine Serveranfrage. Wortmeldungen der Stimme korrigieren den Lauftext. Die Buchstabenzeiten und die Dauer sind Schätzungen. Beim Fortsetzen, Spulen und Tempowechsel beginnt der Ton am jeweiligen Wortanfang. Die Liste links bewahrt den Live-Text mit seiner Stimme bis zum Neuladen auf.
+Nach dem Laden braucht die deutsche Systemstimme keine Serveranfrage. Wortmeldungen der Stimme korrigieren den Lauftext. Die Buchstabenzeiten und die Dauer sind Schätzungen. Beim Fortsetzen, Spulen und Tempowechsel beginnt der Ton am jeweiligen Wortanfang. Im Aufnahmestudio bleibt die Probe unter **Aufnahmen** bis zum Neuladen verfügbar.
 
 Für eine Aufnahme mit gemessenen Buchstabenzeiten gibt es weiterhin **Aufnahme · Serena**. Diese Auswahl benötigt den Studio-Server und die lokalen Modelle. Nach der Berechnung die Aufnahme mit Play starten.
 

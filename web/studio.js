@@ -6,6 +6,7 @@ const seek=$('#seek'), words=$('#words'), play=$('#play'), statusNode=$('#status
 const sliders={}, layers={},settings={}
 const voiceSelect=$('#voice')
 function configureVoices(){
+ let preferred=readLocal('voice','')
  const describe=()=>{
   updateSubmit()
   const piper=voiceSelect.value==='piper'
@@ -21,7 +22,6 @@ function configureVoices(){
   $('#voiceHint').textContent=voiceSelect.value?'Live im Browser · Enter zum Abschicken':'Keine lokale deutsche Stimme gefunden.'
  }
  function refresh(){
-  const last=voiceSelect.value||readLocal('voice','')
   const voices=localVoices()
   voiceSelect.replaceChildren()
   voiceSelect.add(new Option('Piper · Thorsten','piper'))
@@ -31,12 +31,14 @@ function configureVoices(){
   group.label='Qwen3-TTS · 0,6B · lokal'
   for(const name of qwenVoices)group.append(new Option('Qwen · '+name,qwenId(name)))
   voiceSelect.append(group)
-  if(studioMode&&!last)voiceSelect.value=voices[0]?.voiceURI||qwenId(qwenVoices[0])
-  if(last&&[...voiceSelect.options].some(o=>o.value===last))voiceSelect.value=last
+  if([...voiceSelect.options].some(o=>o.value===preferred)&&preferred)voiceSelect.value=preferred
+  else if(preferred&&!voices.length)voiceSelect.value=''
+  else if(studioMode)voiceSelect.value=voices[0]?.voiceURI||'piper'
   describe()
  }
  voiceSelect.onchange=()=>{
-  saveLocal('voice',voiceSelect.value)
+  preferred=voiceSelect.value
+  saveLocal('voice',preferred)
   describe()
  }
  $('#audition').onclick=()=>speakQwen('Hallo André. So klingt meine Stimme. Wie gefällt sie dir?',voiceSelect.value,true).catch(e=>notice(e.message,true))
@@ -588,6 +590,7 @@ function activate(take){
   if(take.sent!=null){
    const elapsed=Math.round(performance.now()-take.sent)
    if(take.piper)$('#voiceHint').textContent='Thorsten · Start nach '+elapsed+' ms'
+   else if(!studioMode&&take.qwen)$('#voiceHint').textContent=take.voice.name+' · Start nach '+elapsed+' ms'
    if(skinLabActive)$('#speechLive').textContent=(take.piper?'Piper':take.qwen?'Qwen-Stream':'Browserstimme')+' · Start bis zum ersten Bild '+elapsed+' ms · '+(take.aligned?'Ton abgeglichen':'Lautzeiten geschätzt')
    take.sent=null
   }
@@ -615,7 +618,7 @@ function activate(take){
  startIdle()
 }
 function showTiming(take){
- const retry=take.form?.spoken.length<=500&&take.qwen&&take.media.completed&&!take.aligned&&!!take.form&&take.media.duration<=90
+ const retry=take.qwen&&take.media.completed&&!take.aligned&&take.form?.spoken.length<=500&&take.media.duration<=90
  $('#align').hidden=!take.file&&!retry
  $('#align').textContent=retry?'Ton abgleichen':'Text zuordnen'
  $('#align').title=retry?'Gespeicherten Ton ohne neue Sprachausgabe am ursprünglichen Text ausrichten':'Eingegebenen Text am Videoton ausrichten'
@@ -930,9 +933,9 @@ function configureModes(){
  const menu=$('#experimentsMenu')
  menu.onclick=()=>menu.hidePopover()
  if(studioMode)return
- for(const [id,query] of Object.entries({layoutReset:'studio=1',labToggle:'labor=1',v2Toggle:'haut=2',meshToggle:'haut=3',humanToggle:'haut=4'})){
+ $('#layoutReset').hidden=true
+ for(const [id,query] of Object.entries({labToggle:'labor=1',v2Toggle:'haut=2',meshToggle:'haut=3',humanToggle:'haut=4'})){
   const button=$('#'+id)
-  if(id==='layoutReset'){button.hidden=true;continue}
   const link=document.createElement('a')
   link.textContent=button.textContent
   link.href='?studio=1&'+query
