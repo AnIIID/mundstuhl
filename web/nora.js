@@ -146,8 +146,10 @@ async function createNora(canvas,profile){
   const best=gap<3?rest:openPhotos.reduce((p,q)=>score(p)<=score(q)?p:q)
   for(let i=0;i<target.length;i+=2){
    const x=rest.xy[i]-profile.center[0],y=rest.xy[i+1]-profile.center[1]
-   const lower=unit((y+85)/50)
-   const lips=unit((1.65-Math.hypot(x/64,y/46))/.8)
+   // Im Studio keine Restbewegung der Quellfotos in Haaren, Nase und Hals.
+   const lower=jawWeight?unit((y+49+30*unit((Math.abs(x)-20)/32))/42)*
+    unit((113-Math.abs(x))/36)*unit((84-y)/28):unit((y+85)/50)
+   const lips=unit((1.65-Math.hypot(x/64,y/46))/.8)*(jawWeight?lower:1)
    const forehead=Math.exp(-((y+151)**2/580+x*x/10500))
    for(let j=i;j<=i+1;j++){
     let pose=a.xy[j]+f*(b.xy[j]-a.xy[j])

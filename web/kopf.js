@@ -45,6 +45,7 @@ async function createHead(canvas,overlay){
  uniform sampler2D face;
  uniform float gap;
  uniform sampler2D bodyPlate,fringe;
+ uniform vec4 photoPose;
  uniform vec2 gaze;
  uniform vec4 eyeLeft,eyeRight,lids;
  uniform float chinDelta;
@@ -155,6 +156,10 @@ async function createHead(canvas,overlay){
  // Unterkiefer der Lederjacken-Vorlage. Links liegt die beleuchtete
  // Wangenkante deutlich näher am Hals als die rechte.
  float jawEdge(float x){
+  if(vault){
+   float d=abs(x-561.);
+   return 699.-.00275*d*d-.65*max(0.,d-107.)-2.6*max(0.,d-151.);
+  }
   float d=abs(x-553.)*(x<553.?1.045:.98);
   return 682.-.00185*d*d-.36*max(0.,d-46.)-.30*max(0.,d-95.)
    -.70*max(0.,d-134.)-1.6*max(0.,d-151.);
@@ -167,6 +172,13 @@ async function createHead(canvas,overlay){
   vec2 p=screen-w*mobility*neckMotion;
   float edge=jawEdge(p.x)+4.;
   float hidden=max(0.,edge-p.y);
+  if(vault){
+   // Breiterer Hals und tiefere Ohrläppchen in dieser Vorlage.
+   vec2 base=p+vec2(0.,hidden*1.14);
+   float outside=smoothstep(158.,173.,abs(p.x-561.));
+   base.y=mix(base.y,max(p.y,584.),outside*(1.-smoothstep(215.,245.,abs(p.x-561.))));
+   return portraitSample(bodyPlate,base/size).rgb*(1.-.24*smoothstep(0.,27.,hidden));
+  }
   // Hinter der Kinnkante liegt im Foto kein Hals. In einem weichen
   // Streifen nach unten ausweichen und die freigelegte Haut abschatten.
   vec2 skin=p;
@@ -212,23 +224,47 @@ async function createHead(canvas,overlay){
    vec2 size=nora?vec2(512.):vec2(1122.,1402.);
    // Körperplatte und Haut teilen den Brustkorbversatz. Kiefer und
    // lokale Kopfdrehung dürfen die Jacke nicht zusätzlich ziehen.
-   vec2 screen=vec2(gl_FragCoord.x,size.y-gl_FragCoord.y)-bodyOffset;
+   vec2 pixel=vec2(gl_FragCoord.x,size.y-gl_FragCoord.y);
+   vec2 screen=pixel-bodyOffset;
+   // Der obere Metallrand liegt vor dem bewegten Haar. Beim Nicken
+   // darf er weder mitwandern noch ein zweites Mal im Bild erscheinen.
+   float rim=vault?40.:48.;
+   if(!nora&&plateCount==0&&(pixel.y<rim||pixel.y<130.&&abs(pixel.x-561.)>445.)){
+    color=portraitSample(face,pixel/size);
+    return;
+   }
    vec4 moving=skinAt(size);
    moving.rgb=strainMap(moving.rgb);
    if(plateCount>0){
-    vec4 hair=texture(fringe,uv);
     vec3 base=portraitSample(bodyPlate,screen/size).rgb;
     vec3 result=mix(base,moving.rgb,moving.a);
-    if(plateCount==3)result=mix(result,hair.rgb,hair.a);
+    if(plateCount==3){
+     // Freie Strähnen folgen dem Kopf auch über Brauen und Mund.
+     vec2 local=pixel-photoPose.zw;
+     vec2 source=vec2(dot(local,photoPose.xy),dot(local,vec2(-photoPose.y,photoPose.x)));
+     vec4 hair=texture(fringe,source/size);
+     if(all(greaterThanEqual(source,vec2(0.)))&&all(lessThan(source,size)))
+      result=mix(result,hair.rgb,hair.a);
+    }
     color=vec4(result,1.);
     return;
    }
    vec2 q=uv*size;
    if(!nora){
+    if(q.y<rim){
+     float x=vault&&abs(q.x-561.)<125.?q.x+170.:q.x;
+     moving=portraitSample(face,vec2(x,rim+.5)/size);
+    }
     float lower=smoothstep(498.,548.,q.y)*
      (1.-smoothstep(164.,212.,abs(q.x-553.))*(1.-smoothstep(558.,592.,q.y)));
     float under=smoothstep(-5.,6.,q.y-jawEdge(q.x));
     float fixedPart=max(lower*under,smoothstep(682.,718.,q.y));
+    if(vault){
+     // Bei der kontrastreichen Kulisse den Übergang seitlich
+     // auslaufen lassen, bevor er sichtbare Querlinien erzeugt.
+     float side=smoothstep(245.,327.,min(abs(q.x-561.),abs(screen.x-561.)));
+     fixedPart=max(side,smoothstep(567.,584.,q.y)*under);
+    }
     if(fixedPart>0.)moving.rgb=mix(moving.rgb,collar(screen,size),fixedPart);
     color=vec4(moving.rgb,1.);
     return;
@@ -248,7 +284,10 @@ async function createHead(canvas,overlay){
     vec2 sampleAt=screen;
     float extend=max(0.,edgeY+3.*k-screen.y);
     sampleAt.y+=extend*1.32;
-    sampleAt.x+=sign(screen.x-size.x*.5)*extend*.35;
+    // Neben dem Hals aus dem Hintergrund abtasten, damit beim
+    // Neigen keine zweite Wangenkante aus der Vorlage zurückbleibt.
+    float outside=smoothstep(78.,88.,abs(screen.x-256.));
+    sampleAt.y=mix(sampleAt.y,max(414.,screen.y),outside);
     vec3 base=portraitSample(bodyPlate,sampleAt/size).rgb;
     moving.rgb=mix(moving.rgb,base,stationary);
    }
@@ -299,7 +338,7 @@ async function createHead(canvas,overlay){
  noraBase.src=noraProfile.portrait
  await noraBase.decode()
  const portraitTexture=texture(noraBase)
- const uniforms=Object.fromEntries(['vault','inspect','showStrain','showBinding','jawSide','gaze','eyeLeft','eyeRight','lids','chinDelta','neckMotion','nora','bodyPlate','fringe','plateCount'].map(name=>[name,gl.getUniformLocation(program,name)]))
+ const uniforms=Object.fromEntries(['vault','inspect','showStrain','showBinding','jawSide','gaze','eyeLeft','eyeRight','lids','chinDelta','neckMotion','nora','bodyPlate','fringe','plateCount','photoPose'].map(name=>[name,gl.getUniformLocation(program,name)]))
  gl.uniform1i(uniforms.bodyPlate,1)
  gl.uniform1i(uniforms.fringe,2)
  let vaultTexture
@@ -417,11 +456,13 @@ async function createHead(canvas,overlay){
   function vertex(x,y,side,oral=-1){
    const u=(x-ox)/k,v=(y-oy)/k
    const sy=v+(isNora?0:seam(u)*smooth(1-Math.abs(v-574)/62))
-   const dx=u-561,dy=sy-408
-   // Das Haar bis über die Silhouette hinaus mitnehmen. Bewegung im
-   // Hintergrund auslaufen lassen, bevor Rahmen oder Kragen anfangen.
-   const hair=smooth((1.66-Math.hypot(dx/291,dy/383))/.56)
-   const top=smooth((y-(isNora?0:48))/(isNora?46:50))
+   const dx=u-561
+   // Erst außerhalb von Scheitel, Ohren und losen Strähnen zum
+   // Hintergrund übergehen. Die Randzeilen bleiben auf dem Canvas.
+   const ax=Math.abs(dx)
+   const top=unit(y/(isNora?42:48+66*smooth((ax-150)/160)))
+   const sideFade=smooth(((isNora?402:480)-ax)/(isNora?118:160))
+   const bottom=820-165*smooth((ax-130)/128)
    const jaw=jawWeight(u-562,v-574)
    // Das Gewebe vor dem Kiefer gleitet nach unten. In der Tiefe
    // verteilt sich sein Zug vom Kinn bis unter das Jochbein.
@@ -429,10 +470,13 @@ async function createHead(canvas,overlay){
    const bridge=44*smooth((88-Math.abs(dx))/64)
    const glide=Math.max(jaw,smooth((v-454-bridge)/(152-bridge*.5))*
     smooth((218-Math.abs(dx))/90)*smooth((793-v)/109))
-   const mask=Math.max(jaw,hair*top*smooth((815-v)/126)*smooth((855-v-Math.abs(dx)*.81)/130))
+   const mask=Math.max(jaw,sideFade*top*smooth((bottom-v)/116))
+   // Die Nasenspitze und der Haaransatz sind feste Grenzen der Mimik.
+   const mouth=smooth((v-498+78*smooth((ax-32)/52))/62)*smooth((184-ax)/34)
+   const brow=1.9*bell((Math.abs(u-562)-94)/67,(v-350)/34)*
+    smooth((v-272)/32)*smooth((420-v)/38)*smooth((155-ax)/36)
    // Ellipsoid mit Stirn, Augenhöhlen, Jochbein, Nasenrücken und Kinn.
    // Das Tiefenfeld wird nur einmal aufgebaut, die Regler skalieren es live.
-   const ax=Math.abs(dx)
    const skullWidth=215-35*smooth((sy-480)/156)
    const head=1-(dx/skullWidth)**2-((sy-387)/304)**2
    const left=dx<0,earX=isNora?(left?370:759):(left?348:756)
@@ -447,7 +491,7 @@ async function createHead(canvas,overlay){
     +42*bell(dx/42,(sy-482)/29)+23*bell(dx/72,(sy-572)/42)+35*bell(dx/79,(sy-642)/43)
    const z=71+dome+detail+auricle*(14-22*bell(ex/.53,ey/.7))
    const torso=isNora?null:torsoWeights(u,sy,mask)
-   vertices.push({u,v:sy,torso,jaw,glide,strain:0,localY:v-574,side,mask,z,edge,auricle,left,s: x/w,t:(sy*k+oy)/h,oral})
+   vertices.push({u,v:sy,torso,jaw,glide,mouth,brow,strain:0,localY:v-574,side,mask,z,edge,auricle,left,s: x/w,t:(sy*k+oy)/h,oral})
   }
   function quad(i,n){indices.push(i,i+1,i+n,i+1,i+n+1,i+n)}
   ys.forEach((y,j)=>xs.forEach((x,i)=>{
@@ -616,7 +660,7 @@ async function createHead(canvas,overlay){
   gl.bindTexture(gl.TEXTURE_2D,isNora?portraitTexture:stack[0]||portraitBase)
   gl.activeTexture(gl.TEXTURE0)
   if(isNora){
-   nora.transfer({gap,width:noraProfile.samples[0][1]+width,tilt,brow,chin,cheek,corner,round,tissue:p.tissue,jawWeight})
+   nora.transfer({gap,width:noraProfile.samples[0][1]+width,tilt,chin,cheek,corner,round,tissue:p.tissue,jawWeight})
    gl.bindTexture(gl.TEXTURE_2D,noraTexture)
    gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,photo)
   }else gl.bindTexture(gl.TEXTURE_2D,stack[1]||portraitBase)
@@ -646,6 +690,13 @@ async function createHead(canvas,overlay){
   // Nur die lokale Rotation auf den Kopf anwenden. Die Translation des
   // Brustkorbs kommt einmal über rigOffset auf Haut und Körperplatte.
   const tx=topX-(bones?.torso.dx||0),ty=topY-(bones?.torso.dy||0)
+  // Ein Foto besitzt keine verdeckten Seitenflächen. Drehen und Nicken
+  // am selben Punkt des Schädels ablesen, dann das gesamte Porträt um
+  // diesen Punkt neigen. Nur im Relief jeden Punkt in 3D projizieren.
+  const [centerX,centerY]=rig.head([px,py,104])
+  const photoX=centerX-ca*px+sa*py,photoY=centerY-sa*px-ca*py
+  const localX=photoX-rig.torso.dx,localY=photoY-rig.torso.dy
+  gl.uniform4f(uniforms.photoPose,ca,sa,photoX,photoY)
   function deform(v){
    const x=v.u-562,y=v.localY,free=1-v.jaw
    v.tx=v.rx;v.ty=v.ry;v.tz=v.z*curve/100
@@ -676,25 +727,31 @@ async function createHead(canvas,overlay){
      if(lower)v.tz+=(1-v.glide)*rig.toothDepth*split
      else v.tz+=(v.z*curve/100-v.tz)*split
     }
-    v.ty+=free*(lipY+follow+tissue*v.skinY+lips*(tilt*x/46-corner*1.4*Math.abs(x)/74)-
-     brow*1.9*bell((Math.abs(x)-94)/67,(y+224)/34))
+    v.ty+=free*(lipY+follow+tissue*v.skinY+lips*(tilt*x/46-corner*1.4*Math.abs(x)/74))
    }
    const spread=v.auricle*(v.left?earLeft:earRight)/100
    v.tx+=spread*(v.left?-21:21)
    v.tz+=(spread*22+dz)*curve/100
   }
   function project(v){
-   const z=v.tz
-   const dx=v.tx-px,dy=v.ty-py
-   const a=dx*cy+(z-pz)*sy,d=(z-pz)*cy-dx*sy
-   const b=dy*cp+d*sp
    if(bones){
     const {carry,spread}=v.torso,{dx,dy,widen,tilt}=bones.torso
-    v.rigX=carry*dx+spread*widen
-    v.rigY=carry*dy+spread*tilt
+    v.rigX=carry*dx+(1-v.mask)*spread*widen
+    v.rigY=carry*dy+(1-v.mask)*spread*tilt
    }else v.rigX=v.rigY=0
    v.neckFreedom=1
-   v.depth=depth?z+v.mask*(tz+d*cp-dy*sp-z):0
+   if(!depth){
+    const x=localX+ca*v.tx-sa*v.ty
+    const y=localY+sa*v.tx+ca*v.ty
+    v.x=(v.tx+v.mask*(x-v.tx))*k+ox
+    v.y=(v.ty+v.mask*(y-v.ty))*k+oy
+    v.depth=0
+    return
+   }
+   const z=v.tz,dx=v.tx-px,dy=v.ty-py
+   const a=dx*cy+(z-pz)*sy,d=(z-pz)*cy-dx*sy
+   const b=dy*cp+d*sp
+   v.depth=z+v.mask*(tz+d*cp-dy*sp-z)
    v.x=(v.tx+v.mask*(tx+ca*a-sa*b-v.tx))*k+ox
    v.y=(v.ty+v.mask*(ty+sa*a+ca*b-v.ty))*k+oy
   }
@@ -773,19 +830,29 @@ async function createHead(canvas,overlay){
     }
    })
   }
+  const begin=p.v2?performance.now():0
   if(p.v2){
    m.skinV2??=createSkinV2(m,smooth)
-   const begin=performance.now()
    render.cheekShift=m.skinV2(p,rig)
+  }else for(const v of m.vertices)deform(v)
+  // Erst lokale Ziele begrenzen, dann Spannungen zur festen Grenze
+  // verteilen. Manuelle Griffkorrekturen behalten ihren eigenen Radius.
+  for(const v of m.vertices){
+   if(v.brow)v.ty-=brow*v.brow
+   if(isNora||v.jaw===1||v.mouth===1||v.localY< -154||Math.abs(v.u-562)>235)continue
+   const spread=v.auricle*(v.left?earLeft:earRight)/100
+   const x=v.rx+spread*(v.left?-21:21),z=(v.z+spread*22)*curve/100
+   v.tx=x+v.mouth*(v.tx-x)
+   v.ty=v.ry+v.mouth*(v.ty-v.ry)
+   v.tz=z+v.mouth*(v.tz-z)
+  }
+  if(p.v2){
    if(!p.editing&&p.v2.mode!=='rig'){
     m.surfaceV2??=cheekSurface(m,true)
     m.surfaceV2.arap(curve,m.warp)
    }
    p.v2.ms=performance.now()-begin
-  }else{
-   for(const v of m.vertices)deform(v)
-   if(!p.editing&&p.limitStretch!==false)m.surface.relax(curve,m.warp)
-  }
+  }else if(!p.editing&&p.limitStretch!==false)m.surface.relax(curve,m.warp)
   // Auch das letzte Dreieck am Mundwinkel muss an der korrigierten
   // Naht enden. Der Innenraum besitzt dafür zwei Kopien der Lippen.
   if(m.cut>=0)for(let j=0;j<2*m.cols;j++){
@@ -821,7 +888,7 @@ async function createHead(canvas,overlay){
   for(const v of m.vertices){
    if(v.rigX||v.rigY){
     // Am Bildrand weich auslaufen, damit keine offenen Dreiecke entstehen.
-    const fade=smooth(Math.min(v.s*w,(1-v.s)*w,v.t*h,(1-v.t)*h)/(64*k))
+    const fade=Math.max(v.mask,smooth(Math.min(v.s*w,(1-v.s)*w,v.t*h,(1-v.t)*h)/(64*k)))
     v.rigX*=fade;v.rigY*=fade
     v.x+=v.rigX;v.y+=v.rigY
    }
@@ -880,6 +947,8 @@ async function createHead(canvas,overlay){
   const faceEdit=p.showRig&&(p.mode==='face'||custom)
   const gridEdit=p.showRig&&(p.mode==='grid'||custom&&(p.keepGrid||layers.net))
   const camera=([x,y,z])=>depth?reference(x,y,z):[x,y]
+  const headPoint=([x,y,z])=>depth?camera(bones.head([x,y,z])):
+   [photoX+ca*x-sa*y,photoY+sa*x+ca*y]
   const pivot=depth&&p.placing?grip('neck',[561,691]):
    bones?camera(bones.neck[1]):camera([neckX*k+ox,neckY*k+oy,0])
   function register(handle,[x,y]){
@@ -931,9 +1000,10 @@ async function createHead(canvas,overlay){
    }
   }
   if(layers.rig&&bones){
-   const project=q=>camera(bones.head(q))
+   const project=headPoint
    const mint='#96f6da'
    const neckLine=bones.neck.map(camera)
+   neckLine[2]=project(bones.pivot)
    path(neckLine,'#102321bb',15)
    path(neckLine,mint,5)
    for(const pos of neckLine)dot(pos,mint,9)
@@ -954,7 +1024,7 @@ async function createHead(canvas,overlay){
   if(layers.rig||faceEdit){
    const gold='#ffac64'
    function jawPoint(point){
-    if(bones)return camera(bones.head(point))
+    if(bones)return headPoint(point)
     const [tx,ty,tz]=point,v={tx,ty,tz,mask:1}
     project(v)
     return camera([v.x,v.y,v.depth])
@@ -1095,8 +1165,7 @@ function createSkinV2({vertices},smooth){
   const aperture=1-smooth(r/74)
   const lip=seam*smooth((133-r)/65)
   const muscle=smooth((142-r)/65)*smooth((r-26)/46)*seam
-  const brow=1.9*Math.exp(-(((r-94)/67)**2+((y+224)/34)**2))
-  patch.push({v,x,brow,lip,muscle,split:(lower ? .5 : -.5)*aperture*seam})
+  patch.push({v,x,lip,muscle,split:(lower ? .5 : -.5)*aperture*seam})
  }
  return (p,rig)=>{
   const {curve,earLeft,earRight}=p.shape,k=curve/100
@@ -1111,13 +1180,13 @@ function createSkinV2({vertices},smooth){
    v.tz=(v.z+spread*22)*k
   }
   let peak=0
-  for(const {v,x,lip,muscle,brow,split} of patch){
+  for(const {v,x,lip,muscle,split} of patch){
    if(v.binding||v.depthV2)rig.rotateJaw(v,v.binding,v.depthV2)
    if(v.jaw===1)continue
    const pull=muscle*.55*mimic*(p.tilt*x/70-p.corner)
    peak=Math.max(peak,Math.abs(pull))
    v.tx+=lip*x*width
-   v.ty+=split*open+pull-p.brow*brow
+   v.ty+=split*open+pull
    v.tz+=lip*p.round*5*k
   }
   return peak
@@ -1311,8 +1380,8 @@ function cheekSurface({vertices,indices},v2=false){
   const rigid=p.jaw===1&&q.jaw===1
   if(!rigid&&!a.mobile&&!b.mobile)return
   const planar=(p.u-q.u)**2+(p.v-q.v)**2,height=(p.z-q.z)**2
-  const sum=Number(a.mobile)+Number(b.mobile)
-  edges.push({p,q,planar,height,rest:0,wa:a.mobile?1/sum:0,wb:b.mobile?1/sum:0,
+  const ma=a.mobile?p.mouth:0,mb=b.mobile?q.mouth:0,sum=ma+mb||1
+  edges.push({p,q,planar,height,rest:0,wa:ma/sum,wb:mb/sum,
    region:rigid?'chin':p.u<562?'left':'right'})
  }
  for(let i=0;i<indices.length;i+=3){
@@ -1410,7 +1479,7 @@ function createPortraitArap(nodes,edges){
  const free=[]
  for(let i=0;i<n;i++){
   const {v,mobile}=nodes[i]
-  if(mobile&&v.binding>0&&v.binding<1&&graph[i].length)free.push(i)
+  if(mobile&&v.mouth&&v.binding>0&&v.binding<1&&graph[i].length)free.push(i)
  }
  return ()=>{
   for(let i=0;i<n;i++){
