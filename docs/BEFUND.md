@@ -158,3 +158,29 @@ Ein lokaler Ryan-Lauf mit „Bunte Blumen blühen im Mai. Mama probiert warme Br
 Beim Ghoul mit Lederjacke folgt die obere Halshaut dem mittleren Halsglied und einem Anteil der Kopfrotation. Die Kinnkante wird im bewegten Bild ausgewertet. Fehlende Bildbereiche unter dem Kinn werden aus benachbarten Texturen angenähert. Die Schätzung kann bei starken Drehungen weich wirken. Eigene Bildplatten und Nora behalten ihre getrennten Pfade.
 
 Bei ±0,18 rad Drehung, ±0,15 rad Nicken und ±0,105 rad Neigung mit 0,36 rad Kieferöffnung blieben beide Jackenfenster und das Schalstück pixelgleich. Der Hals bewegte sich beim Kopfdrehen. Bei konstantem Kopf änderte das Öffnen des Kiefers im unteren Halsfenster keinen Pixel. Dieselbe Pose war nach dem Wechsel pixelgleich. Der zusätzliche Rig-Test prüft gesetzte Fixpunkte, eigene Gelenke und die Reihenfolge der PNG-Platten.
+
+### Diego mit GNM Prediction v3
+
+Isolierter Versuch mit Google GNM 1acea7d27b074e1e9d70e1f411b67ef383344b11. Lokale Einrichtung und Aufruf in PowerShell
+
+```powershell
+Set-Location D:\Projekte\mundstuhl
+git clone https://github.com/google/GNM D:\Projekte\mundstuhl\_tools\gnm\src
+git -C D:\Projekte\mundstuhl\_tools\gnm\src checkout 1acea7d27b074e1e9d70e1f411b67ef383344b11
+uv venv D:\Projekte\mundstuhl\_tools\gnm\env --python 3.12
+$python = 'D:\Projekte\mundstuhl\_tools\gnm\env\Scripts\python.exe'
+uv pip install --python $python 'D:\Projekte\mundstuhl\_tools\gnm\src[predict]' mediapipe==1.4.0 ai-edge-litert==2.5.0
+foreach ($model in 'glr','gmr') {
+    $suffix = if ($model -eq 'glr') {'_small'} else {''}
+    $dir = "D:\Projekte\mundstuhl\_tools\gnm\$model"
+    New-Item -ItemType Directory -Force $dir
+    foreach ($file in 'metadata.json','model.tflite') {
+        curl.exe -fsSL "https://huggingface.co/google/$model-v4/resolve/main/v4_0/tflite/${model}_head$suffix/$file" -o "$dir\$file"
+    }
+}
+& $python -I D:\Projekte\mundstuhl\scripts\gnm_vergleich.py
+```
+
+Der letzte Befehl reicht für die eingerichtete Umgebung mit gesetztem $python. Er benötigt FFmpeg, `D:\Projekte\mundstuhl\_tools\riglabor\Diego.webm` und `D:\Projekte\mundstuhl\_tools\face_landmarker.task`. Der OpenXR-Mapper wird beim ersten Lauf geladen. Die 383 Ausdruckskoeffizienten pro Bild bleiben lokal in `D:\Projekte\mundstuhl\_tools\gnm\diego-expressions.npy`.
+
+Das stumme Video zeigt denselben Ausschnitt dreimal, links die Quelle, mittig MediaPipe im Videomodus und rechts GLR edge_xxs mit Einzelbilddetektion. Die Bildmitte folgt MediaPipe. Für die Messung zählen die Originalkoordinaten. Der vertikale Lippenspalt nutzt MediaPipe 14 minus 13 und näherungsweise GLR 233 minus 226. Kopfneigung und seitliche Ansicht beeinflussen diese Projektion. Die Steuersignale stammen separat aus GMR vit_large und dem OpenXR-Mapper ohne Fitter oder zeitliche Glättung. Für die Rundung wird der Mittelwert beider Pucker-Kanäle verwendet.
