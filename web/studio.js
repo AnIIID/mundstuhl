@@ -68,10 +68,10 @@ function notice(message,error=false){
   if(error)$('#voiceHint').textContent=message
  }
 }
-const avatarIds=['ghoul','nora','vault']
+const avatarIds=['ghoul','nora','vault','ghulfrau']
 let avatarIndex=0
-function selectAvatar(value,vault=false){
- const next=value?1:vault?2:0
+function selectAvatar(value,vault=false,female=false){
+ const next=value?1:vault?2:female?3:0
  const changed=avatarIndex!==next
  if(changed){endLidTest();configureRig.end()}
  if(next!==0&&humanActive)$('#humanToggle').click()
@@ -91,13 +91,13 @@ function selectAvatar(value,vault=false){
  // Die Wahl folgt den Links, ohne den Standard für andere Tabs zu ändern.
  for(const id of ['standard','conversation','gnmLink']){
   const link=$('#'+id),url=new URL(link.href)
-  if(next===2)url.searchParams.set('figur','vault')
+  if(next>=2)url.searchParams.set('figur',avatarIds[next])
   else url.searchParams.delete('figur')
   link.href=url.href
  }
  if(!studioMode){
   $('#liveAvatar').value=avatarIds[next]
-  words.placeholder=next===2?'Was soll Vault Boy sagen?':'Was soll der Ghul sagen?'
+  words.placeholder=next===3?'Was soll die Ghul-Frau sagen?':next===2?'Was soll Vault Boy sagen?':'Was soll der Ghul sagen?'
  }
  $('.stage').setAttribute('aria-label',name)
  $('.subtitle').textContent=value?'Archiv · Nora':name
@@ -252,6 +252,7 @@ function configure(){
  $('.stage').onclick=()=>{if(compact.matches&&!editing)layout()}
  configureView()
  $('#vault').onclick=()=>selectAvatar(false,true)
+ $('#ghulfrau').onclick=()=>selectAvatar(false,false,true)
  $('#ghoul').onclick=()=>selectAvatar(false)
  $('#nora').onclick=()=>selectAvatar(true)
  $('#nora img').src=noraProfile.portrait
@@ -432,6 +433,7 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  p.bodyTime=t
  p.regulate=$('#regulateSkin').checked
  p.limitStretch=$('#limitStretch').checked
+ p.female=avatarIndex===3
  p.vault=avatarIndex===2
  p.eyes=eyeProfiles[avatarIndex]
  if(lidTest){
@@ -956,7 +958,7 @@ function configureModes(){
   button.after(link)
  }
  $('#speaker').append(voiceSelect,$('#voiceHint'))
- $('#liveAvatar').onchange=e=>selectAvatar(false,e.target.value==='vault')
+ $('#liveAvatar').onchange=e=>selectAvatar(false,e.target.value==='vault',e.target.value==='ghulfrau')
  voiceSelect.setAttribute('aria-label','Stimme')
  $('#generate span').textContent='Sprechen'
  $('#generate').title='Sprechen mit Enter'
@@ -982,6 +984,13 @@ async function init(){
  configureRig.end(true)
  configurePlates()
  const vault=$('#vault')
+ const woman=$('#ghulfrau img')
+ const womanReady=woman.decode().then(()=>{
+  render.loadWoman(woman)
+  $('#ghulfrau').disabled=false
+  $('#liveAvatar option[value=ghulfrau]').disabled=false
+  $('#liveAvatar').disabled=false
+ }).catch(()=>notice('Ghul-Frau konnte nicht geladen werden',true))
  const requestedVault=new URLSearchParams(location.search).get('figur')==='vault'
  const ready=vault.querySelector('img').decode().then(()=>{
   render.loadVault(vault.querySelector('img'))
@@ -990,6 +999,10 @@ async function init(){
  }).catch(()=>notice('Vault Boy konnte nicht geladen werden',true))
  await schaedel.load()
  learner.init()
+ if(new URLSearchParams(location.search).get('figur')==='ghulfrau'){
+  await womanReady
+  if(!$('#ghulfrau').disabled)selectAvatar(false,false,true)
+ }
  if(requestedVault){
   await ready
   if(!vault.disabled)selectAvatar(false,true)

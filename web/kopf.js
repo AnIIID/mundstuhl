@@ -375,6 +375,20 @@ async function createHead(canvas,overlay){
  const uniforms=Object.fromEntries(['vault','inspect','showStrain','showBinding','jawSide','gaze','eyeLeft','eyeRight','lids','chinDelta','neckMotion','nora','bodyPlate','fringe','plateCount','photoPose'].map(name=>[name,gl.getUniformLocation(program,name)]))
  gl.uniform1i(uniforms.bodyPlate,1)
  gl.uniform1i(uniforms.fringe,2)
+ let womanTexture
+ render.loadWoman=source=>{
+  // Augen, Lippen und Kinn auf die bestehenden Ghul-Anker legen.
+  const canvas=document.createElement('canvas')
+  canvas.width=1122
+  canvas.height=1402
+  const ctx=canvas.getContext('2d')
+  const rows=[[0,0],[392,396],[560,573],[658,680],[900,900],[1402,1402]]
+  for(let i=1;i<rows.length;i++){
+   const [a,b]=rows[i-1],[c,d]=rows[i]
+   ctx.drawImage(source,0,a,1122,c-a,0,b,1122,d-b)
+  }
+  womanTexture=texture(canvas)
+ }
  let vaultTexture,vaultMask
  render.loadVault=image=>{
   vaultTexture=texture(image)
@@ -692,8 +706,8 @@ async function createHead(canvas,overlay){
   const neck=bindings.neck||[561,691]
   const neckX=neck[0]+shift('neck',0)/k,neckY=neck[1]+shift('neck',1)/k
   const {roll,yaw,pitch,gap,width,tilt,brow,chin,cheek,corner,round}=p
-  const stack=isNora||p.vault?[]:plates
-  const portraitBase=p.vault?vaultTexture:ghoulTexture
+  const stack=isNora||p.vault||p.female?[]:plates
+  const portraitBase=p.vault?vaultTexture:p.female?womanTexture:ghoulTexture
   gl.uniform1i(uniforms.vault,!!p.vault)
   const {left:eyeL,right:eyeR}=p.eyes
   function eyeRegion(uniform,anchor,eye,x,y){
