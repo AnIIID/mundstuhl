@@ -382,10 +382,11 @@ async function createHead(canvas,overlay){
   canvas.width=1122
   canvas.height=1402
   const ctx=canvas.getContext('2d')
-  const rows=[[0,0],[392,396],[560,573],[658,680],[900,900],[1402,1402]]
+  const rows=[[0,0],[443,396],[658,573],[785,680],[1060,1010],[1402,1402]]
   for(let i=1;i<rows.length;i++){
    const [a,b]=rows[i-1],[c,d]=rows[i]
-   ctx.drawImage(source,0,a,1122,c-a,0,b,1122,d-b)
+   ctx.drawImage(source,0,a,1122,c-a,-10,b,1122,d-b)
+   ctx.drawImage(source,1121,a,1,c-a,1112,b,10,d-b)
   }
   womanTexture=texture(canvas)
  }
