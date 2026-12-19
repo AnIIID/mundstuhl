@@ -382,7 +382,7 @@ async function createHead(canvas,overlay){
   canvas.width=1122
   canvas.height=1402
   const ctx=canvas.getContext('2d')
-  const rows=[[0,0],[443,396],[658,573],[785,680],[1060,1010],[1402,1402]]
+  const rows=[[0,0],[406,396],[619,573],[762,680],[1020,1010],[1402,1402]]
   for(let i=1;i<rows.length;i++){
    const [a,b]=rows[i-1],[c,d]=rows[i]
    ctx.drawImage(source,0,a,1122,c-a,-10,b,1122,d-b)
