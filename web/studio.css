@@ -430,3 +430,11 @@ header button{white-space:nowrap}
  .conversation #modes{width:100%;justify-content:space-around}
 }
 @media(max-width:365px){#modes>*{padding-inline:3px;font-size:11px}}
+.portal.showHuman #portrait{inset:0;transform:none!important}
+.portal.showHuman #human{object-fit:fill;cursor:crosshair}
+.portal.showHuman :is(#magnify,#viewHint,#humanFront,#humanPanel label,#humanPanel a){display:none}
+.portal.showHuman #humanPanel .row{gap:12px}
+.portal #centerPortal,.portal #expandPortal{background:#34402c;color:var(--lime)}
+.portal #portalTip{color:#c5cec7}
+.portal .stage:fullscreen{width:100vw;height:100vh}
+@media(max-width:700px){header:has(#portal){flex-wrap:wrap;height:auto}#modes{flex-wrap:wrap}}

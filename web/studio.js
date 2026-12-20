@@ -941,9 +941,16 @@ const learner=(()=>{
  return {get model(){return model},init,sync,enabled,coverage}
 })()
 
+const portalMode=new URLSearchParams(location.search).get('portal')==='1'&&studioMode
 function configureModes(){
+ if(portalMode){
+  document.body.classList.add('portal')
+  for(const id of ['centerPortal','expandPortal','portalTip'])$('#'+id).hidden=false
+  $('#centerPortal').onclick=()=>humanDraw?.portal?.center()
+  $('#expandPortal').onclick=()=>$('.stage').requestFullscreen().catch(()=>notice('Vollbild nicht verfügbar',true))
+ }
  const params=new URLSearchParams(location.search)
- const current=!studioMode?'#conversation':!params.size||params.get('aufnahme')==='DiegoGNM'?'#standard':'#experiments'
+ const current=portalMode?"#portal":!studioMode?'#conversation':!params.size||params.get('aufnahme')==='DiegoGNM'?'#standard':'#experiments'
  $(current).setAttribute('aria-current','page')
  const menu=$('#experimentsMenu')
  menu.onclick=()=>menu.hidePopover()
@@ -1024,7 +1031,7 @@ async function init(){
  }
  if(studioMode&&new URLSearchParams(location.search).get('labor')==='1')$('#labToggle').click()
  if(!skinV2Active&&new URLSearchParams(location.search).get('haut')==='2')$('#v2Toggle').click()
- if(new URLSearchParams(location.search).get('haut')==='4'&&!humanActive)$('#humanToggle').click()
+ if((portalMode||new URLSearchParams(location.search).get('haut')==='4')&&!humanActive)$('#humanToggle').click()
  if(new URLSearchParams(location.search).get('haut')==='3'&&!meshActive)$('#meshToggle').click()
 }
 
@@ -1043,8 +1050,8 @@ async function openHuman(file){
  const info=$('#humanInfo')
  info.textContent='Gesichtsformen laden …'
  try{
-  const {loadHuman}=await import('./humanoit.js')
-  const draw=await loadHuman(file)
+  const {loadHuman}=await import('./humanoit.js?v=2')
+  const draw=await loadHuman(file,portalMode)
   if(request!==humanRequest){draw.dispose();return}
   humanDraw?.dispose()
   humanDraw=draw
@@ -1441,6 +1448,7 @@ function configureTracking(){
    current.video.srcObject=null
   }
   gazeTarget.x=gazeTarget.y=0
+  humanDraw?.portal?.stop()
   cameraState('off')
   info.textContent=message
   if(media?.paused)paint()
@@ -1451,6 +1459,7 @@ function configureTracking(){
    const video=current.video
    const face=video.readyState>=2?tracker.detect(video).faceLandmarks[0]:null
    const target=trackPosition(face)
+   if(humanActive)humanDraw?.portal?.track(target?face:null,video.videoWidth/video.videoHeight)
    const status=target?'Kamera an · Folgt Deiner Augenposition lokal.':'Kamera an · Keine Augen erkannt. Blick nach vorn.'
    if(info.textContent!==status)info.textContent=status
    let moved=false
@@ -1462,7 +1471,7 @@ function configureTracking(){
    }
    // Die laufende Augenuhr malt schon mit der aktuellen Lidstellung.
    if(moved&&media?.paused&&!idleTimer)paint()
-   current.timer=setTimeout(()=>sample(current,tracker),80)
+   current.timer=setTimeout(()=>sample(current,tracker),portalMode?32:80)
   }catch{stop('Erkennung unterbrochen · Kamera aus.')}
  }
  function cameraState(state){
@@ -1498,6 +1507,7 @@ function configureTracking(){
    await video.play()
    if(current!==session)return
    cameraState('on')
+   humanDraw?.portal?.center()
    sample(current,tracker)
   }catch(e){
    if(current!==session)return
