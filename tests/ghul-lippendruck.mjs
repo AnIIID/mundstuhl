@@ -18,6 +18,7 @@ export default async ({cdp,goto,sleep,eval:ev})=>{
  }
  assert.ok(report.F.p95<report.D.p95&&report.F.peak<report.D.peak&&report.F.accel95<report.D.accel95)
  assert.ok(report.F.vowelMean>report.D.vowelMean*.75&&report.F.hits>=report.D.hits)
+ assert.ok(report.F.meshPeak<report.D.meshPeak)
  assert.ok(report.repeat&&report.clock&&!report.error&&report.pressure.P>report.pressure.B&&report.pressure.B>report.pressure.M)
  return report
 }
@@ -32,6 +33,19 @@ async function test(marks){
  const times=[.892,.922,.952,.992,1.022,1.052]
  const round=x=>+x.toFixed(3)
  const pct=(a,r)=>a.sort((x,y)=>x-y)[Math.floor((a.length-1)*r)]
+ // 25 Hz wie die Referenzvideos. Kein identischer Text, Vergleich nur
+ // der Verteilungen. Zwischen Aufnahmen keine Differenz bilden.
+ function motion(clips){
+  const first=[],second=[]
+  for(const a of clips){
+   for(let i=1;i<a.length;i++){
+    first.push(Math.abs(a[i]-a[i-1]))
+    if(i>1)second.push(Math.abs(a[i]-2*a[i-1]+a[i-2]))
+   }
+  }
+  return {steps:first.length,p95:round(pct(first,.95)),accel95:round(pct(second,.95))}
+ }
+ out.teachers=schaedel.teachers().map(c=>({id:c.key,...motion([c.rows.map(r=>clamp(r.gap,0,24))])}))
  const pose=(s,t)=>{
   const p=speechPose(s,t)
   if(learner.enabled(active)){
@@ -66,7 +80,7 @@ async function test(marks){
  }
  for(const [j,key] of ['D','E','F'].entries()){
   const m=out[key]={touch:0,hits:0,shifted:0,closed:0,misses:[],papa:[]}
-  const steps=[],changes=[],vowels=[]
+  const steps=[],changes=[],vowels=[],clips=[]
   const clock=media.currentTime,player=media
   $(['#contact','#elastic','#pressure'][j]).click()
   out.clock&&=media===player&&media.currentTime===clock
@@ -106,17 +120,23 @@ async function test(marks){
     }
    }
    // Auch die Pegelkorrektur und den Sprung zum Folgeabschnitt erfassen.
+   const samples=[]
+   clips.push(samples)
    let last,delta
    for(let i=0;i<media.duration*100;i++){
     const t=i/100,s=active.sections.findLast(x=>x.start<=t)
     const {gap}=pose(s,t-s.start)
     if(!Number.isFinite(gap))throw Error(id)
+    if(i%4===0)samples.push(gap)
     if(i>0)steps.push(Math.abs(gap-last))
     if(i>1)changes.push(Math.abs(gap-last-delta))
     delta=gap-last
     last=gap
    }
    if(id==='ghul-kontakt-klar'){
+    // Direkte Messung der Naht im WebGL-Puffer bei „Mama, Papa“.
+    const gaps=Array.from({length:121},(_,i)=>frame(i/100).gap)
+    m.meshPeak=round(Math.max(...gaps.slice(1).map((x,i)=>Math.abs(x-gaps[i]))))
     const y=49+j*171
     pen.fillStyle='#c0f582';pen.fillText(['D · Kontakt','E · Gewebe','F · Druck'][j],14,y+64)
     for(const [i,t] of times.entries()){
@@ -134,6 +154,7 @@ async function test(marks){
     }
    }
   }
+  m.hz25=motion(clips)
   m.samples=steps.length
   m.p95=round(pct(steps,.95))
   m.peak=round(steps.at(-1))

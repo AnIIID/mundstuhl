@@ -73,6 +73,9 @@ export default async ({cdp,goto,eval:ev,sleep,click} )=>{
   $('#anticipate').click()
   $('#contour').click()
   $('#contact').click()
+  $('#elastic').click()
+  $('#pressure').click()
+  if(artMode!=='druck'||!$('#phoneme').value.includes('Druck'))throw Error('Druckkurve fehlt')
   $('#legacyTeeth').click()
   $('#legacyTeeth').click()
   const rolling=media===player&&media.currentTime>time&&!media.paused

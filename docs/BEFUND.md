@@ -258,3 +258,35 @@ D behält die Kontur aus C. Bei /f/ und /v/ führt D die Lippen nach oben, bis d
 1. Im isolierten Browser mit MUNDSTUHL_URL des Studios die Tests `D:\Projekte\mundstuhl\tests\ghul-zaehne.mjs` und `D:\Projekte\mundstuhl\tests\ghul-kontakt.mjs` ausführen. Beide erzeugen die Messwerte und Vergleichstafeln erneut.
 2. Messwerte unter `D:\Projekte\mundstuhl\docs\ghul-zahnreihen.json` und `D:\Projekte\mundstuhl\docs\ghul-kontakt.json`.
 3. Bilder unter `D:\Projekte\mundstuhl\ergebnis\vergleich\ghul-zahnreihen.png`, `D:\Projekte\mundstuhl\ergebnis\vergleich\ghul-kontakt.png` und `D:\Projekte\mundstuhl\ergebnis\vergleich\ghul-sprachlabor.png`.
+
+## Ghul – Trägheit, Lippenkontur und Luftdruck (26.12.2026)
+
+[Sprachlabor beim ersten P von „Papa“](http://127.0.0.1:8766/web/ghoul.html?live=1&sprechprobe=1&stelle=druck). Mit „Von vorn“ die ganze Aufnahme abspielen. D, E und F wechseln bei gleicher Tonspur. Für Druck allein bei P/B zwischen E und F wechseln. M dient als Gegenprobe.
+
+D korrigiert die Lautziele nach der bisherigen Gewebebegrenzung. Zusätzliche Sprünge entstehen am Abschnittsbeginn und durch den Pegel. E führt die korrigierten Ziele mit kritisch gedämpften Federn im 5-ms-Raster. Vorgriff, Geschwindigkeitsbegrenzung an der Naht, ein langsamerer Zug an den Seiten und ein über 96 ms gemitteltes Pegelsignal begrenzen die Bewegung. Die Lippenmitte kann sich vor den Seiten öffnen. Für F/W bleibt die Zahnkante maßgeblich.
+
+F ist beim Ghul für die Live-Ausgabe mit Lautzeitmarken voreingestellt. Die Lautprofile für P und B speisen bei kleinem Spalt eine modellierte Luftkammer. Beim Öffnen fällt der Druck ab. Die Wölbung folgt verzögert, die Restkraft unterstützt die Öffnung. M führt keine Luft zu. Am ersten M, P und B der Kontaktprobe ergaben sich 0, 65 und 32 % auf der Modellskala. Die Parameter sind Gestaltungsannahmen. Ein [Versuch zum Luftstoß bei „pa“](https://pmc.ncbi.nlm.nih.gov/articles/PMC2677263/) beschreibt den raschen Druckabfall. Aus der Wellenform wird hier kein Mundinnendruck rekonstruiert. Die Synthese und die Zahnprojektion bleiben unverändert.
+
+### Ergebnisse mit den 30 vorhandenen Aufnahmen
+
+| Maß | D · Kontakt | E · Gewebe | F · Druck |
+|---|---:|---:|---:|
+| Größte Änderung des Spalts in 10 ms | 12,791 | 3,184 | 3,184 |
+| 95. Perzentil der Änderung in 10 ms | 2,253 | 2,025 | 2,005 |
+| 95. Perzentil der zweiten Differenz in 10 ms | 1,637 | 0,801 | 0,803 |
+| Mittlerer Spalt an Vokalzielen | 11,104 | 9,816 | 9,816 |
+| Größte Änderung am Netz in 10 ms bei „Mama, Papa“ in px | 8,321 | 3,612 | 3,612 |
+| M/B/P am Ziel geschlossen | 167/167 | 167/167 | 167/167 |
+| F/W an der Schneidekante | 126/126 | 126/126 | 126/126 |
+| Verschluss an extern geschätzten Zeitpunkten | 86/113 | 86/113 | 86/113 |
+| Gegenprobe 180 ms später | 15/113 | 14/113 | 14/113 |
+
+Die ersten vier Zeilen beziehen sich auf die errechnete Öffnung (0 bis 24) nach Tonpegel, vor individuellen Reglern. Je Variante 13.347 Differenzen einschließlich Satzwechseln. Die zweite Differenz misst die Änderung des Wegs zwischen aufeinanderfolgenden Zeitschritten. Für die fünfte Zeile 121 Einzelbilder der ersten 1,2 s von „Lippenschluss · Deutlich“ aus dem WebGL-Puffer abgetastet. Kontakt wie bei D gemessen. Der erste Versuch traf nur 75/113 externe Zeitpunkte. Bei „Hör mal genau hin“ sprang die Öffnung am Abschnittsanfang um 12,78 Einheiten. Danach Nahkontakt, Anfangsgeschwindigkeit und Pegelverlauf korrigiert.
+
+Bei 25 Hz lag das 95. Perzentil der absoluten Spaltänderung in den drei Referenzvideos zwischen 6,89 und 8,58. D lag bei 7,82, F bei 6,74. Die entsprechende zweite Differenz lag beim Menschen zwischen 6,68 und 9,09, bei D bei 9,66 und bei F bei 6,85. Texte und Sprechtempo unterscheiden sich. Die Beispiele dienten auch zum Lernen. Die Werte zeigen eine ruhigere Bewegung, keinen Nachweis höherer Natürlichkeit. Die Vokalöffnung sinkt im Mittel um 11,6 %. Der Druck verändert vor allem die Wölbung. Der größte Teil der Dämpfung ist schon in E vorhanden.
+
+### Wiederholung und Archiv
+
+- Mit dem Browser-Skript im isolierten Profil und MUNDSTUHL_URL des Studios `D:\Projekte\mundstuhl\tests\ghul-lippendruck.mjs` ausführen. Die Messung prüft auch Medienuhr und Rücksprung. `D:\Projekte\mundstuhl\tests\sprechproben.mjs` prüft das Umschalten bei laufender neuer Aufnahme und erneutes Laden. `D:\Projekte\mundstuhl\tests\konversation.mjs` prüft Streaming, Unterbrechen und Ersetzen mit lokalem Piper (2.024 Zeichen, 45 Abschnitte, 109,63 s). Kein Qwen-Test in diesem Versuch.
+- Erster Versuch unter `D:\Projekte\mundstuhl\docs\ghul-lippendruck-v1.json` und `D:\Projekte\mundstuhl\ergebnis\vergleich\ghul-lippendruck-v1.png`. Zwischenstand vor der letzten Konturkorrektur im Commit 393f489.
+- Endfassung unter `D:\Projekte\mundstuhl\docs\ghul-lippendruck.json` und `D:\Projekte\mundstuhl\ergebnis\vergleich\ghul-lippendruck.png`.

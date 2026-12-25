@@ -781,6 +781,7 @@ async function createHead(canvas,overlay){
   // Naht fallen beide Kanten auch bei nachlaufendem Gewebe zusammen.
   const lag=p.flank==null?0:clamp((p.flank-gap)/(4+gap),-.55,.45)
   const bulge=p.bulge||0
+  const flex=p.flank!=null?clamp(opening/24)*(1-(p.labiodental||0)):0
   // Die Naht selbst folgt dem Laut. Den Unterschied zur trägeren Haut
   // begrenzen, damit kein zweiter Knick neben der Lippe entsteht.
   const trail=p.tissue?clamp(p.tissue.gap-gap,-4,4)*1.72*cheek:0
@@ -825,7 +826,13 @@ async function createHead(canvas,overlay){
     // Die Kontur läuft mit waagerechter Tangente in beide Mundwinkel.
     // Sonst knickt der Zug der Unterlippe dort auf einer Kantenreihe ab.
     const center=1-smooth(Math.abs(x)/(74*(1-.52*rounding)))
-    const aperture=center*(1+lag*(1-center))
+    // Beim Öffnen spannt sich die Unterlippe zu einem breiteren Bogen.
+    // Die Oberlippe hebt sich neben ihrer Mitte etwas stärker an.
+    const aperture=center*(1+(lag+.46*flex)*(1-center))
+    if(flex){
+     const peak=smooth(1-Math.abs(Math.abs(x)-17)/17)
+     v.ty-=free*1.6*flex*peak*center*smooth(1-Math.abs(y)/35)
+    }
     const lower=y>0||y===0&&v.side>0
     dz=free*(round*lips*9+v.skinZ)
     if(bulge){

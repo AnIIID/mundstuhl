@@ -768,7 +768,8 @@ const articulation=(()=>{
   if(!pressure)p.bulge=p.pressure=0
   // Erst wenn die Naht freigegeben wird, unterstützt der Restdruck
   // die Öffnung. Der Zahnkontakt bei F/W behält Vorrang.
-  p.gap+=p.pressure*4*clamp(p.gap/4)*(1-p.labiodental)
+  const opening=clamp((p.gap-p.flank)/2)
+  p.gap+=p.pressure*4*opening*clamp(p.gap/4)*(1-p.labiodental)
   p.gap+=(Math.min(p.gap,3)-p.gap)*p.labiodental
  }
  return {empty,learn,predict,apply,track,gesture,learnRates,soften,anticipate,elastic}
