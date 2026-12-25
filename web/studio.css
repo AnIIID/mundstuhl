@@ -450,7 +450,11 @@ header button{white-space:nowrap}
 #speechLab select{background:var(--fill);min-width:0;padding:10px;width:100%}
 .probeRow{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .probeRow button{flex:none;color:var(--lime)}
-#artChoice{display:grid;grid-template-columns:repeat(3,1fr);font-size:clamp(12px,1vw,15px);padding:4px;gap:4px;background:var(--base);border-radius:11px}
+#probeJump{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:13px}
+#probeJump button{background:var(--fill);color:white;flex:auto;padding:6px 4px;white-space:nowrap}
+#speechLab .toothChoice{display:flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;color:var(--muted)}
+#legacyTeeth{accent-color:var(--lime);margin:0}
+#artChoice{display:grid;grid-template-columns:repeat(2,1fr);font-size:clamp(12px,1vw,15px);padding:4px;gap:4px;background:var(--base);border-radius:11px}
 #artChoice button[aria-pressed=true]{color:var(--base);background:var(--lime);font-weight:600}
 #phoneme{font:var(--mono);white-space:pre-wrap}
 #spokenBox summary{cursor:pointer}

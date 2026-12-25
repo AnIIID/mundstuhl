@@ -392,7 +392,7 @@ function jawV2(source,t){
   return (a?from*ease(1-(t-a.at)/.14):0)+(b?to*ease(1-(b.at-t)/.11):0)
  return from+(to-from)*ease((t-a.at)/(b.at-a.at))
 }
-let artMode='kontur'
+let artMode='kontakt'
 function paint(t=media?.currentTime||0,eyeTime=t){
  if(!render||!active)return
  const section=active.sections?.findLast(s=>s.start<=t)
@@ -420,8 +420,10 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  if(active.qwen&&!active.aligned&&!preview&&!neutral){
   const gain=media.speechGain(t)
   if(section&&section.timing!=='letters'&&artMode!=='alt'){
-   articulation.anticipate(section,local,p)
-   p.purse=artMode==='kontur'
+   const contact=artMode==='kontakt'&&avatarIndex===0
+   articulation.anticipate(section,local,p,contact)
+   p.purse=artMode==='kontur'||artMode==='kontakt'
+   if(contact)p.labiodental*=gain
    p.angle*=gain
    p.width*=gain
    p.round*=gain

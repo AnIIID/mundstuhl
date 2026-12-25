@@ -1,5 +1,5 @@
 'use strict'
-// A/B/C tauscht nur die Bewegung. Aufnahme und Medienuhr bleiben identisch.
+// A bis D tauschen nur die Bewegung. Aufnahme und Medienuhr bleiben identisch.
 const examples={rundung:'Sie und Schuh',kontakt:'Lippenschluss',frage:'Frage und Pause',
  karte:'Die Karte',umlaut:'Ü, Ö und F',zahlen:'Termin und Preis',einheiten:'Messwerte',
  kuerzel:'Abkürzungen',alltag:'Freier Satz'}
@@ -75,12 +75,26 @@ function setupProbes(){
   pressed($('#classic'),mode==='alt')
   pressed($('#anticipate'),mode==='vorlauf')
   pressed($('#contour'),mode==='kontur')
+  pressed($('#contact'),mode==='kontakt')
   paint()
  }
  $('#classic').onclick=()=>switchArt('alt')
  $('#anticipate').onclick=()=>switchArt('vorlauf')
  $('#contour').onclick=()=>switchArt('kontur')
+ $('#contact').onclick=()=>switchArt('kontakt')
  $('#legacyTeeth').onchange=()=>paint()
+ function freeze(codes,first=false){
+  const times=(active?.sections||[]).flatMap(s=>articulation.track(s.marks).phones
+   .filter(ph=>codes.includes(ph.code)).map(ph=>s.start+Math.max(0,ph.at)))
+  if(!times.length){
+   hint.textContent='Kein passender Laut in dieser Aufnahme.'
+   return
+  }
+  jump(first?times[0]:times.find(t=>t>media.currentTime+.001)??times[0])
+ }
+ for(const button of document.querySelectorAll('#probeJump button')){
+  button.onclick=()=>freeze(button.dataset.phones)
+ }
  $('#restart').onclick=()=>{jump(0);play.click()}
  words.addEventListener('input',()=>{
   if(words.value!==active?.text){
@@ -90,7 +104,7 @@ function setupProbes(){
   }
  })
  const names={original:'Original',neu:'Nur Sprechform',klar:'Deutlich',hoch:'High'}
- async function load(autoplay){
+ async function load(autoplay,first){
   const seq=++probeSequence
   cancelStream()
   media.pause()
@@ -137,6 +151,7 @@ function setupProbes(){
    $('#heardTurbo').textContent=trial.transcripts?.turbo??''
    hint.textContent=(preset?'Projekt':'Browser')+' · '+names[trial.style]+' · '+player.duration.toFixed(2).replace('.',',')+' s'
    if(autoplay)play.click()
+   else if(first)freeze(first,true)
   }catch(e){if(seq===probeSequence)hint.textContent=e.message}
  }
  example.onchange=()=>load(false)
@@ -146,5 +161,8 @@ function setupProbes(){
  }
  $('#listen').onclick=()=>load(true)
  $('#stop').addEventListener('click',()=>{probeSequence++;hint.textContent='Gestoppt'})
- load(false)
+ const sample=new URLSearchParams(location.search).get('stelle')
+ const first=sample==='zahn'?'F':sample==='offen'?'A':null
+ if(first)example.value=first==='F'?'umlaut':'kontakt'
+ load(false,first)
 }

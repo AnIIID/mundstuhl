@@ -617,17 +617,24 @@ const articulation=(()=>{
  }
  // Zeitfenster je Artikulator, nach dem Lernmodell. Alle Ziele hängen nur
  // von der Tonzeit ab, damit A/B, Einzelbild und Rückwärtsspulen übereinstimmen.
- function anticipate(section,t,p){
+ function anticipate(section,t,p,contact=false){
   const {phones}=track(section.marks)
   const smooth=x=>clamp(x)**2*(3-2*clamp(x))
   let round=0,spread=0,narrow=0,seal=0,open=0,jaw=0,influence=0
-  for(const {at,code,ipa} of phones){
+  let labial=0,shortVowel=0,limit=24
+  for(let i=0;i<phones.length;i++){
+   const {at,code,ipa}=phones[i]
    if(!ipa||Math.abs(t-at)>.19)continue
-   const dt=t-at
+   // Beim gekürzten Satzanfang ist kein Bild vor Abschnittszeit null verfügbar.
+   const dt=t-(contact?Math.max(0,at):at)
    const window=(lead,tail)=>smooth(1-Math.abs(dt)/(dt<0?lead:tail))
    if('MBP'.includes(code)){
-    // Mindestens ein Kontakt auch zwischen zwei 40-ms-Bildern.
-    seal=Math.max(seal,smooth((.048-Math.abs(dt))/.026))
+    // Je größer der Spalt, desto früher muss die Schließung beginnen.
+    // 20 ms Kontakt beidseitig sichern ein Bild bei 25 Hz.
+    if(contact&&dt<0){
+     limit=Math.min(limit,24*smooth((-dt-.020)/.078))
+     seal=Math.max(seal,smooth((.044+dt)/.024))
+    }else seal=Math.max(seal,smooth((.048-Math.abs(dt))/.026))
     continue
    }
    if('ʃʒ'.includes(ipa)){
@@ -637,6 +644,7 @@ const articulation=(()=>{
    }else if('szçfv'.includes(ipa)){
     const k=window(.075,.06)
     narrow=Math.max(narrow,('fv'.includes(ipa)?1:.72)*k)
+    if(contact&&'fv'.includes(ipa))labial=Math.max(labial,k)
     if(ipa==='ç')spread=Math.max(spread,.6*k)
    }
    if(!'AEIOU'.includes(code))continue
@@ -651,6 +659,14 @@ const articulation=(()=>{
    jaw=Math.max(jaw,size*k)
    influence=Math.max(influence,k)
    open=Math.max(open,size*window(.062,.075))
+   // Ein vorgezogenes P oder B kann praktisch auf das Vokalziel fallen.
+   // Dann den Vokal früher zeigen, ohne den Verschluss zu verschieben.
+   const next=phones[i+1]
+   if(contact&&next&&'MBP'.includes(next.code)&&next.at-at<.065){
+    const peak=Math.max(at-.04,Math.min(at,next.at-.052))
+    const weight=smooth((.065-(next.at-at))/.035)
+    shortVowel=Math.max(shortVowel,weight*size*13*smooth(1-Math.abs(t-peak)/.058))
+   }
   }
   p.round=Math.max(p.round,round)
   p.width+=(5*spread-10*round-p.width)*.68*Math.max(round,spread)
@@ -658,6 +674,10 @@ const articulation=(()=>{
   if(gap>0){
    const vowel=gap+Math.max(0,open*19-gap)*.7
    p.gap=(vowel+(Math.min(3,vowel)-vowel)*narrow)*(1-seal)
+  }
+  if(contact){
+   p.labiodental=labial*(1-seal)
+   p.gap=Math.min(limit,Math.max(p.gap,shortVowel*(1-seal)*(1-narrow)))
   }
   const angle=p.angle??gap*p.chin*.009
   p.angle=angle*(1-.5*influence)+.105*jaw

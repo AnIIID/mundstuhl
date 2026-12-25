@@ -786,6 +786,10 @@ async function createHead(canvas,overlay){
   const [left,leftY]=hinge('f0',0),[right,rightY]=hinge('f3',1)
   const rig=skullRig(p,neckX,neckY,left,leftY,right,rightY)
   const lipStretch=Math.max(0,opening-rig.toothDrop)
+  // F und W. Die Unterlippe trifft die Schneidekante von vorn.
+  // Den gemeinsamen Lippenzug korrigieren, der Spalt bleibt erhalten.
+  const lowerCenter=574+.42*rig.toothDrop+.56*opening
+  const lipContact=(p.labiodental||0)*clamp(rig.teeth[0][1]-1.2-lowerCenter,-8,0)
   const bones=isNora?null:rig
   render.bones=bones
   gl.uniform1f(uniforms.jawSide,rig.motion[0])
@@ -836,6 +840,7 @@ async function createHead(canvas,overlay){
      if(lower)v.tz+=(1-v.glide)*rig.toothDepth*split
      else v.tz+=(v.z*curve/100-v.tz)*split
     }
+    if(lipContact)v.ty+=free*lipContact*smooth(1-Math.hypot(x/55,y/32))
     v.ty+=free*(lipY+follow+tissue*v.skinY+lips*(tilt*x/46-corner*1.4*Math.abs(x)/74))
    }
    const spread=v.auricle*(v.left?earLeft:earRight)/100

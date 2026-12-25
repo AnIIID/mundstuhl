@@ -45,7 +45,10 @@ export default async ({cdp,goto,eval:ev,sleep,click} )=>{
  writeFileSync('docs/ghul-sprechformen.json',JSON.stringify(forms,null,1)+'\n')
  const ctc=JSON.parse(readFileSync('docs/ghul-ctc.json','utf8'))
  await ev('window.audioMarks='+JSON.stringify(ctc)+';void 0')
+ // Historische Vergleichstafel inklusive der ursprünglichen Zahnzeichnung.
+ await ev("$('#legacyTeeth').click()")
  const result=await call(verify)
+ await ev("$('#legacyTeeth').click();$('#contact').click()")
  const {sheet,...report}=result
  writeFileSync('ergebnis/vergleich/ghul-lautvergleich.png',Buffer.from(sheet.split(',')[1],'base64'))
  writeFileSync('docs/ghul-bild.json',JSON.stringify(report,null,1)+'\n')
@@ -69,6 +72,9 @@ export default async ({cdp,goto,eval:ev,sleep,click} )=>{
   await new Promise(r=>setTimeout(r,200))
   $('#anticipate').click()
   $('#contour').click()
+  $('#contact').click()
+  $('#legacyTeeth').click()
+  $('#legacyTeeth').click()
   const rolling=media===player&&media.currentTime>time&&!media.paused
   media.pause()
   return {text,spoken:active.form.spoken,rolling,duration:media.duration}
