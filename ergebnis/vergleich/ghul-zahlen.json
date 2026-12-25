@@ -543,5 +543,9 @@
    ],
    "timing": "piper"
   }
- ]
+ ],
+ "transcripts": {
+  "asr": "Am 03.042027 um 08.05 Uhr kostet das Ticket 12,50 Euro.",
+  "turbo": "Am 03 042027 um 08 05 Uhr kostet das Ticket 12,50 Euro."
+ }
 }

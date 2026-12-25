@@ -569,5 +569,9 @@
    ],
    "timing": "piper"
   }
- ]
+ ],
+ "transcripts": {
+  "asr": "Bei minus 5 Grad Celsius fahren wir mit 30 km pro Stunde, noch 2,5 km bis zum Ziel.",
+  "turbo": "Bei minus 5 Grad Celsius fahren wir mit 30 km pro Stunde noch 2,5 km bis zum Ziel."
+ }
 }

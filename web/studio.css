@@ -450,19 +450,21 @@ header button{white-space:nowrap}
 #speechLab select{background:var(--fill);min-width:0;padding:10px;width:100%}
 .probeRow{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .probeRow button{flex:none;color:var(--lime)}
-#artChoice{display:grid;grid-template-columns:1fr 1fr;padding:4px;gap:4px;background:var(--base);border-radius:11px}
+#artChoice{display:grid;grid-template-columns:repeat(3,1fr);font-size:clamp(12px,1vw,15px);padding:4px;gap:4px;background:var(--base);border-radius:11px}
 #artChoice button[aria-pressed=true]{color:var(--base);background:var(--lime);font-weight:600}
 #phoneme{font:var(--mono);white-space:pre-wrap}
 #spokenBox summary{cursor:pointer}
+#spokenBox b{color:var(--lime);font-weight:500}
 #spokenBox p{line-height:1.55;color:white;overflow-wrap:anywhere;margin:8px 0}
 .probes #writing{margin:0}
 .probes #sendRow small{display:none}
 .probes #generate{width:100%}
 @media(max-width:700px){
- .probes section{grid-template-rows:minmax(155px,1fr) auto minmax(245px,49%)}
  .probes form,#speechLab{gap:6px}
  .probes form{padding:10px 14px}
  #speechLab h1{font-size:16px}
- #speechLab select,#speechLab button{padding:7px}
+ #speechLab select,#speechLab button{padding:6px 4px}
+ #archiveHint{display:block;line-height:1.2}
+ .probes section{grid-template-rows:minmax(155px,1fr) auto minmax(245px,52%)}
  .probes #words{min-height:74px}
 }

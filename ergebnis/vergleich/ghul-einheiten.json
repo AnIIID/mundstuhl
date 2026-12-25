@@ -412,5 +412,9 @@
    ],
    "timing": "piper"
   }
- ]
+ ],
+ "transcripts": {
+  "asr": "Bei 5C fahren wir mit 30kmh noch 2,5kmh bis zum C.",
+  "turbo": "Bei 5C fahren wir mit 3C KN H noch 2,5 KN bis zum C."
+ }
 }

@@ -270,5 +270,9 @@
    ],
    "timing": "piper"
   }
- ]
+ ],
+ "transcripts": {
+  "asr": "Mama, Papa und der Blumen. Beim Bäcker gibt es Mondbrötchen.",
+  "turbo": "Mama, Papa unter Blumen. Beim Bäcker gibt es Mondbrüten."
+ }
 }

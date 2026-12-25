@@ -207,3 +207,27 @@ Im Startdialog „Schädellabor · Diego mit GNM“ wählen oder im Aufnahmestud
 GNM liefert über OpenXR Kieferöffnung, Lippenrundung und -breite, Mundwinkel, Brauen und Lider für das Porträt. Rundung kombiniert Funneler und Pucker. Die Kopfrotation bleibt neutral. Die Skalierung ist ein Versuch am Ghoul. Der Spalt im Rig ist das 1,5-Fache des Anteils über 2 px, begrenzt auf 24. Der Kiefer nutzt 1,35 × jaw_drop vor der Hebelkorrektur. Die Grenze ist keine anatomisch validierte Kontaktschwelle. Die Probe geht nicht ins Lauttraining ein.
 
 Bei 15,248 s ergibt sich mit beiden Konturen ein geschlossener Mund bei 2,1° modellierter Kieferöffnung. Bei 16,583 s ergeben 12,52 px GLR bzw. 2,40 px MediaPipe am Ghoul 15,8 bzw. 0,6 Rig-Einheiten bei jeweils 4,1°. Im Porträt sind mit GLR die Zähne sichtbar. Die Differenz hängt auch von der Skalierung ab. Die Wiedergabe nutzt die bestehenden Ghoul-Modelle. Sie rekonstruiert weder Diegos Zahnstellung noch seine Zunge.
+
+## 26.12.2026 · Ghul mit freien deutschen Texten
+
+Der Einstieg über **Experimente → Ghul · Sprechproben** spielt 30 Aufnahmen von neun Texten. „Original“ entspricht der bisherigen Piper-Konversation. „Nur Sprechform“ isoliert die Textaufbereitung bei drei Proben. „Deutlich“ nutzt die erweiterte Sprechform, 0,50 / 1,14 / 0,35 als Piper-Skalen, längere Abschnitte und Satzpausen. „High“ verwendet dafür das größere Modell. Die vier Fassungen sind unabhängige Synthesen. Für den Bewegungsvergleich bleibt der Ton jeweils derselbe.
+
+In der Live-Konversation nutzen Piper und Qwen die vorhandene deutsche Normalisierung für Zahlen, Einheiten, Kürzel und Webadressen. Ein negatives Vorzeichen vor Dezimalzahlen wird vorab ausgeschrieben. Bei fehlender Bibliothek bleibt die einfachere Sprechform verfügbar. Die Zeitwerte von Qwen sind weiter Schätzungen. Der Bildtest verwendet ausschließlich Piper mit Dauerwerten.
+
+### Ergebnisse
+
+- A nutzt die bisherige Bewegung. B berücksichtigt die Lautschrift auch nach dem Lernmodell. Vor einem gerundeten Vokal kann die Rundung bis zu 185 ms früher beginnen. C schließt die Öffnung zusätzlich von außen nach innen und reduziert die sichtbare Zahnfläche. Fenster und Stärke sind Gestaltungswerte.
+- Bei „Sie sucht sieben Schuhe“ in der Fassung „Deutlich“ misst die Projektion am Sch-Ziel 121 / 105 / 68 px Öffnungsbreite für A / B / C. Beim ersten „Sie“ sind es 116 / 107 / 107 px. Gemessen wird die Breite zwischen Netzpunkten mit mindestens einem Pixel Spalt. Bildtafel unter `D:\Projekte\mundstuhl\ergebnis\vergleich\ghul-lautvergleich.png`.
+- C schloss an 167 von 167 M/B/P-Zielen aus den Piper-Spuren. Gemessen wurde der größte Abstand der beiden WebGL-Kanten im Mundbereich mit 0,01 px Toleranz. Kontrollöffnung beim A bis 31,06 px. Zwei stille Messpunkte mit exakt null Audioverstärkung hatten keinen Spalt. Das prüft die Geometrie an den Zielzeiten.
+- Zweite Zeitbasis aus dem vorhandenen deutschen Wav2Vec2-Modell mit vorgegebenem Sprechtext. Nur identische M/B/P-Folgen in eindeutig zugeordneten Wörtern zählen. Bei den vier Kürzelproben wich die Wortzahl ab. 117 Paare, Median der absoluten Differenz 19 ms, Maximum 141 ms. Die Buchstabenzeiten sind keine Messung realer Lippen.
+- Für den Kontaktvergleich wurden dieselben Vorläufe wie im Rig angesetzt, 22 ms für M und 52 ms für B/P. Vier Randpunkte entfielen. Bei weniger als 1 px Öffnung traf A 78 von 113 Punkten und C 86 von 113. Bei um 180 ms versetzter Bildabfrage traf A 12 und C 15. Ein längeres Schließen kann die Trefferquote erhöhen. Der Vergleich allein belegt keine höhere Natürlichkeit.
+- Zwei lokale Whisper-Durchläufe ohne Textvorgabe. Bei „Deutlich“ erkannten beide das Minus und 12,50 Euro. Bei High schrieben beide 12,15 Euro. Turbo erkannte „Wirklich?“ im Original, bei „Deutlich“ schrieb es „Wir clear“. Unsichere Stellen nachhören. Eine menschliche Hörstudie fehlt.
+- Der Browser-Export für neun „Deutlich“-Proben dauerte rund 7,6 s, für neun High-Proben rund 54,8 s einschließlich Laden und Schreiben. Alle archivierten WAVs sind Mono-PCM mit 16 kHz, auch die vom 22,05-kHz-Modell. Die Zeiten sind Einzelbeobachtungen.
+- Langtest mit 2.024 Zeichen in 45 Abschnitten. Abspielen vor Syntheseende, Zeitgrenzen, Abbruch, Ersetzen und vier Fensterbreiten geprüft. Im Probenmodus zusätzlich eigene Aufnahme mit 14:30 Uhr, Umschalten bei laufendem Ton, Stopp, erneutes Laden aus IndexedDB und bildgleicher Rücksprung.
+
+### Wiederholung
+
+1. Optional High mit `D:\Projekte\mundstuhl\scripts\piper_high.py` über die Qwen-Umgebung mit -I installieren. Benötigt das lokale ONNX-Paket unter `D:\Projekte\mundstuhl\_tools\phonetik`. Das Modell bleibt außerhalb von Git.
+2. `D:\Projekte\mundstuhl\tests\sprechproben-export.mjs` im isolierten Browser mit MUNDSTUHL_URL des Studios und MUNDSTUHL_STIL original, neu, klar oder hoch ausführen. Bestehende Proben werden übersprungen. Der Zufallsanteil der Synthese kann neue Durchläufe verändern.
+3. `D:\Projekte\mundstuhl\tests\sprechproben-ton.py` mit -I ausführen. Modus ctc über die Qwen-Umgebung, asr, turbo und danach einbetten über die lokale Spracherkennungsumgebung. Turbo verwendet CUDA. Die beiden Mitschriften beziehen sich auf das archivierte Audio. Nach Änderungen des Tons neu erzeugen.
+4. `D:\Projekte\mundstuhl\tests\sprechproben.mjs` im isolierten Browser mit MUNDSTUHL_URL und mindestens 180 Sekunden Zeitlimit ausführen. Der Test erzeugt die Vergleichstafel und prüft zusätzlich 14 Sprechformen. Die Messdaten liegen unter `D:\Projekte\mundstuhl\docs` in den JSON-Dateien mit dem Präfix ghul-.

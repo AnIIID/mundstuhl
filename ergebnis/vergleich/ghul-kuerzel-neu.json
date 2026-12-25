@@ -482,5 +482,9 @@
    ],
    "timing": "piper"
   }
- ]
+ ],
+ "transcripts": {
+  "asr": "Dr. Meier prüft z.B. die KI und let eine PDF-Datei mit 25 Megabit.",
+  "turbo": "Dr. Meyer prüft z.B. die KI und lädt eine PDF-Datei mit 25 MB."
+ }
 }

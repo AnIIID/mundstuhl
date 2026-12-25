@@ -244,5 +244,9 @@
    ],
    "timing": "piper"
   }
- ]
+ ],
+ "transcripts": {
+  "asr": "5 flinke Füchse hüpfen über 12 grüne Hübchen.",
+  "turbo": "5 flinke Füchse hüpfen über 12 grüne Hügel."
+ }
 }

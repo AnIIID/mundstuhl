@@ -66,6 +66,7 @@ function notice(message,error=false){
  if(!studioMode){
   $('#voiceHint').classList.toggle('error',error)
   if(error)$('#voiceHint').textContent=message
+  if(probeMode&&error)$('#archiveHint').textContent=message
  }
 }
 const avatarIds=['ghoul','nora','vault','ghulfrau']
@@ -391,7 +392,7 @@ function jawV2(source,t){
   return (a?from*ease(1-(t-a.at)/.14):0)+(b?to*ease(1-(b.at-t)/.11):0)
  return from+(to-from)*ease((t-a.at)/(b.at-a.at))
 }
-let artMode='vorlauf'
+let artMode='kontur'
 function paint(t=media?.currentTime||0,eyeTime=t){
  if(!render||!active)return
  const section=active.sections?.findLast(s=>s.start<=t)
@@ -418,8 +419,9 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  // Stille im bereits gepufferten Ton auch vor dem Satzende berücksichtigen.
  if(active.qwen&&!active.aligned&&!preview&&!neutral){
   const gain=media.speechGain(t)
-  if(section&&section.timing!=='letters'&&artMode==='vorlauf'){
+  if(section&&section.timing!=='letters'&&artMode!=='alt'){
    articulation.anticipate(section,local,p)
+   p.purse=artMode==='kontur'
    p.angle*=gain
    p.width*=gain
    p.round*=gain

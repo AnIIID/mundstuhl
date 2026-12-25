@@ -316,12 +316,16 @@ async function sectionPhones(part,signal){
 // die ganze Sprechform auflösen, damit z.B. ein Datum nicht drei Sätze wird.
 let speechLibrary
 async function liveSpeech(text){
- const plain=germanSpeech(text,Infinity)
- if(!/[\d€%°−]|[A-ZÄÖÜ]{2,}/u.test(text))return plain
+ // nrmlz lässt bei negativen Dezimalzahlen teils nur einen Bindestrich
+ // zurück. Vor dem Zerlegen schützen, aber Bereiche wie 3-5 erhalten.
+ const signed=text.replace(/\b(minus\s+)[-−](?=\d)/giu,'$1')
+  .replace(/(^|[\s(:=])[-−](?=\d)/gu,'$1minus ')
+ const plain=germanSpeech(signed,Infinity)
+ if(!/[\d€%°−@]|[A-ZÄÖÜ]{2,}|(?:www\.|https?:\/\/)/u.test(text))return plain
  try{
   speechLibrary??=import('./nrmlz.js').then(async lib=>{await lib.default();return lib})
   const lib=await speechLibrary
-  const expanded=lib.normalize('de',text)
+  const expanded=lib.normalize('de',signed)
   const form=germanSpeech(expanded,Infinity)
   if(form)return form
  }catch{speechLibrary=null}
@@ -466,7 +470,7 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
   if(player?.bufferedTime)player.seal()
   if(!stream.signal.aborted){
    $('#stop').hidden=true
-   notice(e.message,true)
+   notice(style==='hoch'&&!player?.bufferedTime?'High konnte nicht starten. Wähle Deutlich oder prüfe das lokale High-Modell. '+e.message:e.message,true)
   }
  }finally{
   if(streamRequest===stream)streamRequest=null

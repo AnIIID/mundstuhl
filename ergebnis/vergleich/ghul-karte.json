@@ -340,5 +340,9 @@
    ],
    "timing": "piper"
   }
- ]
+ ],
+ "transcripts": {
+  "asr": "Ihr habe die Karte auf den Tisch gelegt und jetzt kommt die nächste Karte.",
+  "turbo": "Ich habe die Karte auf den Tisch gelegt und jetzt kommt die nächste Karte."
+ }
 }

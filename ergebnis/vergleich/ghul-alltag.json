@@ -331,5 +331,9 @@
    ],
    "timing": "piper"
   }
- ]
+ ],
+ "transcripts": {
+  "asr": "Bevor du gehst, mach bitte das Fenster zu, draußen wird es langsam kühle.",
+  "turbo": "Bevor du gehst, mach bitte das Fenster zu. Draußen wird es langsam kühl."
+ }
 }

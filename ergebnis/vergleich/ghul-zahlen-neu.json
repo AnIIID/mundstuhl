@@ -500,5 +500,9 @@
    ],
    "timing": "piper"
   }
- ]
+ ],
+ "transcripts": {
+  "asr": "Am 3. April 2027 um 8 Uhr 5 kostet das, Ticket 12,50 Euro.",
+  "turbo": "Am 3. April 2027 um 8.05 Uhr kostet das. Ticket 12,15 Euro."
+ }
 }

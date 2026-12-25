@@ -44,6 +44,7 @@ async function createHead(canvas,overlay){
  uniform bool inspect,showStrain,showBinding;
  uniform sampler2D face;
  uniform float gap;
+ uniform float purse;
  uniform sampler2D bodyPlate,fringe;
  uniform vec4 photoPose;
  uniform vec2 gaze;
@@ -329,7 +330,7 @@ async function createHead(canvas,overlay){
    return;
   }
   // Oberkiefer bleibt oben, der untere Zahnbogen und die Zunge folgen dem Kinn.
-  float x=oral.x, d=abs(x), y=oral.y;
+  float x=oral.x, d=abs(x)/(1.-.52*purse), y=oral.y;
   float space=gap*(1.-smoothstep(0.,1.,d));
   float lower=(1.-y)*space, upper=y*space;
   float edge=smoothstep(.0,.24,min(y,1.-y))*(1.-smoothstep(.48,1.,d));
@@ -343,7 +344,7 @@ async function createHead(canvas,overlay){
   float stain=fract(sin(floor(u)*31.7+side)*41.3);
   float depth=mix(upper,lower,side);
   float rim=mix(10.5,6.0,side)-stain*2.7-7.*tooth*tooth-5.*d;
-  float visible=smoothstep(4.,15.,gap)*(1.-smoothstep(rim-.6,rim+.7,depth));
+  float visible=(1.-.86*purse)*smoothstep(4.,15.,gap)*(1.-smoothstep(rim-.6,rim+.7,depth));
   vec3 enamel=vec3(.76,.575,.37)*(.95-.32*side-.2*stain-.9*tooth*tooth);
   c=mix(c,enamel,visible*(1.-smoothstep(.404,.50,abs(tooth))));
   color=vec4(mix(vec3(.108,.039,.023),c,.18+.82*edge),1.);
@@ -352,6 +353,7 @@ async function createHead(canvas,overlay){
  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
  gl.useProgram(program)
  const aperture=gl.getUniformLocation(program,'gap')
+ const purse=gl.getUniformLocation(program,'purse')
  const image=new Image()
  image.src='../quelle/ghoul-lederjacke.png'
  await image.decode()
@@ -738,6 +740,9 @@ async function createHead(canvas,overlay){
   const ca=Math.cos(roll),sa=Math.sin(roll),cy=Math.cos(yaw),sy=Math.sin(yaw)
   const cp=Math.cos(pitch),sp=Math.sin(pitch)
   const opening=gap*1.72
+  // Die Mundwinkel schließen von außen nach innen. Den Radius auch für
+  // Zähne und Zunge verwenden, damit die Zähne ihre eigene Breite behalten.
+  const rounding=p.purse?clamp(round):0
   // Die Naht selbst folgt dem Laut. Den Unterschied zur trägeren Haut
   // begrenzen, damit kein zweiter Knick neben der Lippe entsteht.
   const trail=p.tissue?clamp(p.tissue.gap-gap,-4,4)*1.72*cheek:0
@@ -777,7 +782,7 @@ async function createHead(canvas,overlay){
     const lips=smooth((1.82-radius)/1.01)
     // Die Kontur läuft mit waagerechter Tangente in beide Mundwinkel.
     // Sonst knickt der Zug der Unterlippe dort auf einer Kantenreihe ab.
-    const aperture=1-smooth(Math.abs(x)/74)
+    const aperture=1-smooth(Math.abs(x)/(74*(1-.52*rounding)))
     const lower=y>0||y===0&&v.side>0
     dz=free*(round*lips*9+v.skinZ)
     // Die geschlossene Mundpartie darf dem Kiefer als Ganzes folgen.
@@ -975,6 +980,7 @@ async function createHead(canvas,overlay){
   }
   gl.bufferData(gl.ARRAY_BUFFER,stream,gl.DYNAMIC_DRAW)
   gl.uniform1f(aperture,opening)
+  gl.uniform1f(purse,rounding)
   gl.drawElements(gl.TRIANGLES,m.indices.length,gl.UNSIGNED_SHORT,0)
   pen.clearRect(0,0,w,h)
   render.targets=[]

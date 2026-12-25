@@ -1,5 +1,5 @@
 'use strict'
-// A/B tauscht nur die Bewegung. Aufnahme und Medienuhr bleiben identisch.
+// A/B/C tauscht nur die Bewegung. Aufnahme und Medienuhr bleiben identisch.
 const examples={rundung:'Sie und Schuh',kontakt:'Lippenschluss',frage:'Frage und Pause',
  karte:'Die Karte',umlaut:'Ü, Ö und F',zahlen:'Termin und Preis',einheiten:'Messwerte',
  kuerzel:'Abkürzungen',alltag:'Freier Satz'}
@@ -21,6 +21,7 @@ function prepareTrial(){
  probeSequence++
  $('#archiveHint').textContent='Neue Aufnahme läuft …'
  $('#spoken').textContent=''
+ $('#heard').hidden=true
 }
 async function saveTrial(take){
  const seq=probeSequence
@@ -41,6 +42,7 @@ async function saveTrial(take){
  const option=new Option(label,key)
  $('#ownTrials').prepend(option)
  if(seq!==probeSequence)return
+ $('#voiceStyle option[value=neu]').disabled=false
  option.selected=true
  $('#archiveHint').textContent=take.form?.fallback?'Einfache Sprechform · im Browser gespeichert.':'Gespeichert in diesem Browser · eigene Aufnahmen'
 }
@@ -72,13 +74,16 @@ function setupProbes(){
   artMode=mode
   pressed($('#classic'),mode==='alt')
   pressed($('#anticipate'),mode==='vorlauf')
+  pressed($('#contour'),mode==='kontur')
   paint()
  }
  $('#classic').onclick=()=>switchArt('alt')
  $('#anticipate').onclick=()=>switchArt('vorlauf')
+ $('#contour').onclick=()=>switchArt('kontur')
  $('#restart').onclick=()=>{jump(0);play.click()}
  words.addEventListener('input',()=>{
   if(words.value!==active?.text){
+   probeSequence++
    $('#voiceStyle option[value=neu]').disabled=false
    hint.textContent='„Neu sprechen“ speichert diesen Text im Browser.'
   }
@@ -94,11 +99,14 @@ function setupProbes(){
   style.querySelector('[value=neu]').disabled=preset&&!middle
   if(preset&&!middle&&style.value==='neu')style.value='klar'
   const variant=style.value
+  const draft=words.value
+  const keepDraft=autoplay&&draft!==active?.text
   const url='/ergebnis/vergleich/ghul-'+key+(variant==='original'?'':'-'+variant)
   hint.textContent='Aufnahme laden …'
   try{
    audioEngine??=new AudioContext()
    if(autoplay)await audioEngine.resume()
+   if(seq!==probeSequence)return
    let trial
    if(preset){
     const [meta,wav]=await Promise.all([fetch(url+'.json'),fetch(url+'.wav')])
@@ -119,9 +127,13 @@ function setupProbes(){
    for(const s of sections)s.cues=[[s.duration,'X']]
    const take=liveTrack(spoken,{name:'Piper · Thorsten'})
    activate({...take,media:player,form:{spoken},text,sections,piper:true,qwen:true,style:trial.style})
+   if(keepDraft)words.value=draft
    words.dispatchEvent(new Event('input'))
    $('#stop').hidden=true
    $('#spoken').textContent=spoken
+   $('#heard').hidden=!trial.transcripts
+   $('#heardSmall').textContent=trial.transcripts?.asr??''
+   $('#heardTurbo').textContent=trial.transcripts?.turbo??''
    hint.textContent=(preset?'Projekt':'Browser')+' · '+names[trial.style]+' · '+player.duration.toFixed(2).replace('.',',')+' s'
    if(autoplay)play.click()
   }catch(e){if(seq===probeSequence)hint.textContent=e.message}

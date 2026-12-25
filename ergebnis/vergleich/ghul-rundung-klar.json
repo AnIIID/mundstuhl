@@ -215,5 +215,9 @@
    ],
    "timing": "piper"
   }
- ]
+ ],
+ "transcripts": {
+  "asr": "Sie sucht sieben Schuhe, schöne Schiffe schwimmen in See.",
+  "turbo": "Sie sucht sieben Schuhe. Schöne Schiffe schwimmen im See."
+ }
 }

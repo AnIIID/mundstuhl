@@ -14,8 +14,8 @@ export default async ({cdp,goto,click,eval:ev,sleep})=>{
 async function probe(){
  const original=piperCall,start=performance.now()
  let samples=0,firstMs,streaming=false
- piperCall=async text=>{
-  const block=await original(text)
+ piperCall=async (...args)=>{
+  const block=await original(...args)
   if(++samples===1)firstMs=Math.round(performance.now()-start)
   if(active.piper&&!media.completed&&!media.paused&&media.currentTime>0)streaming=true
   return block

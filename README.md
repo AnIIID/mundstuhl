@@ -2,6 +2,15 @@
 
 Unter Windows öffnet `D:\Projekte\mundstuhl\Mundstuhl.cmd` **Diego GNM** mit dem lokalen Vergleich. Fehlt der Export, startet eine Studioaufnahme mit Hinweis. **Experimente** bündelt das Aufnahmestudio und die Versuche zu Haut und 3D.
 
+## Ghul · Sprechproben
+
+1. `D:\Projekte\mundstuhl\Mundstuhl.cmd` starten. **Experimente → Ghul · Sprechproben** öffnen. „Sie und Schuh“ ist vorgeladen.
+2. **Anhören** spielt die ausgewählte Aufnahme. Mit **A · Bisher**, **B · Vorlauf** und **C · Kontur** die Lippen am laufenden oder pausierten Bild vergleichen. Der Ton bleibt gleich. Die Zoomanzeige wechselt zwischen Nahaufnahme und Ganzbild.
+3. Unter **Aussprache** die archivierten Stimmenfassungen wechseln. Für Termin, Messwerte und Abkürzungen gibt es zusätzlich „Nur Sprechform“. Unter **Sprechform und Hörprobe** stehen für Projektaufnahmen zwei automatische Mitschriften. Beide können sich irren.
+4. Eigenen deutschen Text einfügen und **Neu sprechen** wählen. Nach der Erzeugung erscheint die Aufnahme im Menü unter **Eigene Aufnahmen**. Ton, Text und Lautmarken liegen in IndexedDB dieses Browserprofils für genau diese Adresse und diesen Port. Löschen der Websitedaten entfernt diese Aufnahmen. Abgebrochene Durchläufe werden nicht archiviert.
+
+Die 30 Projektproben in `D:\Projekte\mundstuhl\ergebnis\vergleich` sind unabhängig vom Browserspeicher. High verwendet bei Neuberechnung das optionale Modell aus `D:\Projekte\mundstuhl\scripts\piper_high.py` und kann langsamer als die Wiedergabe sein. „Deutlich“ und Kontur C sind die Voreinstellung der Live-Konversation mit Piper. Die Systemstimmen verwenden weiterhin Wortzeiten.
+
 ## Konversation
 
 1. Oben **Konversation · Live** wählen. Rechts die Stimme auswählen, etwa **Qwen · Eric** oder **Piper · Thorsten**. Die Auswahl bleibt in diesem Browser gespeichert.

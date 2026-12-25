@@ -244,5 +244,9 @@
    ],
    "timing": "piper"
   }
- ]
+ ],
+ "transcripts": {
+  "asr": "Fünf linke Füchse hüpfen über zwölf grüne Hübe.",
+  "turbo": "Fünf flinke Füchse hüpfen über zwölf grüne Hügel."
+ }
 }

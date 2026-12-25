@@ -277,5 +277,9 @@
    ],
    "timing": "piper"
   }
- ]
+ ],
+ "transcripts": {
+  "asr": "Das ist perfekt gesprochen. Wir klären, hör mal genau hin.",
+  "turbo": "Das ist perfekt gesprochen. Wir clear, hör mal genau hin."
+ }
 }

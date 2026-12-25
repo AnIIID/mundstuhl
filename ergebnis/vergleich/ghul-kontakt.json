@@ -270,5 +270,9 @@
    ],
    "timing": "piper"
   }
- ]
+ ],
+ "transcripts": {
+  "asr": "Mama, Habba und Blumen beim Bäckergib des Mondbrötchen.",
+  "turbo": "Mama, Papa, bunte Blumen. Beim Bäcker gibt es Mohnbrötchen."
+ }
 }

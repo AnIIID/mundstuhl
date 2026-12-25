@@ -9,6 +9,15 @@ root = Path(__file__).resolve().parents[1]
 folder = root / 'ergebnis/vergleich'
 files = sorted(folder.glob('ghul-*.wav'))
 mode = sys.argv[1]
+if mode == 'einbetten':
+    transcripts = {name: json.loads((root / 'docs' / ('ghul-'+name+'.json')).read_text('utf8'))
+                   for name in ('asr', 'turbo')}
+    for wav in files:
+        path = wav.with_suffix('.json')
+        meta = json.loads(path.read_text('utf8'))
+        meta['transcripts'] = {name: report[wav.stem] for name, report in transcripts.items()}
+        path.write_text(json.dumps(meta, ensure_ascii=False, indent=1)+'\n', 'utf8')
+    sys.exit(0)
 if mode == 'ctc':
     import torch
     import runpy
@@ -16,11 +25,18 @@ if mode == 'ctc':
     model = tool['Wav2Vec2ForCTC'].from_pretrained(root / '_tools/de', weights_only=True).eval()
     tokens = json.loads((root / '_tools/de/vocab.json').read_text('utf8'))
     torch.set_num_threads(4)
-elif mode == 'asr':
+elif mode in ('asr', 'turbo'):
+    if mode == 'turbo':
+        import os
+        lib = Path(sys.executable).parents[2] / 'sopro/Lib/site-packages/torch/lib'
+        dll = os.add_dll_directory(str(lib))
+        os.environ['PATH'] = str(lib) + os.pathsep + os.environ['PATH']
     from faster_whisper import WhisperModel
-    model = WhisperModel('small', device='cpu', compute_type='int8', local_files_only=True, cpu_threads=4)
+    model = (WhisperModel('turbo', device='cuda', compute_type='float16', local_files_only=True)
+             if mode == 'turbo' else
+             WhisperModel('small', device='cpu', compute_type='int8', local_files_only=True, cpu_threads=4))
 else:
-    raise ValueError('asr oder ctc')
+    raise ValueError('asr, turbo, ctc oder einbetten')
 
 report = {}
 for path in files:

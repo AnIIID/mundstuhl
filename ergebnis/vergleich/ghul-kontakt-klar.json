@@ -270,5 +270,9 @@
    ],
    "timing": "piper"
   }
- ]
+ ],
+ "transcripts": {
+  "asr": "Mama, Papa, bunte Blumen, bei ein Bäcker gibt es Mondbräutchen.",
+  "turbo": "Mama, Papa, bunte Blumen. Beim Bäcker gibt es Mohnbrötchen."
+ }
 }
