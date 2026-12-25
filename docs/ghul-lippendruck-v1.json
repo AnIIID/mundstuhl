@@ -1,0 +1,74 @@
+{
+ "files": 30,
+ "mbp": 167,
+ "fv": 126,
+ "matched": 113,
+ "clock": true,
+ "repeat": true,
+ "pressure": {
+  "M": 0,
+  "P": 0.647,
+  "B": 0.316
+ },
+ "D": {
+  "touch": 126,
+  "hits": 86,
+  "shifted": 15,
+  "closed": 167,
+  "misses": [],
+  "papa": [
+   20.418,
+   1.774,
+   0,
+   0,
+   12.792,
+   27.132
+  ],
+  "samples": 13347,
+  "p95": 2.253,
+  "peak": 12.791,
+  "accel95": 1.637,
+  "vowelMean": 11.104
+ },
+ "E": {
+  "touch": 126,
+  "hits": 75,
+  "shifted": 13,
+  "closed": 167,
+  "misses": [],
+  "papa": [
+   15.134,
+   4.696,
+   0,
+   0.045,
+   7.946,
+   18.782
+  ],
+  "samples": 13347,
+  "p95": 1.91,
+  "peak": 12.78,
+  "accel95": 0.906,
+  "vowelMean": 10.134
+ },
+ "F": {
+  "touch": 126,
+  "hits": 75,
+  "shifted": 13,
+  "closed": 167,
+  "misses": [],
+  "papa": [
+   15.134,
+   4.788,
+   0,
+   0.062,
+   8.072,
+   18.784
+  ],
+  "samples": 13347,
+  "p95": 1.882,
+  "peak": 12.78,
+  "accel95": 0.866,
+  "vowelMean": 10.136
+ },
+ "error": 0
+}

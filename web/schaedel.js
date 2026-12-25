@@ -728,8 +728,10 @@ const articulation=(()=>{
   // in beide Richtungen höchstens 210 Einheiten/s zulassen.
   const gap=paths.gap
   for(let i=0;i<n;i++){
-   if(rows[i].gap===0)gap[i]=0
-   else if(i)gap[i]=Math.min(gap[i],gap[i-1]+210/hz)
+   // Auch die letzten Zehntel vor der Berührung sind schon Kontakt.
+   // Das Federmodell darf die Naht hier nicht frühzeitig aufziehen.
+   gap[i]=Math.min(gap[i],Math.max(0,rows[i].gap-.35)*1.6)
+   gap[i]=Math.min(gap[i],i?gap[i-1]+210/hz:3*rows[i].labiodental)
   }
   for(let i=n-2;i>=0;i--)gap[i]=Math.min(gap[i],gap[i+1]+210/hz)
   // Geschwindigkeitswechsel abrunden. Der Kern des Verschlusses bleibt.

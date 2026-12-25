@@ -393,6 +393,37 @@ function jawV2(source,t){
  return from+(to-from)*ease((t-a.at)/(b.at-a.at))
 }
 let artMode='druck'
+function driveLips(section,local,p,t){
+ let gain=media.speechGain(t)
+ if(section&&section.timing!=='letters'&&artMode!=='alt'){
+  const elastic=artMode==='gewebe'||artMode==='druck'
+  const contact=(elastic||artMode==='kontakt')&&avatarIndex===0
+  articulation.anticipate(section,local,p,contact)
+  if(elastic&&contact&&section.marks.length){
+   articulation.elastic(section,local,p,learner.enabled(active)?learner.model:null,
+    !skinV2Active&&$('#softTissue').checked,artMode==='druck')
+   // Der Pegel kann beim ersten hörbaren Sample schlagartig steigen.
+   // Über 96 ms mitteln. Das Lautziel steuert den Verschluss selbst.
+   for(let i=1;i<=6;i++)gain+=media.speechGain(t-i*.008)+media.speechGain(t+i*.008)
+   gain/=13
+   // Ein neuer Abschnitt kann mitten in einem Vokal beginnen.
+   // Bei F/W am Start muss die Unterlippe die Zahnkante erreichen.
+   const k=clamp(local/.075)
+   p.angle*=Math.max(p.labiodental,k*k*(3-2*k))
+   gain=Math.max(p.labiodental,gain)
+   p.flank*=gain
+  }
+  p.purse=artMode==='kontur'||artMode==='kontakt'||elastic
+  if(contact)p.labiodental*=gain
+  p.angle*=gain
+  p.width*=gain
+  p.round*=gain
+  p.corner*=gain
+ }
+ if(p.v2)p.angle*=gain
+ p.gap*=gain
+ if(p.tissue)p.tissue.gap*=gain
+}
 function paint(t=media?.currentTime||0,eyeTime=t){
  if(!render||!active)return
  const section=active.sections?.findLast(s=>s.start<=t)
@@ -418,26 +449,7 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  }
  // Stille im bereits gepufferten Ton auch vor dem Satzende berücksichtigen.
  if(active.qwen&&!active.aligned&&!preview&&!neutral){
-  const gain=media.speechGain(t)
-  if(section&&section.timing!=='letters'&&artMode!=='alt'){
-   const elastic=artMode==='gewebe'||artMode==='druck'
-   const contact=(elastic||artMode==='kontakt')&&avatarIndex===0
-   articulation.anticipate(section,local,p,contact)
-   if(elastic&&contact&&section.marks.length){
-    articulation.elastic(section,local,p,learner.enabled(active)?learner.model:null,
-     !skinV2Active&&$('#softTissue').checked,artMode==='druck')
-    p.flank*=gain
-   }
-   p.purse=artMode==='kontur'||artMode==='kontakt'||elastic
-   if(contact)p.labiodental*=gain
-   p.angle*=gain
-   p.width*=gain
-   p.round*=gain
-   p.corner*=gain
-  }
-  if(p.v2)p.angle*=gain
-  p.gap*=gain
-  if(p.tissue)p.tissue.gap*=gain
+  driveLips(section,local,p,t)
  }
  // Die Blickrichtung des Sprechers ist kein Ziel im Raum des Betrachters.
  p.lookX=gazeTarget.x
