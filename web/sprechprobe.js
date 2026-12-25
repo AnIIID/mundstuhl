@@ -1,0 +1,137 @@
+'use strict'
+// A/B tauscht nur die Bewegung. Aufnahme und Medienuhr bleiben identisch.
+const examples={rundung:'Sie und Schuh',kontakt:'Lippenschluss',frage:'Frage und Pause',
+ karte:'Die Karte',umlaut:'Ü, Ö und F',zahlen:'Termin und Preis',einheiten:'Messwerte',
+ kuerzel:'Abkürzungen',alltag:'Freier Satz'}
+let probeSequence=0,trialDatabase
+function trialStore(mode){
+ trialDatabase??=new Promise((resolve,reject)=>{
+  const request=indexedDB.open('mundstuhl.sprechproben',1)
+  request.onupgradeneeded=()=>request.result.createObjectStore('takes')
+  request.onsuccess=()=>resolve(request.result)
+  request.onerror=()=>reject(request.error)
+ })
+ return trialDatabase.then(db=>db.transaction('takes',mode).objectStore('takes'))
+}
+const readTrial=request=>new Promise((resolve,reject)=>{
+ request.onsuccess=()=>resolve(request.result)
+ request.onerror=()=>reject(request.error)
+})
+function prepareTrial(){
+ probeSequence++
+ $('#archiveHint').textContent='Neue Aufnahme läuft …'
+ $('#spoken').textContent=''
+}
+async function saveTrial(take){
+ const seq=probeSequence
+ const spoken=take.form?.spoken??take.text
+ const {text,style}=take
+ $('#spoken').textContent=spoken
+ const label=new Date().toLocaleString('de-DE')+' · '+text.slice(0,40)
+ const samples=await take.media.samples16k()
+ const sections=take.sections.map(({marks,start,duration,timing})=>({marks,start,duration,timing}))
+ const store=await trialStore('readwrite')
+ const key=Date.now()+'-'+crypto.randomUUID()+' '+label
+ const complete=new Promise((resolve,reject)=>{
+  store.transaction.oncomplete=resolve
+  store.transaction.onabort=()=>reject(store.transaction.error)
+ })
+ store.add({samples,sections,text,style,spoken},key)
+ await complete
+ const option=new Option(label,key)
+ $('#ownTrials').prepend(option)
+ if(seq!==probeSequence)return
+ option.selected=true
+ $('#archiveHint').textContent=take.form?.fallback?'Einfache Sprechform · im Browser gespeichert.':'Gespeichert in diesem Browser · eigene Aufnahmen'
+}
+function probeFrame(section,t,p){
+ const {phones}=articulation.track(section.marks)
+ const nearest=phones.reduce((a,b)=>Math.abs(a.at-t)<Math.abs(b.at-t)?a:b,{at:Infinity})
+ const sound=Math.abs(nearest.at-t)<.12?nearest.ipa||nearest.code:'–'
+ $('#phoneme').value=sound+'   ·   Spalt '+p.gap.toFixed(1)+'   ·   rund '+Math.round(p.round*100)+' %'
+}
+function setupProbes(){
+ document.body.classList.add('probes')
+ $('#speechLab').hidden=false
+ voiceSelect.disabled=true
+ $('#zoom').click()
+ const example=$('#example'),style=$('#voiceStyle'),hint=$('#archiveHint')
+ const group=document.createElement('optgroup')
+ group.label='Projektaufnahmen'
+ for(const [key,title] of Object.entries(examples))group.append(new Option(title,key))
+ const own=document.createElement('optgroup')
+ own.label='Eigene Aufnahmen'
+ own.id='ownTrials'
+ example.append(group,own)
+ trialStore('readonly').then(store=>readTrial(store.getAllKeys())).then(keys=>{
+  for(const key of keys.reverse())own.append(new Option(key.slice(key.indexOf(' ')+1),key))
+ }).catch(()=>hint.textContent='Eigene Aufnahmen können nicht gespeichert werden.')
+ $('#generate span').textContent='Neu sprechen'
+ $('#generate').title='Text mit gewählter Aussprache neu aufnehmen'
+ const switchArt=mode=>{
+  artMode=mode
+  pressed($('#classic'),mode==='alt')
+  pressed($('#anticipate'),mode==='vorlauf')
+  paint()
+ }
+ $('#classic').onclick=()=>switchArt('alt')
+ $('#anticipate').onclick=()=>switchArt('vorlauf')
+ $('#restart').onclick=()=>{jump(0);play.click()}
+ words.addEventListener('input',()=>{
+  if(words.value!==active?.text){
+   $('#voiceStyle option[value=neu]').disabled=false
+   hint.textContent='„Neu sprechen“ speichert diesen Text im Browser.'
+  }
+ })
+ const names={original:'Original',neu:'Nur Sprechform',klar:'Deutlich',hoch:'High'}
+ async function load(autoplay){
+  const seq=++probeSequence
+  cancelStream()
+  media.pause()
+  const key=example.value
+  const preset=Object.hasOwn(examples,key)
+  const middle=['zahlen','einheiten','kuerzel'].includes(key)
+  style.querySelector('[value=neu]').disabled=preset&&!middle
+  if(preset&&!middle&&style.value==='neu')style.value='klar'
+  const variant=style.value
+  const url='/ergebnis/vergleich/ghul-'+key+(variant==='original'?'':'-'+variant)
+  hint.textContent='Aufnahme laden …'
+  try{
+   audioEngine??=new AudioContext()
+   if(autoplay)await audioEngine.resume()
+   let trial
+   if(preset){
+    const [meta,wav]=await Promise.all([fetch(url+'.json'),fetch(url+'.wav')])
+    if(!meta.ok||!wav.ok)throw Error('Aufnahme fehlt. Mundstuhl über die Startdatei öffnen.')
+    trial=await meta.json()
+    // Die Projektproben sind Mono-PCM mit festem 44-Byte-WAV-Kopf.
+    const pcm=new Int16Array(await wav.arrayBuffer(),44)
+    trial.samples=Float32Array.from(pcm,x=>x/32768)
+    trial.style=variant
+   }else trial=await readTrial((await trialStore('readonly')).get(key))
+   if(seq!==probeSequence)return
+   const {sections,text,spoken,samples}=trial
+   style.value=trial.style
+   const player=pcmPlayer(audioEngine,samples.length/16000)
+   // Der gekürzte Vorlauf ist bereits Bestandteil der gespeicherten Marken.
+   player.addBuffer(samples,16000,true)
+   player.seal()
+   for(const s of sections)s.cues=[[s.duration,'X']]
+   const take=liveTrack(spoken,{name:'Piper · Thorsten'})
+   activate({...take,media:player,form:{spoken},text,sections,piper:true,qwen:true,style:trial.style})
+   words.dispatchEvent(new Event('input'))
+   $('#stop').hidden=true
+   $('#spoken').textContent=spoken
+   hint.textContent=(preset?'Projekt':'Browser')+' · '+names[trial.style]+' · '+player.duration.toFixed(2).replace('.',',')+' s'
+   if(autoplay)play.click()
+  }catch(e){if(seq===probeSequence)hint.textContent=e.message}
+ }
+ example.onchange=()=>load(false)
+ style.onchange=()=>{
+  if(Object.hasOwn(examples,example.value)&&words.value===active?.text)load(false)
+  else hint.textContent='Mit „Neu sprechen“ eine weitere Fassung erzeugen.'
+ }
+ $('#listen').onclick=()=>load(true)
+ $('#stop').addEventListener('click',()=>{probeSequence++;hint.textContent='Gestoppt'})
+ load(false)
+}

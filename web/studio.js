@@ -6,7 +6,7 @@ const seek=$('#seek'), words=$('#words'), play=$('#play'), statusNode=$('#status
 const sliders={}, layers={},settings={}
 const voiceSelect=$('#voice')
 function configureVoices(){
- let preferred=readLocal('voice','')
+ let preferred=probeMode?'piper':readLocal('voice','')
  const describe=()=>{
   updateSubmit()
   const piper=voiceSelect.value==='piper'
@@ -183,6 +183,7 @@ function configureView(){
  $('#bigger').onclick=()=>magnify(view.zoom*1.3)
  zoom.onclick=()=>{
   if(view.zoom!==1)return home()
+  if(probeMode)return magnify(2.35,0,-.26*Math.min(portrait.clientHeight,portrait.clientWidth*1.25))
   magnify(isNora?1.38:1.7,0,portrait.clientHeight*(isNora?.07:-.19))
  }
  stage.addEventListener('wheel',e=>{
@@ -484,6 +485,7 @@ function paint(t=media?.currentTime||0,eyeTime=t){
   meshDraw??=createBust()
   meshDraw(p)
  }else render(isNora,p,layers)
+ if(probeMode&&section)probeFrame(section,local,p)
  if(render.strain){
   const percent=v=>(Math.abs(v)*100).toFixed(1).replace('.',',')+' %'
   $('#compression').value=percent(render.strain.min)
@@ -799,7 +801,8 @@ $('form').onsubmit=e=>{
 }
 function deliver(text,originalText,sent){
  if(voiceSelect.value==='piper'||voiceSelect.value.startsWith('qwen:')){
-  speakQwen(text,voiceSelect.value,!studioMode||voiceSelect.value==='piper',sent,originalText).catch(e=>notice(e.message,true))
+  if(probeMode)prepareTrial()
+  speakQwen(text,voiceSelect.value,!studioMode||voiceSelect.value==='piper',sent,originalText,probeMode?$('#voiceStyle').value:'klar').catch(e=>notice(e.message,true))
   return
  }
  const voice=localVoices().find(v=>v.voiceURI===voiceSelect.value)
@@ -959,7 +962,7 @@ function configureModes(){
   $('#expandPortal').onclick=()=>$('.stage').requestFullscreen().catch(()=>notice('Vollbild nicht verfügbar',true))
  }
  const params=new URLSearchParams(location.search)
- const current=portalMode?"#portal":!studioMode?'#conversation':!params.size||params.get('aufnahme')==='DiegoGNM'?'#standard':'#experiments'
+ const current=probeMode?'#experiments':portalMode?"#portal":!studioMode?'#conversation':!params.size||params.get('aufnahme')==='DiegoGNM'?'#standard':'#experiments'
  $(current).setAttribute('aria-current','page')
  const menu=$('#experimentsMenu')
  menu.onclick=()=>menu.hidePopover()
@@ -1036,7 +1039,8 @@ async function init(){
   $('#source').textContent='Live · bereit für Deinen Text'
   $('#motion').textContent='Figur wählen und Text eingeben'
   updateSubmit()
-  words.focus()
+  if(probeMode)setupProbes()
+  else words.focus()
  }
  if(studioMode&&new URLSearchParams(location.search).get('labor')==='1')$('#labToggle').click()
  if(!skinV2Active&&new URLSearchParams(location.search).get('haut')==='2')$('#v2Toggle').click()

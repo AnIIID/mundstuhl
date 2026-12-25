@@ -132,14 +132,14 @@ function pcmPlayer(ctx,estimate){
    }
    this.addBuffer(data,hz)
   },
-  addBuffer(data,hz){
+  addBuffer(data,hz,trimmed=false){
    const buf=ctx.createBuffer(1,data.length,hz)
    buf.copyToChannel(data,0)
    // Qwen liefert oft erst einen fast stillen Block. Den Vorlauf bis
    // auf 35 ms entfernen und das Ende für die Zeichenanker festhalten.
    // Das gilt je Abschnitt: Dessen Lautmarken beginnen bei null.
    let buffer=buf
-   if(fresh){
+   if(fresh&&!trimmed){
     const onset=data.findIndex(x=>Math.abs(x)>.003)
     if(onset<0)return
     fresh=false
@@ -452,6 +452,7 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
    stream.signal.throwIfAborted()
   }
   if(active!==take)start()
+  if(probeMode)saveTrial(take).catch(()=>$('#archiveHint').textContent='Browser-Speicher nicht verfügbar. Aufnahme nur bis zum nächsten Text verfügbar.')
   register(take,name+' · '+text)
   if(active===take){
    pressed(take.button,true)

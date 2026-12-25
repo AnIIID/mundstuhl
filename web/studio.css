@@ -438,3 +438,31 @@ header button{white-space:nowrap}
 .portal #portalTip{color:#c5cec7}
 .portal .stage:fullscreen{width:100vw;height:100vh}
 @media(max-width:700px){header:has(#portal){flex-wrap:wrap;height:auto}#modes{flex-wrap:wrap}}
+
+/* Sprechproben teilen sich Bühne und Player mit der Konversation. */
+.probes form{overflow:auto;gap:12px;padding:clamp(14px,1.6vw,26px)}
+.probes #speaker{display:none}
+.conversation.probes #magnify{display:flex}
+#speechLab{display:grid;gap:11px}
+#speechLab .row{justify-content:space-between}
+#speechLab h1{font-size:20px}
+#speechLab .row span,#spokenBox,#archiveHint{font-size:13px;color:var(--muted)}
+#speechLab select{background:var(--fill);min-width:0;padding:10px;width:100%}
+.probeRow{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.probeRow button{flex:none;color:var(--lime)}
+#artChoice{display:grid;grid-template-columns:1fr 1fr;padding:4px;gap:4px;background:var(--base);border-radius:11px}
+#artChoice button[aria-pressed=true]{color:var(--base);background:var(--lime);font-weight:600}
+#phoneme{font:var(--mono);white-space:pre-wrap}
+#spokenBox summary{cursor:pointer}
+#spokenBox p{line-height:1.55;color:white;overflow-wrap:anywhere;margin:8px 0}
+.probes #writing{margin:0}
+.probes #sendRow small{display:none}
+.probes #generate{width:100%}
+@media(max-width:700px){
+ .probes section{grid-template-rows:minmax(155px,1fr) auto minmax(245px,49%)}
+ .probes form,#speechLab{gap:6px}
+ .probes form{padding:10px 14px}
+ #speechLab h1{font-size:16px}
+ #speechLab select,#speechLab button{padding:7px}
+ .probes #words{min-height:74px}
+}
