@@ -40,6 +40,8 @@ async function createHead(canvas,overlay){
  in vec2 uv,oral,surface,bodyOffset;
  in float mobility,localX;
  uniform float jawSide;
+ uniform bool fixedTeeth;
+ uniform mat3 upperRow,lowerRow;
  in vec2 deformation;
  uniform bool inspect,showStrain,showBinding;
  uniform sampler2D face;
@@ -237,7 +239,40 @@ async function createHead(canvas,overlay){
   float d=abs(x-255.);
   return 433.-.0052*d*d-.65*max(0.,d-54.);
  }
+ // Beide Reihen in eigenen Kieferkoordinaten abtasten. Die Lippen
+ // schneiden das Bild aus, ihre UVs bestimmen keine Zahnkante.
+ vec3 crown(vec3 base,vec2 q,float lower){
+  float side=abs(q.x);
+  float u=q.x/mix(16.8,13.3,lower)+lower*.26;
+  float x=abs(fract(u)-.5)*2.;
+  float tooth=floor(u);
+  float stain=fract(sin(tooth*31.7+lower+1.7)*41.3);
+  float y=mix(-q.y,q.y,lower);
+  float arc=side*side*.00135;
+  float edge=y-arc-stain*1.65-1.6*pow(x,4.);
+  float root=mix(18.,12.,lower)-y;
+  float coverage=smoothstep(-.55,.55,min(edge,root))
+    *(1.-smoothstep(.85,1.,x))*(1.-smoothstep(51.,65.,side));
+  float bevel=1.-.33*x*x-.2*exp(-abs(edge))-.28*smoothstep(3.,16.,y);
+  vec3 enamel=vec3(.79,.62,.42)*bevel*(1.-.26*lower-.18*stain-.004*min(side,65.));
+  return mix(base,enamel,coverage);
+ }
+ vec4 mouth(){
+  vec3 screen=vec3(gl_FragCoord.x,1402.-gl_FragCoord.y,1.);
+  vec2 top=(upperRow*screen).xy,bottom=(lowerRow*screen).xy;
+  float tongue=smoothstep(-12.,4.,bottom.y)*(1.-smoothstep(20.,50.,abs(bottom.x)));
+  vec3 base=vec3(.069,.024,.016)+tongue*vec3(.29,.086,.055);
+  vec3 teeth=crown(crown(base,bottom,1.),top,0.);
+  // Nur der weiche Schlagschatten liegt im Raum der Lippen.
+  float shade=smoothstep(.0,.21,min(oral.y,1.-oral.y))
+    *(1.-smoothstep(.48,1.,abs(oral.x)/(1.-.52*purse)));
+  return vec4(teeth*(.25+.75*shade)*(1.-.38*purse),1.);
+ }
  void main(){
+  if(oral.y>=0.&&fixedTeeth){
+   color=mouth();
+   return;
+  }
   if(inspect){
    // Ableitungen der tatsächlich projizierten Dreiecke liefern die Normale.
    vec3 pos=vec3(gl_FragCoord.xy,surface.x);
@@ -374,7 +409,7 @@ async function createHead(canvas,overlay){
  noraBase.src=noraProfile.portrait
  await noraBase.decode()
  const portraitTexture=texture(noraBase)
- const uniforms=Object.fromEntries(['vault','inspect','showStrain','showBinding','jawSide','gaze','eyeLeft','eyeRight','lids','chinDelta','neckMotion','nora','bodyPlate','fringe','plateCount','photoPose'].map(name=>[name,gl.getUniformLocation(program,name)]))
+ const uniforms=Object.fromEntries(['fixedTeeth','upperRow','lowerRow','vault','inspect','showStrain','showBinding','jawSide','gaze','eyeLeft','eyeRight','lids','chinDelta','neckMotion','nora','bodyPlate','fringe','plateCount','photoPose'].map(name=>[name,gl.getUniformLocation(program,name)]))
  gl.uniform1i(uniforms.bodyPlate,1)
  gl.uniform1i(uniforms.fringe,2)
  let womanTexture
@@ -740,8 +775,7 @@ async function createHead(canvas,overlay){
   const ca=Math.cos(roll),sa=Math.sin(roll),cy=Math.cos(yaw),sy=Math.sin(yaw)
   const cp=Math.cos(pitch),sp=Math.sin(pitch)
   const opening=gap*1.72
-  // Die Mundwinkel schließen von außen nach innen. Den Radius auch für
-  // Zähne und Zunge verwenden, damit die Zähne ihre eigene Breite behalten.
+  // Die Mundwinkel schließen von außen nach innen.
   const rounding=p.purse?clamp(round):0
   // Die Naht selbst folgt dem Laut. Den Unterschied zur trägeren Haut
   // begrenzen, damit kein zweiter Knick neben der Lippe entsteht.
@@ -959,6 +993,22 @@ async function createHead(canvas,overlay){
    inspect(v)
    return [v.x,v.y]
   }
+  const headPoint=([x,y,z])=>depth?reference(...rig.head([x,y,z])):
+   [photoX+ca*x-sa*y,photoY+sa*x+ca*y]
+  const fixed=bones&&!p.vault&&!p.legacyTeeth
+  gl.uniform1i(uniforms.fixedTeeth,!!fixed)
+  if(fixed){
+   // Inverse der orthographischen Projektion. Ein Basisvektor ist 16 px
+   // lang. Vom Mundnetz wird nur die sichtbare Fläche rasterisiert.
+   for(const [j,plane] of rig.dentalPlanes.entries()){
+    const [[x,y],[a,b],[c,d]]=plane.map(headPoint)
+    const det=(a-x)*(d-y)-(b-y)*(c-x)
+    const k=Math.abs(det)<.01?0:16/det
+    const xx=(d-y)*k,xy=(x-c)*k,yx=(y-b)*k,yy=(a-x)*k
+    gl.uniformMatrix3fv(j?uniforms.lowerRow:uniforms.upperRow,false,
+     [xx,yx,0,xy,yy,0,-x*xx-y*xy,-x*yx-y*yy,1])
+   }
+  }
   let i=0
   for(const v of m.vertices){
    if(v.rigX||v.rigY){
@@ -1023,8 +1073,6 @@ async function createHead(canvas,overlay){
   const faceEdit=p.showRig&&(p.mode==='face'||custom)
   const gridEdit=p.showRig&&(p.mode==='grid'||custom&&(p.keepGrid||layers.net))
   const camera=([x,y,z])=>depth?reference(x,y,z):[x,y]
-  const headPoint=([x,y,z])=>depth?camera(bones.head([x,y,z])):
-   [photoX+ca*x-sa*y,photoY+sa*x+ca*y]
   const pivot=depth&&p.placing?grip('neck',[561,691]):
    bones?camera(bones.neck[1]):camera([neckX*k+ox,neckY*k+oy,0])
   function register(handle,[x,y]){

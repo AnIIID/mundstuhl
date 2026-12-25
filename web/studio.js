@@ -444,6 +444,7 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  p.bodyTime=t
  p.regulate=$('#regulateSkin').checked
  p.limitStretch=$('#limitStretch').checked
+ p.legacyTeeth=probeMode&&$('#legacyTeeth').checked
  p.female=avatarIndex===3
  p.vault=avatarIndex===2
  p.eyes=eyeProfiles[avatarIndex]

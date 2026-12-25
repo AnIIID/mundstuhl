@@ -80,6 +80,7 @@ function setupProbes(){
  $('#classic').onclick=()=>switchArt('alt')
  $('#anticipate').onclick=()=>switchArt('vorlauf')
  $('#contour').onclick=()=>switchArt('kontur')
+ $('#legacyTeeth').onchange=()=>paint()
  $('#restart').onclick=()=>{jump(0);play.click()}
  words.addEventListener('input',()=>{
   if(words.value!==active?.text){

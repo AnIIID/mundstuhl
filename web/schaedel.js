@@ -384,10 +384,17 @@ function skullRig(p,neckX,neckY,left,leftY,right,rightY){
  const restJaw=[[left,leftY,hingeZ],[left+37,575,angleZ],[561,662,chinZ],
   [right-37,575,angleZ],[right,rightY,hingeZ]]
  const jaw=restJaw.map(mandible)
- const teeth=[[561,573,chinZ+11],mandible([561,579,chinZ+8])]
+ const incisor=[561,579,chinZ+8]
+ const teeth=[[561,576,chinZ+11],mandible(incisor)]
+ // Lokale Achsen der Zahnflächen. Der gesamte untere Bogen erhält
+ // dieselbe Rotation und Seitverschiebung wie die Kinnplatte.
+ const dentalPlanes=[
+  [teeth[0],[577,576,chinZ+11],[561,592,chinZ+11]],
+  [teeth[1],mandible([577,579,incisor[2]]),mandible([561,595,incisor[2]])]
+ ]
  const motion=[slide,jaw[2][1]-662,jaw[2][2]-chinZ]
  const toothDrop=teeth[1][1]-579,toothDepth=teeth[1][2]-(chinZ+8)
- return {pivot,top,torso,shoulders,sternum,neck:[root,mid,top],head,restJaw,jaw,teeth,motion,hingeZ,rotateJaw,toothDrop,toothDepth}
+ return {pivot,top,torso,shoulders,sternum,neck:[root,mid,top],head,restJaw,jaw,teeth,dentalPlanes,motion,hingeZ,rotateJaw,toothDrop,toothDepth}
 }
 
 // Kleine lineare Ausgabeneuronen pro Lautgruppe und gerichtetem Übergang.
