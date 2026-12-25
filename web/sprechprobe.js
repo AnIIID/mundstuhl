@@ -1,5 +1,5 @@
 'use strict'
-// A bis D tauschen nur die Bewegung. Aufnahme und Medienuhr bleiben identisch.
+// A bis F tauschen nur die Bewegung. Aufnahme und Medienuhr bleiben identisch.
 const examples={rundung:'Sie und Schuh',kontakt:'Lippenschluss',frage:'Frage und Pause',
  karte:'Die Karte',umlaut:'Ü, Ö und F',zahlen:'Termin und Preis',einheiten:'Messwerte',
  kuerzel:'Abkürzungen',alltag:'Freier Satz'}
@@ -50,7 +50,8 @@ function probeFrame(section,t,p){
  const {phones}=articulation.track(section.marks)
  const nearest=phones.reduce((a,b)=>Math.abs(a.at-t)<Math.abs(b.at-t)?a:b,{at:Infinity})
  const sound=Math.abs(nearest.at-t)<.12?nearest.ipa||nearest.code:'–'
- $('#phoneme').value=sound+'   ·   Spalt '+p.gap.toFixed(1)+'   ·   rund '+Math.round(p.round*100)+' %'
+ $('#phoneme').value=sound+'   ·   Spalt '+p.gap.toFixed(1)+
+  (p.pressure!=null?'   ·   Druck '+Math.round(p.pressure*100)+' %':'   ·   rund '+Math.round(p.round*100)+' %')
 }
 function setupProbes(){
  document.body.classList.add('probes')
@@ -76,12 +77,16 @@ function setupProbes(){
   pressed($('#anticipate'),mode==='vorlauf')
   pressed($('#contour'),mode==='kontur')
   pressed($('#contact'),mode==='kontakt')
+  pressed($('#elastic'),mode==='gewebe')
+  pressed($('#pressure'),mode==='druck')
   paint()
  }
  $('#classic').onclick=()=>switchArt('alt')
  $('#anticipate').onclick=()=>switchArt('vorlauf')
  $('#contour').onclick=()=>switchArt('kontur')
  $('#contact').onclick=()=>switchArt('kontakt')
+ $('#elastic').onclick=()=>switchArt('gewebe')
+ $('#pressure').onclick=()=>switchArt('druck')
  $('#legacyTeeth').onchange=()=>paint()
  function freeze(codes,first=false){
   const times=(active?.sections||[]).flatMap(s=>articulation.track(s.marks).phones
@@ -162,7 +167,7 @@ function setupProbes(){
  $('#listen').onclick=()=>load(true)
  $('#stop').addEventListener('click',()=>{probeSequence++;hint.textContent='Gestoppt'})
  const sample=new URLSearchParams(location.search).get('stelle')
- const first=sample==='zahn'?'F':sample==='offen'?'A':null
+ const first=sample==='zahn'?'F':sample==='offen'?'A':sample==='druck'?'P':null
  if(first)example.value=first==='F'?'umlaut':'kontakt'
  load(false,first)
 }

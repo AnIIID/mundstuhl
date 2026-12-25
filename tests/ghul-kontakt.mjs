@@ -6,6 +6,7 @@ export default async ({cdp,goto,sleep,eval:ev})=>{
  await goto(new URL('web/ghoul.html?live=1&sprechprobe=1',process.env.MUNDSTUHL_URL||'http://127.0.0.1:8766/').href)
  for(let i=0;i<200&&!await ev('!!active?.sections?.length');i++)await sleep(60)
  const marks=readFileSync('docs/ghul-ctc.json','utf8')
+ await ev("$('#contact').click()")
  assert.ok(await ev("artMode==='kontakt'&&!$('#legacyTeeth').checked"))
  const {result,exceptionDetails}=await cdp('Runtime.evaluate',{expression:'('+test.toString()+')('+marks+')',awaitPromise:true,returnByValue:true})
  assert.ok(!exceptionDetails,exceptionDetails?.exception?.description)

@@ -306,16 +306,19 @@
      <button type="button" id="classic" aria-pressed="false">A · Bisher</button>
      <button type="button" id="anticipate" aria-pressed="false">B · Vorlauf</button>
      <button type="button" id="contour" aria-pressed="false">C · Kontur</button>
-     <button type="button" id="contact" aria-pressed="true" title="Kontur mit Zahnkontakt bei F und W und Platz für kurze Vokale">D · Kontakt</button>
+     <button type="button" id="contact" aria-pressed="false" title="Kontur mit Zahnkontakt bei F und W und Platz für kurze Vokale">D · Kontakt</button>
+     <button type="button" id="elastic" aria-pressed="false" title="Gedämpfte Lippen und nachlaufende Flanken ohne Luftdruck">E · Gewebe</button>
+     <button type="button" id="pressure" aria-pressed="true" title="Wie E mit Druckaufbau hinter den Lippen bei P und B">F · Druck</button>
     </div>
     <div id="probeJump" role="group" aria-label="Standbild beim nächsten passenden Laut">
      <span>Standbild</span>
      <button type="button" data-phones="F">F / W</button>
      <button type="button" data-phones="A">A</button>
-     <button type="button" data-phones="MBP">M / B / P</button>
+     <button type="button" data-phones="M">M</button>
+     <button type="button" data-phones="PB">P / B</button>
     </div>
     <label class="toothChoice"><input type="checkbox" id="legacyTeeth">Alte Zahnverformung zum Vergleich</label>
-    <div class="probeRow"><output id="phoneme">Gleicher Ton für A bis D</output><button type="button" id="restart">↶ Von vorn</button></div>
+    <div class="probeRow"><output id="phoneme">Gleicher Ton für A bis F</output><button type="button" id="restart">↶ Von vorn</button></div>
     <details id="spokenBox"><summary>Sprechform und Hörprobe</summary><p id="spoken"></p>
      <div id="heard" hidden>
       <b>Whisper Small</b><p id="heardSmall"></p>
@@ -459,13 +462,13 @@ document.write('<script src="../daten/'+(studioMode?'lautabgleich':'lautpaare')+
 <script src="../daten/lautdaten.js"></script>
 <script src="nora.js?v=4"></script>
 <script src="laute.js?v=3"></script>
-<script src="schaedel.js?v=9"></script>
-<script src="kopf.js?v=32"></script>
+<script src="schaedel.js?v=10"></script>
+<script src="kopf.js?v=33"></script>
 <script src="spur.js?v=21"></script>
 <script src="live.js?v=3"></script>
 <script src="../daten/lautzeiten.js"></script>
 <script src="qwen.js?v=26"></script>
-<script>if(probeMode)document.write('<script src="sprechprobe.js?v=2"><\/script>')</script>
-<script src="studio.js?v=39"></script>
+<script>if(probeMode)document.write('<script src="sprechprobe.js?v=3"><\/script>')</script>
+<script src="studio.js?v=40"></script>
 </body>
 </html>

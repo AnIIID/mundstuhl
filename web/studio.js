@@ -392,7 +392,7 @@ function jawV2(source,t){
   return (a?from*ease(1-(t-a.at)/.14):0)+(b?to*ease(1-(b.at-t)/.11):0)
  return from+(to-from)*ease((t-a.at)/(b.at-a.at))
 }
-let artMode='kontakt'
+let artMode='druck'
 function paint(t=media?.currentTime||0,eyeTime=t){
  if(!render||!active)return
  const section=active.sections?.findLast(s=>s.start<=t)
@@ -420,9 +420,15 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  if(active.qwen&&!active.aligned&&!preview&&!neutral){
   const gain=media.speechGain(t)
   if(section&&section.timing!=='letters'&&artMode!=='alt'){
-   const contact=artMode==='kontakt'&&avatarIndex===0
+   const elastic=artMode==='gewebe'||artMode==='druck'
+   const contact=(elastic||artMode==='kontakt')&&avatarIndex===0
    articulation.anticipate(section,local,p,contact)
-   p.purse=artMode==='kontur'||artMode==='kontakt'
+   if(elastic&&contact&&section.marks.length){
+    articulation.elastic(section,local,p,learner.enabled(active)?learner.model:null,
+     !skinV2Active&&$('#softTissue').checked,artMode==='druck')
+    p.flank*=gain
+   }
+   p.purse=artMode==='kontur'||artMode==='kontakt'||elastic
    if(contact)p.labiodental*=gain
    p.angle*=gain
    p.width*=gain
@@ -458,6 +464,7 @@ function paint(t=media?.currentTime||0,eyeTime=t){
   for(const key of ['gap','width','round'])p.tissue[key]*=settings[key]
   p.tissue.corner*=settings.tilt
  }
+ if(p.flank!=null)p.flank*=settings.gap
  p.gap=clamp(p.gap,0,24)
  p.width=clamp(p.width,-15,12)
  const drive=neutral?0:sample?1:settings.chin

@@ -777,6 +777,10 @@ async function createHead(canvas,overlay){
   const opening=gap*1.72
   // Die Mundwinkel schließen von außen nach innen.
   const rounding=p.purse?clamp(round):0
+  // Die Lippenmitte löst sich vor den Flanken. An der geschlossenen
+  // Naht fallen beide Kanten auch bei nachlaufendem Gewebe zusammen.
+  const lag=p.flank==null?0:clamp((p.flank-gap)/(4+gap),-.55,.45)
+  const bulge=p.bulge||0
   // Die Naht selbst folgt dem Laut. Den Unterschied zur trägeren Haut
   // begrenzen, damit kein zweiter Knick neben der Lippe entsteht.
   const trail=p.tissue?clamp(p.tissue.gap-gap,-4,4)*1.72*cheek:0
@@ -820,9 +824,17 @@ async function createHead(canvas,overlay){
     const lips=smooth((1.82-radius)/1.01)
     // Die Kontur läuft mit waagerechter Tangente in beide Mundwinkel.
     // Sonst knickt der Zug der Unterlippe dort auf einer Kantenreihe ab.
-    const aperture=1-smooth(Math.abs(x)/(74*(1-.52*rounding)))
+    const center=1-smooth(Math.abs(x)/(74*(1-.52*rounding)))
+    const aperture=center*(1+lag*(1-center))
     const lower=y>0||y===0&&v.side>0
     dz=free*(round*lips*9+v.skinZ)
+    if(bulge){
+     // Innendruck wölbt beide Lippen vor. Im Porträt wird das Lippenrot
+     // dicker. Die Naht verschiebt sich gemeinsam, die Zähne bleiben starr.
+     const push=bulge*free*smooth(1-Math.hypot(x/76,y/44))
+     dz+=push*11
+     v.ty+=push*(6*clamp(y/10,-1,1)-1.4)
+    }
     // Die geschlossene Mundpartie darf dem Kiefer als Ganzes folgen.
     // Beide Lippen erhalten denselben Versatz, der Spalt bleibt unverändert.
     const carry=smooth((2.12-radius)/1.21)

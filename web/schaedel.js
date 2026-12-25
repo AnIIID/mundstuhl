@@ -682,5 +682,92 @@ const articulation=(()=>{
   const angle=p.angle??gap*p.chin*.009
   p.angle=angle*(1-.5*influence)+.105*jaw
  }
- return {empty,learn,predict,apply,track,gesture,learnRates,soften,anticipate}
+ // E und F. Die fertigen Lautziele treiben gedämpfte Federn. F hat
+ // zusätzlich eine Luftkammer. Modellgrößen, keine Messwerte in Pascal.
+ // Festes Zeitraster je Sprachabschnitt, unabhängig von der Bildrate.
+ const elasticCurves=new WeakMap(),hz=200
+ function elasticTrack(section,model,soft){
+  const n=Math.ceil((section.marks.at(-1)[0]+.45)*hz)+1
+  const rows=Array.from({length:n},(_,i)=>{
+   const t=i/hz,p=speechPose(section,t)
+   if(model){
+    apply(model,section,p,t)
+    if(soft)soften(model,section,p,t)
+   }
+   anticipate(section,t,p,true)
+   return p
+  })
+  // P und B verwenden den Druck des Lautprofils. M bleibt entlüftet.
+  const supply=new Float32Array(n)
+  for(const {at,code} of track(section.marks).phones){
+   if(!'PB'.includes(code))continue
+   const force=lautRig.profile(code)[7]/100,mid=Math.max(0,at)
+   for(let i=Math.max(0,Math.floor((mid-.06)*hz));i<n&&i/hz<mid+.028;i++){
+    supply[i]=Math.max(supply[i],force*clamp((i/hz-mid+.06)/.03))
+   }
+  }
+  // Einheitsmasse, kritische Dämpfung. Exakter Schritt bei konstantem
+  // Ziel. Der Vorgriff gleicht die Verzögerung bei langsamer Bewegung aus.
+  function spring(x,w){
+   let v=0
+   const decay=Math.exp(-w/hz)
+   return target=>{
+    const d=x-target,b=v+w*d
+    x=target+(d+b/hz)*decay
+    v=(v-w*b/hz)*decay
+    return x
+   }
+  }
+  const paths={}
+  for(const key of channels){
+   const w=key==='gap'?55:key==='angle'?43:48
+   const step=spring(rows[0][key],w),advance=Math.round(2*hz/w)-1
+   paths[key]=rows.map((_,i)=>step(rows[Math.min(n-1,i+advance)][key]))
+  }
+  // Verschluss als einseitige mechanische Grenze. Von der Naht aus
+  // in beide Richtungen höchstens 210 Einheiten/s zulassen.
+  const gap=paths.gap
+  for(let i=0;i<n;i++){
+   if(rows[i].gap===0)gap[i]=0
+   else if(i)gap[i]=Math.min(gap[i],gap[i-1]+210/hz)
+  }
+  for(let i=n-2;i>=0;i--)gap[i]=Math.min(gap[i],gap[i+1]+210/hz)
+  // Geschwindigkeitswechsel abrunden. Der Kern des Verschlusses bleibt.
+  const aperture=gap.map((g,i)=>(6*g+4*((gap[i-1]??g)+(gap[i+1]??g))+
+   (gap[i-2]??g)+(gap[i+2]??g))/16)
+  paths.gap=aperture
+  const push=spring(0,85),edge=spring(aperture[0],95)
+  let air=0
+  paths.pressure=[]
+  paths.bulge=[]
+  paths.flank=[]
+  for(let i=0;i<n;i++){
+   const g=aperture[i],seal=clamp(1-g/3)
+   const inlet=supply[i]*seal
+   // Relaxation auf den Versorgungsdruck, Entlüftung durch den Spalt.
+   const fill=inlet>0?60:0,loss=9+115*(1-seal)+(inlet?0:24)
+   const equilibrium=inlet*fill/(fill+loss)
+   air=equilibrium+(air-equilibrium)*Math.exp(-(fill+loss)/hz)
+   paths.pressure.push(air)
+   paths.bulge.push(push(air))
+   paths.flank.push(edge(g))
+  }
+  return {paths,n,model,count:model?.clips.length,soft,marks:section.marks}
+ }
+ function elastic(section,t,p,model,soft,pressure){
+  let curve=elasticCurves.get(section)
+  if(!curve||curve.marks!==section.marks||curve.model!==model||
+     curve.count!==model?.clips.length||curve.soft!==soft){
+   curve=elasticTrack(section,model,soft)
+   elasticCurves.set(section,curve)
+  }
+  const pos=clamp(t*hz,0,curve.n-1),i=Math.floor(pos),j=Math.min(i+1,curve.n-1)
+  for(const [key,a] of Object.entries(curve.paths))p[key]=a[i]+(a[j]-a[i])*(pos-i)
+  if(!pressure)p.bulge=p.pressure=0
+  // Erst wenn die Naht freigegeben wird, unterstützt der Restdruck
+  // die Öffnung. Der Zahnkontakt bei F/W behält Vorrang.
+  p.gap+=p.pressure*4*clamp(p.gap/4)*(1-p.labiodental)
+  p.gap+=(Math.min(p.gap,3)-p.gap)*p.labiodental
+ }
+ return {empty,learn,predict,apply,track,gesture,learnRates,soften,anticipate,elastic}
 })()
