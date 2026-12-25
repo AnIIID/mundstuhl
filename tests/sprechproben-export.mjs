@@ -1,0 +1,60 @@
+// Archiviert die tatsächlich vom Player verwendeten Samples einschließlich Vorlaufkürzung.
+import {writeFileSync,existsSync} from 'node:fs'
+import assert from 'node:assert/strict'
+const cases=[
+ ['kontakt','Lippenschluss','Mama, Papa, bunte Blumen. Beim Bäcker gibt es Mohnbrötchen.'],
+ ['rundung','Sie und Schuh','Sie sucht sieben Schuhe. Schöne Schiffe schwimmen im See.'],
+ ['frage','Frage und Pause','Das ist perfekt gesprochen. Wirklich? Hör mal genau hin!'],
+ ['umlaut','Ü, Ö und F','Fünf flinke Füchse hüpfen über zwölf grüne Hügel.'],
+ ['karte','Wiederholung','Ich habe die Karte auf den Tisch gelegt. Und jetzt kommt die nächste Karte.'],
+ ['zahlen','Termin und Preis','Am 03.04.2027 um 08:05 Uhr kostet das Ticket 12,50 €.'],
+ ['einheiten','Messwerte','Bei −5 °C fahren wir mit 30 km/h noch 2,5 km bis zum Ziel.'],
+ ['kuerzel','Abkürzungen','Dr. Meyer prüft z. B. die KI und lädt eine PDF-Datei mit 25 MB.'],
+ ['alltag','Freier Satz','Bevor du gehst, mach bitte das Fenster zu. Draußen wird es langsam kühl.']
+]
+export default async ({cdp,goto,sleep,eval:ev} )=>{
+ const improved=process.env.MUNDSTUHL_NEU==='1'
+ const folder='ergebnis/vergleich/'
+ const results=[]
+ await cdp('Page.addScriptToEvaluateOnNewDocument',{source:"Object.defineProperty(window,'localStorage',{value:sessionStorage})"})
+ await goto(new URL('/web/ghoul.html?live=1',process.env.MUNDSTUHL_URL||'http://127.0.0.1:8775/').href)
+ for(let i=0;i<150&&!await ev('!!active');i++)await sleep(60)
+ for(const [id,title,text] of cases){
+  const file='ghul-'+id+(improved?'-neu':'')
+  if(improved&&!['zahlen','einheiten','kuerzel'].includes(id))continue
+  if(existsSync(folder+file+'.json'))continue
+  const {result,exceptionDetails}=await cdp('Runtime.evaluate',{expression:'('+capture.toString()+')('+JSON.stringify(text)+')',userGesture:true,awaitPromise:true,returnByValue:true})
+  assert.ok(!exceptionDetails,exceptionDetails?.exception?.description)
+  const {data,...info}=result.value
+  assert.ok(info.sections.every(s=>s.timing==='piper'))
+  const pcm=Buffer.from(data,'base64')
+  const header=Buffer.alloc(44)
+  header.write('RIFF');header.writeUInt32LE(36+pcm.length,4);header.write('WAVEfmt ',8)
+  header.writeUInt32LE(16,16);header.writeUInt16LE(1,20);header.writeUInt16LE(1,22)
+  header.writeUInt32LE(16000,24);header.writeUInt32LE(32000,28);header.writeUInt16LE(2,32);header.writeUInt16LE(16,34)
+  header.write('data',36);header.writeUInt32LE(pcm.length,40)
+  writeFileSync(folder+file+'.wav',Buffer.concat([header,pcm]),{flag:'wx'})
+  writeFileSync(folder+file+'.json',JSON.stringify({id,title,text,...info},null,1)+'\n',{flag:'wx'})
+  results.push([file,info.spoken,info.alternative,info.sections.map(s=>s.marks.map(m=>m[1]).join('')).join(' ')])
+ }
+ return results
+}
+async function capture(text){
+ window.originalStart??=AudioBufferSourceNode.prototype.start
+ AudioBufferSourceNode.prototype.start=window.silentStart??=function(...args){
+  if(this.context instanceof AudioContext)this.disconnect()
+  return window.originalStart.apply(this,args)
+ }
+ await speakQwen(text,'piper',true)
+ if(active.text!==text||!media.completed)throw Error(statusNode.textContent)
+ media.pause()
+ const samples=await media.samples16k()
+ const pcm=Int16Array.from(samples,x=>Math.round(clamp(x,-1,1)*32767))
+ let raw=''
+ const bytes=new Uint8Array(pcm.buffer)
+ for(let i=0;i<bytes.length;i+=16000)raw+=String.fromCharCode(...bytes.subarray(i,i+16000))
+ const lib=await import('./nrmlz.js')
+ await lib.default()
+ return {data:btoa(raw),spoken:active.form.spoken,alternative:lib.normalize('de',text),
+  sections:active.sections.map(({start,duration,marks,timing})=>({start,duration,marks,timing}))}
+}
