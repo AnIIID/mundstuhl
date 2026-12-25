@@ -312,30 +312,44 @@ async function sectionPhones(part,signal){
  return symbols
 }
 
-async function speakQwen(text,id,audition=false,sent=null,originalText=text){
+// Das Studio ordnet Buchstaben dem Original zu. In der Konversation zuerst
+// die ganze Sprechform auflösen, damit z.B. ein Datum nicht drei Sätze wird.
+let speechLibrary
+async function liveSpeech(text){
+ const plain=germanSpeech(text,Infinity)
+ if(!/[\d€%°−]|[A-ZÄÖÜ]{2,}/u.test(text))return plain
+ try{
+  speechLibrary??=import('./nrmlz.js').then(async lib=>{await lib.default();return lib})
+  const lib=await speechLibrary
+  const expanded=lib.normalize('de',text)
+  const form=germanSpeech(expanded,Infinity)
+  if(form)return form
+ }catch{speechLibrary=null}
+ return plain&&{...plain,fallback:true}
+}
+
+async function speakQwen(text,id,audition=false,sent=null,originalText=text,style='klar'){
  const piper=id==='piper'
  const name=piper?'Thorsten':qwenVoices.find(v=>qwenId(v)===id)
- const form=germanSpeech(text,Infinity),spoken=form?.spoken??text
- const direct=audition||piper||!studioMode||spoken.length>500
- const take={...liveTrack(spoken,{name:piper?'Piper · Thorsten':'Qwen · '+name}),text,form,originalText}
- const estimate=take.media.duration
  audioEngine??=new AudioContext()
  const ready=audioEngine.resume()
  cancelStream()
  busy?.abort()
  media?.pause()
  const stream=streamRequest=new AbortController()
- const player=take.media=pcmPlayer(audioEngine,estimate)
- take.qwen=true
- take.piper=piper
- take.sent=sent
- if(!studioMode){
-  take.sections=[]
-  $('#stop').hidden=false
- }
+ let player
+ if(!studioMode)$('#stop').hidden=false
  notice((piper?'Piper · ':'Qwen · ')+name+' lädt …')
  try{
   await ready
+  const clear=piper&&!studioMode&&['klar','hoch'].includes(style)
+  const form=studioMode||style==='original'?germanSpeech(text,Infinity):await liveSpeech(text)
+  stream.signal.throwIfAborted()
+  const spoken=form?.spoken??text
+  const direct=audition||piper||!studioMode||spoken.length>500
+  const take={...liveTrack(spoken,{name:piper?'Piper · Thorsten':'Qwen · '+name}),text,form,originalText,qwen:true,piper,sent,style}
+  player=take.media=pcmPlayer(audioEngine,take.media.duration)
+  if(!studioMode)take.sections=[]
   function start(){
    if(active!==take){
     const draft=words.value
@@ -350,9 +364,9 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text){
   }
   if(!piper&&warming)await warming
   stream.signal.throwIfAborted()
-  const parts=direct?speechParts(spoken,piper?75:110,piper?0:55):[spoken]
+  const parts=direct?speechParts(spoken,piper?(clear?130:75):110,piper?0:55):[spoken]
   const finished=[]
-  for(const part of parts){
+  for(const [partIndex,part] of parts.entries()){
    stream.signal.throwIfAborted()
    const startTime=player.bufferedTime
    const rough=liveTrack(part,take.voice)
@@ -397,8 +411,18 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text){
     }
     if(direct)start()
    }
-   if(piper)receive(await piperCall(part))
-   else await qwenRequest(id,part,stream.signal,receive)
+   if(piper){
+    // Die deutsche eSpeak-Stimme liest „Megabyte“ sonst als „Megabüte“.
+    const input=clear?part.replace(/\b(kilo|mega|giga|tera)byte(s?)\b/gi,'$1bait$2'):part
+    receive(await piperCall(input,false,clear,style==='hoch'))
+    // Kurze Antworten sollen nicht mit dem nächsten Satz verschmelzen.
+    // Die Pause zählt zur Medienzeit und verschiebt alle folgenden Anker.
+    if(clear&&partIndex<parts.length-1&&/[.!?]$/.test(part)){
+     const tail=player.bufferedTime-player.speechEnd
+     const extra=Math.round((.25-tail)*16000)
+     if(extra>0)player.addBuffer(new Float32Array(extra),16000)
+    }
+   }else await qwenRequest(id,part,stream.signal,receive)
    stream.signal.throwIfAborted()
    if(player.bufferedTime<=startTime)throw Error('Stimme hat keinen Ton geliefert.')
    const length=player.bufferedTime-startTime
@@ -437,8 +461,8 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text){
    paint()
   }
  }catch(e){
-  player.pause()
-  if(player.bufferedTime)player.seal()
+  player?.pause()
+  if(player?.bufferedTime)player.seal()
   if(!stream.signal.aborted){
    $('#stop').hidden=true
    notice(e.message,true)
@@ -450,9 +474,9 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text){
 
 let piperWorker,piperReady=false,requestId=0
 const pendingSpeech=new Map()
-function piperCall(text,onlyPhones=false){
+function piperCall(text,onlyPhones=false,clear=false,high=false){
  if(!piperWorker){
-  piperWorker=new Worker('piper.js?v=2')
+  piperWorker=new Worker('piper.js?v=3')
   piperWorker.onerror=()=>{
    for(const task of pendingSpeech.values())task.reject(Error('Piper fehlt. Lokale Installation prüfen.'))
    pendingSpeech.clear()
@@ -471,7 +495,7 @@ function piperCall(text,onlyPhones=false){
  return new Promise((resolve,reject)=>{
   const id=++requestId
   pendingSpeech.set(id,{resolve,reject})
-  piperWorker.postMessage({id,text,onlyPhones})
+  piperWorker.postMessage({id,text,onlyPhones,clear,high})
  })
 }
 let bus

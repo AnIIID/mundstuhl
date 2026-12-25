@@ -390,6 +390,7 @@ function jawV2(source,t){
   return (a?from*ease(1-(t-a.at)/.14):0)+(b?to*ease(1-(b.at-t)/.11):0)
  return from+(to-from)*ease((t-a.at)/(b.at-a.at))
 }
+let artMode='vorlauf'
 function paint(t=media?.currentTime||0,eyeTime=t){
  if(!render||!active)return
  const section=active.sections?.findLast(s=>s.start<=t)
@@ -416,6 +417,13 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  // Stille im bereits gepufferten Ton auch vor dem Satzende berücksichtigen.
  if(active.qwen&&!active.aligned&&!preview&&!neutral){
   const gain=media.speechGain(t)
+  if(section&&section.timing!=='letters'&&artMode==='vorlauf'){
+   articulation.anticipate(section,local,p)
+   p.angle*=gain
+   p.width*=gain
+   p.round*=gain
+   p.corner*=gain
+  }
   if(p.v2)p.angle*=gain
   p.gap*=gain
   if(p.tissue)p.tissue.gap*=gain
@@ -637,6 +645,7 @@ function showTiming(take){
  $('#align').title=retry?'Gespeicherten Ton ohne neue Sprachausgabe am ursprünglichen Text ausrichten':'Eingegebenen Text am Videoton ausrichten'
  $('#source').textContent=take.lab?.B||take.lab?.gnm?take.label+' · Originalton':take.frames?take.found+' / '+take.frames.length+' Bilder erkannt · Originalton':
   take.aligned?take.voice.name+' · Text am Ton ausgerichtet':
+  take.sections?.length&&take.sections.every(s=>s.timing==='piper')?'Thorsten · Lautzeiten aus Piper':
   take.voice?take.voice.name+' · Live · Zeitangaben geschätzt':'Serena · Deutsch · '+clock(media.duration)
  $('#motion').textContent=take.lab?.gnm?'GNM steuert Kiefer, Mundform, Brauen und Lider. Die Konturwahl ändert nur den Lippenspalt. Kopfpose neutral.':
  take.lab?'Die Kalibrierung steuert das Gesicht. Skelett zeigt Schädel, Hals, Kiefer und Zahnanker.':take.frames?'Kopf und Mimik aus dem Video. Bei Lücken bleibt die Kopfpose erhalten.':

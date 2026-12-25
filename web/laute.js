@@ -48,7 +48,7 @@ const lautRig=(()=>{
     // Direkt aus Lautschrift, ohne die Buchstabenregeln für ei, ch und h.
     const code=marks[i][2]
     const at=Math.max((out.at(-1)?.at??-1)+.005,time-('BP'.includes(code)?.052:.022))
-    out.push({at,code,time})
+    out.push({at,code,time,ipa:c})
     continue
    }
    if(c==='|'||c==='h'&&prev!=='|')continue

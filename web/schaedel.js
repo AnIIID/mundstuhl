@@ -608,5 +608,52 @@ const articulation=(()=>{
   // Keine seitliche Kieferbewegung aus einem fremden Vergleichswort.
   if(!take.lab)p.side=p.forward=0
  }
- return {empty,learn,predict,apply,track,gesture,learnRates,soften}
+ // Zeitfenster je Artikulator, nach dem Lernmodell. Alle Ziele hängen nur
+ // von der Tonzeit ab, damit A/B, Einzelbild und Rückwärtsspulen übereinstimmen.
+ function anticipate(section,t,p){
+  const {phones}=track(section.marks)
+  const smooth=x=>clamp(x)**2*(3-2*clamp(x))
+  let round=0,spread=0,narrow=0,seal=0,open=0,jaw=0,influence=0
+  for(const {at,code,ipa} of phones){
+   if(!ipa||Math.abs(t-at)>.19)continue
+   const dt=t-at
+   const window=(lead,tail)=>smooth(1-Math.abs(dt)/(dt<0?lead:tail))
+   if('MBP'.includes(code)){
+    // Mindestens ein Kontakt auch zwischen zwei 40-ms-Bildern.
+    seal=Math.max(seal,smooth((.048-Math.abs(dt))/.026))
+    continue
+   }
+   if('ʃʒ'.includes(ipa)){
+    const k=window(.11,.085)
+    round=Math.max(round,.57*k)
+    narrow=Math.max(narrow,.86*k)
+   }else if('szçfv'.includes(ipa)){
+    const k=window(.075,.06)
+    narrow=Math.max(narrow,('fv'.includes(ipa)?1:.72)*k)
+    if(ipa==='ç')spread=Math.max(spread,.6*k)
+   }
+   if(!'AEIOU'.includes(code))continue
+   const [height,,curl]=lautRig.profile(code)
+   const amount='yʏøœ'.includes(ipa)?.73:curl/100
+   const lead=window(.185,.10)
+   round=Math.max(round,amount*lead)
+   if('iɪeɛ'.includes(ipa))spread=Math.max(spread,window(.14,.08))
+   // Ein reduziertes e braucht weniger Kieferweg als der offene Vokal.
+   const size='əɐ'.includes(ipa)?.28:height/100
+   const k=window(.093,.115)
+   jaw=Math.max(jaw,size*k)
+   influence=Math.max(influence,k)
+   open=Math.max(open,size*window(.062,.075))
+  }
+  p.round=Math.max(p.round,round)
+  p.width+=(5*spread-10*round-p.width)*.68*Math.max(round,spread)
+  const gap=p.gap
+  if(gap>0){
+   const vowel=gap+Math.max(0,open*19-gap)*.7
+   p.gap=(vowel+(Math.min(3,vowel)-vowel)*narrow)*(1-seal)
+  }
+  const angle=p.angle??gap*p.chin*.009
+  p.angle=angle*(1-.5*influence)+.105*jaw
+ }
+ return {empty,learn,predict,apply,track,gesture,learnRates,soften,anticipate}
 })()

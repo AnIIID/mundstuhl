@@ -40,6 +40,12 @@ assets.update("/ergebnis/" + name + ".mp4" for name in (
     "baecker-v8", "baecker-v9-vace", "baecker-v10-vace", "mama-v10-vace", "bruecke-v8"))
 assets.add("/_tools/gnm/diego-labor.json")
 assets.add("/_tools/phonetik/thorsten.onnx")
+assets.add("/_tools/phonetik/thorsten-high.onnx")
+assets.add("/web/sprechprobe.js")
+# Nur kuratierte Hörproben, keine beliebigen Dateien im Vergleichsordner.
+for sample in ("kontakt", "rundung", "frage", "umlaut", "karte", "zahlen", "einheiten", "kuerzel", "alltag"):
+    for style in ("", "-neu", "-klar", "-hoch"):
+        assets.update("/ergebnis/vergleich/ghul-" + sample + style + ext for ext in (".json", ".wav"))
 # Only these public extracts are served. Private laboratory runs stay local.
 assets.update("/_tools/riglabor/ghoul/" + filename for filename in (
     "motion.json", "Diego0.wav", "Diego1.wav", "Diego2.wav", "Gereon0.wav", "Carolin0.wav"))
@@ -164,7 +170,7 @@ def stream_voice(handler, speaker, text):
 
 
 class Studio(SimpleHTTPRequestHandler):
-    server_version = "Mundstuhl/20"
+    server_version = "Mundstuhl/21"
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map,
                       ".mjs": "text/javascript", ".wasm": "application/wasm"}
 
@@ -339,7 +345,7 @@ def ready(port):
     try:
         conn.request("HEAD", "/web/ghoul.html")
         response = conn.getresponse()
-        return response.status == 200 and response.getheader("Server", "").startswith("Mundstuhl/20 ")
+        return response.status == 200 and response.getheader("Server", "").startswith("Mundstuhl/21 ")
     except (OSError, http.client.HTTPException):
         return False
     finally:

@@ -1,0 +1,62 @@
+"""Zwei unabhängige Gegenproben auf den tatsächlich archivierten 16-kHz-WAVs."""
+import json
+import sys
+import wave
+from pathlib import Path
+import numpy as np
+
+root = Path(__file__).resolve().parents[1]
+folder = root / 'ergebnis/vergleich'
+files = sorted(folder.glob('ghul-*.wav'))
+mode = sys.argv[1]
+if mode == 'ctc':
+    import torch
+    import runpy
+    tool = runpy.run_path(str(root / 'scripts/align_de.py'))
+    model = tool['Wav2Vec2ForCTC'].from_pretrained(root / '_tools/de', weights_only=True).eval()
+    tokens = json.loads((root / '_tools/de/vocab.json').read_text('utf8'))
+    torch.set_num_threads(4)
+elif mode == 'asr':
+    from faster_whisper import WhisperModel
+    model = WhisperModel('small', device='cpu', compute_type='int8', local_files_only=True, cpu_threads=4)
+else:
+    raise ValueError('asr oder ctc')
+
+report = {}
+for path in files:
+    meta = json.loads(path.with_suffix('.json').read_text('utf8'))
+    with wave.open(str(path)) as wav:
+        assert (wav.getframerate(), wav.getnchannels(), wav.getsampwidth()) == (16000, 1, 2)
+        samples = np.frombuffer(wav.readframes(wav.getnframes()), '<i2').astype('float32') / 32768
+    assert abs(sum(s['duration'] for s in meta['sections']) - len(samples)/16000) < .0001
+    if mode == 'ctc':
+        x = torch.tensor(samples)
+        with torch.inference_mode():
+            scores = model(((x-x.mean()) / x.std())[None]).logits[0].numpy()
+        marks = tool['forced'](scores, meta['spoken'], tokens)
+        # Nur Wörter mit gleicher Folge der sichtbaren Verschlüsse paaren.
+        import re
+        words = re.findall('[a-zäöü]+', meta['spoken'].casefold())
+        offsets = []
+        piper = []
+        for s in meta['sections']:
+            for t, c, *_ in s['marks']:
+                if c == '|':
+                    piper.append([])
+                elif c in 'mbp':
+                    piper[-1].append((s['start']+t, c))
+        if len(words) == len(piper):
+            idx = 0
+            for word, phones in zip(words, piper):
+                refs = [(t, c) for t, c in marks[idx:idx+len(word)] if c in 'mbp']
+                idx += len(word)+1
+                if [c for t,c in phones] == [c for t,c in refs]:
+                    offsets.extend([c, round(t,4), round(a,4), round((t-a)*1000)]
+                                   for (t,c),(a,_) in zip(phones,refs))
+        result = dict(words=len(words), groups=len(piper), contacts=offsets)
+    else:
+        segments, _ = model.transcribe(samples, language='de', beam_size=5, temperature=0)
+        result = ' '.join(s.text.strip() for s in segments)
+    print(path.stem, result, flush=True)
+    report[path.stem] = result
+(root / 'docs' / ('ghul-'+mode+'.json')).write_text(json.dumps(report, ensure_ascii=False, indent=1)+'\n', 'utf8')

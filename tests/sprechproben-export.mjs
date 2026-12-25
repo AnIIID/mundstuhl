@@ -13,17 +13,18 @@ const cases=[
  ['alltag','Freier Satz','Bevor du gehst, mach bitte das Fenster zu. Draußen wird es langsam kühl.']
 ]
 export default async ({cdp,goto,sleep,eval:ev} )=>{
- const improved=process.env.MUNDSTUHL_NEU==='1'
+ const style=process.env.MUNDSTUHL_STIL||'klar'
+ assert.ok(['original','neu','klar','hoch'].includes(style))
  const folder='ergebnis/vergleich/'
  const results=[]
  await cdp('Page.addScriptToEvaluateOnNewDocument',{source:"Object.defineProperty(window,'localStorage',{value:sessionStorage})"})
  await goto(new URL('/web/ghoul.html?live=1',process.env.MUNDSTUHL_URL||'http://127.0.0.1:8775/').href)
  for(let i=0;i<150&&!await ev('!!active');i++)await sleep(60)
  for(const [id,title,text] of cases){
-  const file='ghul-'+id+(improved?'-neu':'')
-  if(improved&&!['zahlen','einheiten','kuerzel'].includes(id))continue
+  const file='ghul-'+id+(style==='original'?'':'-'+style)
+  if(style==='neu'&&!['zahlen','einheiten','kuerzel'].includes(id))continue
   if(existsSync(folder+file+'.json'))continue
-  const {result,exceptionDetails}=await cdp('Runtime.evaluate',{expression:'('+capture.toString()+')('+JSON.stringify(text)+')',userGesture:true,awaitPromise:true,returnByValue:true})
+  const {result,exceptionDetails}=await cdp('Runtime.evaluate',{expression:'('+capture.toString()+')('+JSON.stringify(text)+','+JSON.stringify(style)+')',userGesture:true,awaitPromise:true,returnByValue:true})
   assert.ok(!exceptionDetails,exceptionDetails?.exception?.description)
   const {data,...info}=result.value
   assert.ok(info.sections.every(s=>s.timing==='piper'))
@@ -39,13 +40,13 @@ export default async ({cdp,goto,sleep,eval:ev} )=>{
  }
  return results
 }
-async function capture(text){
+async function capture(text,style){
  window.originalStart??=AudioBufferSourceNode.prototype.start
  AudioBufferSourceNode.prototype.start=window.silentStart??=function(...args){
   if(this.context instanceof AudioContext)this.disconnect()
   return window.originalStart.apply(this,args)
  }
- await speakQwen(text,'piper',true)
+ await speakQwen(text,'piper',true,null,text,style)
  if(active.text!==text||!media.completed)throw Error(statusNode.textContent)
  media.pause()
  const samples=await media.samples16k()
