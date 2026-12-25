@@ -10,6 +10,7 @@ export default async ({cdp,goto,sleep,eval:ev})=>{
  const {sheet,...report}=result.value
  writeFileSync('ergebnis/vergleich/ghul-zahnreihen.png',Buffer.from(sheet.split(',')[1],'base64'))
  writeFileSync('docs/ghul-zahnreihen.json',JSON.stringify(report,null,1)+'\n')
+ assert.ok(report.projections===54&&report.maxDiff===0)
  assert.ok(report.distortion<1e-8&&report.shift>10&&report.error===0)
  assert.ok(report.closed&&report.edges[1].every(x=>x===report.edges[1][0])&&report.edges[1][0]>0,JSON.stringify(report))
  assert.ok(report.lower.every(({anchor,edge})=>edge!=null&&Math.abs(edge-anchor)<2.5))
@@ -83,6 +84,24 @@ async function test(){
    original.checked=!j
    paint(Math.max(0,ph.at))
    show(i,j+2,'/'+ph.ipa+'/   '+Math.round(ph.at*1000)+' ms',j?'Starr':'Bisher')
+  }
+ }
+ // Auch mit Kopfneigung und Reliefkamera dürfen Lippenparameter
+ // die beiden Projektionen im laufenden Shader nicht verändern.
+ const program=gl.getParameter(gl.CURRENT_PROGRAM)
+ const read=name=>Array.from(gl.getUniform(program,gl.getUniformLocation(program,name)))
+ out.projections=out.maxDiff=0
+ for(const depth of [false,true])for(const yaw of [-25,0,25])for(const angle of [0,.16,.29]){
+  Object.assign(view,{depth,yaw,pitch:8})
+  let first
+  for(const [width,gap,round] of [[-12,9,.9],[0,20,0],[12,24,.4]]){
+   preview={...base,angle,gap,width,round,tilt:1,corner:1,roll:.04,yaw:.07,pitch:.06}
+   paint(0)
+   const mat=[...read('upperRow'),...read('lowerRow')]
+   if(!mat.every(Number.isFinite)||!mat[0]||!mat[9])throw Error('Projektion')
+   first??=mat
+   out.maxDiff=Math.max(out.maxDiff,...mat.map((v,i)=>Math.abs(v-first[i])))
+   out.projections++
   }
  }
  return {...out,error:gl.getError(),sheet:sheet.toDataURL()}

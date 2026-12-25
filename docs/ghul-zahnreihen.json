@@ -30,5 +30,7 @@
  "distortion": 1.0658141036401503e-13,
  "shift": 47.13461120546117,
  "closed": true,
+ "maxDiff": 0,
+ "projections": 54,
  "error": 0
 }

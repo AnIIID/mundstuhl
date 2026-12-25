@@ -231,3 +231,30 @@ In der Live-Konversation nutzen Piper und Qwen die vorhandene deutsche Normalisi
 2. `D:\Projekte\mundstuhl\tests\sprechproben-export.mjs` im isolierten Browser mit MUNDSTUHL_URL des Studios und MUNDSTUHL_STIL original, neu, klar oder hoch ausführen. Bestehende Proben werden übersprungen. Der Zufallsanteil der Synthese kann neue Durchläufe verändern.
 3. `D:\Projekte\mundstuhl\tests\sprechproben-ton.py` mit -I ausführen. Modus ctc über die Qwen-Umgebung, asr, turbo und danach einbetten über die lokale Spracherkennungsumgebung. Turbo verwendet CUDA. Die beiden Mitschriften beziehen sich auf das archivierte Audio. Nach Änderungen des Tons neu erzeugen.
 4. `D:\Projekte\mundstuhl\tests\sprechproben.mjs` im isolierten Browser mit MUNDSTUHL_URL und mindestens 180 Sekunden Zeitlimit ausführen. Der Test erzeugt die Vergleichstafel und prüft zusätzlich 14 Sprechformen. Die Messdaten liegen unter `D:\Projekte\mundstuhl\docs` in den JSON-Dateien mit dem Präfix ghul-.
+
+## 26.12.2026 · Zahnreihen und Lippenkontakt beim Ghul
+
+Im [Standbild beim A](http://127.0.0.1:8766/web/ghoul.html?live=1&sprechprobe=1&stelle=offen) die alte Zahnverformung ein- und ausschalten. Im [Standbild beim F](http://127.0.0.1:8766/web/ghoul.html?live=1&sprechprobe=1&stelle=zahn) zwischen C und D wechseln. Die Standbildtasten springen innerhalb der Aufnahme zum nächsten passenden Laut und am Ende wieder zum ersten. Das funktioniert auch mit selbst gespeicherten Piper-Proben.
+
+### Geometrie
+
+Bisher hing die Schneidekante vom relativen Abstand zwischen den Lippen ab. Jetzt tragen der Schädel und der Unterkiefer jeweils eine starre, prozedural gezeichnete Zahnreihe. Die Projektion folgt den Kieferachsen. Die Lippen bestimmen Ausschnitt und Schatten. Das Porträt und das Relief nutzen dafür zwei ebene Zahnflächen. Für extreme Seitenansichten wäre ein räumlich ausgeformter Zahnbogen nötig. Das separate Büstenexperiment und Humanoit verwenden eigene Renderer.
+
+- Bei festem Kopf und Kiefer sowie vier Öffnungen und Breiten lag die obere Zahnkante an x = 569 vorher auf den Bildzeilen 577, 575, 572, 569. Jetzt liegt sie viermal bei 573. Gemessen wurde der erste Grünwert über 80 von unten. Bei geschlossener Naht waren beide Bilder identisch.
+- Bei drei Kieferwinkeln folgte die untere Zahnkante dem Anker mit 1,0 bis 1,6 px Abstand. An 41 Stellungen einschließlich seitlicher Verschiebung und schiefer Gelenkachse blieb der maximale Längenfehler unter 0,000001 px. In 54 Porträt- und Reliefbildern änderten Lippenöffnung, Rundung und Breite bei gleicher Pose keine der beiden Projektionsmatrizen.
+
+### Sprechbewegung
+
+D behält die Kontur aus C. Bei /f/ und /v/ führt D die Lippen nach oben, bis die Unterlippe die Schneidekante leicht überdeckt. Prüfkriterium im lokalen Raum der oberen Zahnreihe ist ein Abstand der Unterlippenmitte von −1,2 ± 1,5 px zum Anker bei mehr als 1 px Öffnung. Dieses Gestaltungsziel prüft die Umsetzung. Es ersetzt keine Messung der tatsächlichen Kontaktfläche im menschlichen Mund.
+
+- Über 30 Aufnahmen erreichte C das Ziel einmal von 126, D zunächst 124-mal. Zweimal lag das W von „Wirklich?“ durch den gekürzten Tonvorlauf vor dem ersten Bild. Nach Begrenzung auf den Abschnittsbeginn traf D alle 126 Ziele.
+- Kurze Vokale vor Verschlüssen erhalten ein früheres Öffnungsziel. Eine vom verbleibenden Zeitabstand abhängige Grenze verhindert abruptes Schließen aus großer Öffnung. Beim zweiten P von „Papa“ sank die größte Änderung über 10 ms in den letzten 90 ms von 12,68 auf 6,99 px. Bei „hüpfen“ blieb das Ü-Ziel selbst in der P-Phase. Die Zeitreihen sind im Bericht enthalten.
+- D schloss an 167 von 167 Piper-Zielen für M/B/P. Bei den extern geschätzten Zeitpunkten trafen C und D jeweils 86 von 113, um 180 ms versetzt jeweils 15. Die Tondateien blieben gleich.
+- Gegenprobe an 318 Videobildern bis 120 ms um M/B/P, jeweils mit den beiden anderen Personen trainiert. Für die Artikulation wurden die Lautgruppen aus den Buchstabenmarken vereinfacht nachgebildet. Der mittlere absolute Spaltfehler änderte sich bei Diego von 7,61 auf 7,60, bei Gereon von 4,07 auf 4,02, bei Carolin von 6,58 auf 6,63. Das zeigt keinen einheitlichen Vorteil. D ist wegen des sichtbaren Zahnkontakts voreingestellt.
+- Standbilder, Umschalten bei laufender Wiedergabe, erneutes Laden einer eigenen Aufnahme und Langtext mit 2.024 Zeichen in 45 Abschnitten geprüft. Bei schmalen Fenstern lässt sich das Formular vertikal scrollen.
+
+### Belege und Wiederholung
+
+1. Im isolierten Browser mit MUNDSTUHL_URL des Studios die Tests `D:\Projekte\mundstuhl\tests\ghul-zaehne.mjs` und `D:\Projekte\mundstuhl\tests\ghul-kontakt.mjs` ausführen. Beide erzeugen die Messwerte und Vergleichstafeln erneut.
+2. Messwerte unter `D:\Projekte\mundstuhl\docs\ghul-zahnreihen.json` und `D:\Projekte\mundstuhl\docs\ghul-kontakt.json`.
+3. Bilder unter `D:\Projekte\mundstuhl\ergebnis\vergleich\ghul-zahnreihen.png`, `D:\Projekte\mundstuhl\ergebnis\vergleich\ghul-kontakt.png` und `D:\Projekte\mundstuhl\ergebnis\vergleich\ghul-sprachlabor.png`.
