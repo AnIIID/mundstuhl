@@ -222,6 +222,7 @@ async function createHead(canvas,overlay){
  uniform vec4 photoPose;
  uniform vec2 gaze;
  uniform vec3 forehead;
+ uniform vec2 apertureDelta;
  uniform vec4 eyeLeft,eyeRight,lids;
  uniform float chinDelta;
  uniform vec2 neckMotion;
@@ -361,7 +362,10 @@ async function createHead(canvas,overlay){
   if(abs(p.x)>1.1||abs(p.y)>1.8)return original;
   float arch=max(0.,1.-p.x*p.x);
   float slope=(left?lids.z:lids.w)*p.x;
-  float top=.39+slope-1.42*arch, bottom=.39+slope+.60*arch;
+  // Verschiebe die Lider im Bild des Auges. Der Augapfel behält
+  // seinen Durchmesser, auch wenn der Ghul die Augen aufreißt.
+  float upper=min(.51,apertureDelta.x/scale.y);
+  float top=.39+slope-(1.42+upper)*arch, bottom=.39+slope+.60*arch;
   float aperture=smoothstep(-.09,.12,min(p.y-top,bottom-p.y))*smoothstep(0.,.17,arch);
   vec4 eye=original;
   if(aperture>0.&&blink<1.){
@@ -372,17 +376,18 @@ async function createHead(canvas,overlay){
    eye.rgb=mix(original.rgb,ball*shadow,aperture*(1.-smoothstep(.95,1.,blink)));
   }
   float closing=blink*arch;
-  float lid=top+closing*1.76;
-  float lower=bottom-closing*.26;
+  float lid=top+closing*(1.76+upper);
+  float lower=bottom-closing*.26-min(.36,apertureDelta.y/scale.y)*arch*(1.-blink);
   float upperWeight=smoothstep(top-.65,top-.12,p.y)*(1.-smoothstep(lid-.09,lid+.04,p.y));
   float lowerWeight=smoothstep(lower-.07,lower+.06,p.y)*(1.-smoothstep(bottom+.12,bottom+.54,p.y));
   float fold=clamp((p.y-top+.7)/(.7+closing*1.76),0.,1.);
-  vec2 above=vec2(q.x,center.y+scale.y*(top-.76+.64*fold));
+  vec2 above=vec2(q.x,center.y+scale.y*(top+upper*arch-.76+.64*fold));
   vec2 below=vec2(q.x,center.y+scale.y*(bottom+.12+max(0.,p.y-lower)*.6));
   vec4 skin=portraitSample(face,above/size);
   skin.rgb*=1.08-.36*smoothstep(.74,1.,fold);
   float strength=smoothstep(0.,.17,blink)*smoothstep(0.,.18,arch);
-  eye=mix(eye,portraitSample(face,below/size),lowerWeight*strength);
+  float cheekLift=smoothstep(0.,2.,apertureDelta.y)*smoothstep(0.,.18,arch);
+  eye=mix(eye,portraitSample(face,below/size),lowerWeight*max(strength,cheekLift));
   eye=mix(eye,skin,upperWeight*strength);
   eye.rgb*=1.-.56*strength*(1.-smoothstep(.0,.15,abs(lid-p.y)));
   return eye;
@@ -601,7 +606,7 @@ async function createHead(canvas,overlay){
  noraBase.src=noraProfile.portrait
  await noraBase.decode()
  const portraitTexture=texture(noraBase)
- const uniforms=Object.fromEntries(['forehead','fixedTeeth','upperRow','lowerRow','vault','inspect','showStrain','showBinding','jawSide','gaze','eyeLeft','eyeRight','lids','chinDelta','neckMotion','nora','bodyPlate','fringe','plateCount','photoPose'].map(name=>[name,gl.getUniformLocation(program,name)]))
+ const uniforms=Object.fromEntries(['apertureDelta','forehead','fixedTeeth','upperRow','lowerRow','vault','inspect','showStrain','showBinding','jawSide','gaze','eyeLeft','eyeRight','lids','chinDelta','neckMotion','nora','bodyPlate','fringe','plateCount','photoPose'].map(name=>[name,gl.getUniformLocation(program,name)]))
  gl.uniform1i(uniforms.bodyPlate,1)
  gl.uniform1i(uniforms.fringe,2)
  let womanTexture
@@ -980,6 +985,7 @@ async function createHead(canvas,overlay){
   const portraitBase=p.vault?vaultTexture:p.female?womanTexture:ghoulTexture
   gl.uniform1i(uniforms.vault,!!p.vault)
   const expressive=p.knit!=null&&!isNora
+  gl.uniform2f(uniforms.apertureDelta,Math.min(7,p.accent?.open||0),Math.min(5,p.accent?.cheek||0))
   gl.uniform3f(uniforms.forehead,expressive?p.brows[0]/5:0,expressive?p.brows[1]/5:0,p.knit||0)
   const {left:eyeL,right:eyeR}=p.eyes
   function eyeRegion(uniform,anchor,eye,x,y){
@@ -1211,15 +1217,16 @@ async function createHead(canvas,overlay){
   // Erst lokale Ziele begrenzen, dann Spannungen zur festen Grenze
   // verteilen. Manuelle Griffkorrekturen behalten ihren eigenen Radius.
   for(const v of m.vertices){
-   if(v.brow)v.ty-=v.brow*(brow*(p.quiet&&v.u>562?.32:1)+(p.brows?.[v.left?0:1]||0))
+   if(v.brow){
+    const browFade=1-(p.accent?.strength||0)*smooth((v.v-359)/25)
+    v.ty-=v.brow*(brow*(p.quiet&&v.u>562?.32:1)+browFade*(p.brows?.[v.left?0:1]||0))
+   }
    if(p.accent&&v.v>250&&v.v<420){
     const a=p.accent,ax=Math.abs(v.u-562)
     const inner=bell((ax-47)/37,(v.v-341)/36)
     const outer=bell((ax-116)/36,(v.v-342)/32)
     const arch=(a.inner*inner+a.outer*outer)*smooth((v.v-250)/35)
-    // Um die Pupille heben, das Blickzentrum bleibt an Ort und Stelle.
-    const eye=smooth((420-v.v)/14)*smooth((v.v-342)/29)*smooth((56-Math.abs(ax-85))/26)
-    v.ty-=arch+eye*(a.open*smooth((396-v.v)/14)+a.cheek*smooth((v.v-396)/11))
+    v.ty-=arch*smooth((384-v.v)/26)
    }
    if(expressive&&v.v>205&&v.v<384&&Math.abs(v.u-562)<148){
     const dx=v.u-562,ax=Math.abs(dx)

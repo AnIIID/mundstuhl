@@ -487,7 +487,7 @@ header button{white-space:nowrap}
 #spokenBox b{color:var(--lime);font-weight:500}
 #spokenBox p{line-height:1.55;color:white;overflow-wrap:anywhere;margin:8px 0}
 .probes #writing{margin:0}
-.probes #words{height:116px;padding:10px 12px}
+.probes #words{height:132px;padding:10px 12px}
 .probes #voiceStyle{background:var(--fill);min-width:0;padding:8px}
 .probes #speechLab,.probes #expressionRow{border-top:1px solid var(--line);padding-top:10px}
 .probes #voice{color:white}
@@ -511,7 +511,12 @@ header button{white-space:nowrap}
 
 /* Die volle Breite bleibt für Text und Regie frei. Griff auch per Touch. */
 .conversation #words{flex:none;min-height:64px;max-height:max(180px,75vh)}
-.conversation:not(.probes) #words{height:clamp(120px,22vh,340px)}
+.conversation:not(.probes) #words{height:clamp(108px,calc(100vh - 650px),320px)}
+@media(max-width:700px){
+ .conversation:not(.probes) section{grid-template-rows:minmax(155px,1fr) auto minmax(265px,46%)}
+ .conversation:not(.probes) #expressionRow{order:1}
+ .conversation:not(.probes) #words,.probes #words{height:84px}
+}
 #directionPanel{margin-top:-8px;min-width:0;font-size:13px}
 #textGrip{height:20px;cursor:ns-resize;touch-action:none;display:grid;place-items:center}
 #textGrip:before{content:'';width:54px;height:4px;background:#707c75;border-radius:4px}

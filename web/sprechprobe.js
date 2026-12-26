@@ -195,6 +195,10 @@ function setupProbes(){
  $('#restart').onclick=replay
  words.addEventListener('input',()=>{
   if(words.value!==(active?.originalText??active?.text)){
+   if(active?.directionDraft!=null){
+    hint.textContent='Neue Mimik am vorhandenen Ton. „Neu sprechen“ speichert eine eigene Aufnahme.'
+    return
+   }
    probeSequence++
    $('#voiceStyle option[value=neu]').disabled=false
    hint.textContent='„Neu sprechen“ speichert diesen Text im Browser.'
@@ -307,6 +311,7 @@ function setupProbes(){
  }
  // Bei derselben Probe die laufende Atembewegung in den Einsatz mitnehmen.
  $('#listen').onclick=()=>{
+  if(loaded?.player===media&&loaded.key===example.value&&active.directionDraft!=null)return replay()
   if(loaded&&loaded.player===media&&loaded.key===example.value&&loaded.variant===style.value&&
      (active.originalText??active.text)===words.value&&idleClock!=null)return replay()
   return load(true)

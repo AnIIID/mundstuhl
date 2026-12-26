@@ -24,8 +24,8 @@ const accents={
  threat:{inner:-4,outer:2,squeezeL:.13,squeezeR:.14,crease:.47},
  joy:{inner:-1,outer:2.8,squeezeL:.11,squeezeR:.13,cheek:4},
  shock:{inner:2.8,outer:2,open:6},
- sad:{inner:7,outer:-5,crease:.42,glance:.26},
- angry:{inner:-6,outer:4,crease:.6,open:1.3},
+ sad:{inner:10,outer:-6,crease:.42,glance:.26},
+ angry:{inner:-8,outer:6,crease:.6,open:1.3},
  fear:{inner:6,outer:-2,crease:.65,open:4.5,glance:-.1}
 }
 const directions=new Map([['ruhig',null],['neutral',null],['freude','joy'],['angst','fear'],['wut','angry'],
@@ -84,7 +84,18 @@ function directionScript(raw){
 // Die Sprechform kann Zahlen expandieren und Qwen mehrere Sätze bündeln.
 // Auf Wörter der gesamten Aufnahme abbilden, erst dann auf Abschnittszeiten.
 function directedWords(take,spoken){
- const {lines}=directionScript(take.originalText??take.text??spoken)
+ const {lines}=directionScript(take.directionDraft??take.originalText??take.text??spoken)
+ const spokenLines=directionScript(spoken).lines
+ if(spokenLines.length===lines.length){
+  let base=0
+  return lines.map(({line,mode,offset},i)=>{
+   const words=spokenLines[i].line.toLowerCase().match(wordPattern)
+   const anchor=line.slice(offset).toLowerCase().match(wordPattern)?.[0]
+   const index=base+Math.max(0,words.indexOf(anchor))
+   base+=words.length
+   return {mode,index}
+  })
+ }
  const tokens=spoken.toLowerCase().match(wordPattern)||[]
  let cursor=0
  return lines.map(({line,mode,offset})=>{
@@ -168,9 +179,9 @@ function act(face,t,eyeTime,take,choice,eyes,extra=0){
  face.brows=[mix('left'),mix('right')]
  const blink=Math.max(face.blink,slowBlink)
  face.blink=blink+(1-blink)*mix('lid')
- if(extra){
+ if(extra&&Object.keys(weights).length&&fade){
   const accent=key=>Object.entries(weights).reduce((sum,[id,w])=>sum+(accents[id][key]||0)*w,0)*fade*extra/total
-  face.accent={inner:accent('inner'),outer:accent('outer'),crease:accent('crease'),
+  face.accent={strength:clamp(extra*fade*Math.max(...Object.values(weights))),inner:accent('inner'),outer:accent('outer'),crease:accent('crease'),
    open:accent('open'),cheek:accent('cheek'),left:accent('squeezeL'),right:accent('squeezeR')}
   face.lookY+=accent('glance')
   face.brows=face.brows.map(b=>b*(1+.78*extra))

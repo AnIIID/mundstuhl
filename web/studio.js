@@ -381,11 +381,12 @@ function configureDirections(){
   const max=Math.max(180,Math.round(innerHeight*.75))
   const value=clamp(Math.round(px),64,max)
   words.style.height=value+'px'
-  grip.setAttribute('aria-valuenow',value)
-  grip.setAttribute('aria-valuemin',64)
-  grip.setAttribute('aria-valuemax',max)
  }
- height(probeMode?(innerWidth<=700?84:132):words.offsetHeight||130)
+ grip.setAttribute('aria-valuemin',64)
+ new ResizeObserver(()=>{
+  grip.setAttribute('aria-valuenow',words.offsetHeight)
+  grip.setAttribute('aria-valuemax',Math.max(180,Math.round(innerHeight*.75)))
+ }).observe(words)
  grip.onpointerdown=e=>{
   if(e.button!==0)return
   e.preventDefault()
@@ -410,14 +411,24 @@ function refreshDirections(){
  box.hidden=avatarIndex!==0
  $('#dramaRow').hidden=box.hidden||!ghoulActing()||mood.value==='off'
  if(box.hidden)return
- const {lines}=directionScript(words.value)
+ const {lines,text}=directionScript(words.value)
+ // Bis zum nächsten Aufnehmen darf eine neue Regie denselben Ton nutzen.
+ // Die gespeicherte Fassung und ein abweichender Entwurf bleiben getrennt.
+ if(active?.text){
+  const draft=text===active.text.trim()&&words.value!==(active.originalText??active.text)?words.value:undefined
+  if(active.directionDraft!==draft){
+   active.directionDraft=draft
+   actingCache.delete(active)
+   paint()
+  }
+ }
  const name=id=>actingProfiles[id]?.name||'Ruhig'
  const summary=lines.slice(0,2).map(row=>name(row.mode)).join('  ·  ')
  $('#detected').value=(summary||'Text einfügen')+(lines.length>2?'  +'+(lines.length-2):'')
  if(!box.open)return
  $('#directionHint').textContent=!ghoulActing()?'Für die Satzregie „Ghul · Wachsam“ wählen.':
   mood.value!=='auto'?'Die globale Mimik übersteuert die Satzregie. Wähle „Automatisch · Text“.':
-  'Pro Satz automatisch erkannt. Deine Wahl steht als stumme Anweisung im Text, etwa [wütend].'
+  'Wähle die Mimik pro Satz. Anweisungen wie [wütend] bleiben stumm. Bei gleichem Text wirkt die Wahl sofort.'
  const list=$('#directions')
  list.replaceChildren()
  for(const [i,row] of lines.entries()){
@@ -431,8 +442,10 @@ function refreshDirections(){
   select.value=row.explicit?row.mode??'neutral':'auto'
   select.onchange=()=>{
    const tag=select.value==='auto'?'':'['+name(select.value).toLowerCase()+'] '
+   const scroll=list.scrollTop
    words.setRangeText(tag,row.start,row.body,'preserve')
    words.dispatchEvent(new Event('input',{bubbles:true}))
+   list.scrollTop=scroll
    list.children[i]?.querySelector('select').focus({preventScroll:true})
   }
   label.append(snippet,select)

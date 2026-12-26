@@ -38,7 +38,7 @@ export default async ({cdp,goto,sleep,eval:ev})=>{
 async function compare(){
  const canvas=$('#face'),gl=canvas.getContext('webgl2')
  const sheet=document.createElement('canvas'),pen=sheet.getContext('2d')
- sheet.width=1170;sheet.height=952
+ sheet.width=1170;sheet.height=10+471*Math.ceil((1+Object.keys(actingProfiles).length)/3)
  pen.fillStyle='#141716';pen.fillRect(0,0,sheet.width,sheet.height)
  pen.font='600 18px Segoe UI';pen.fillStyle='#c0f582'
  const report={},round=x=>+x.toFixed(3),stamp=media.currentTime,player=media
