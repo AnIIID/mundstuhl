@@ -20,7 +20,8 @@ export default async ({cdp,goto,sleep,eval:ev,screenshot})=>{
  }
  await load('regie')
  const {sheet,...report}=await run(compare)
- writeFileSync('ergebnis/vergleich/ghul-regie.png',Buffer.from(sheet.split(',')[1],'base64'))
+ const name=process.env.MUNDSTUHL_REGIE_NAME||'ghul-regie'
+ writeFileSync('ergebnis/vergleich/'+name+'.png',Buffer.from(sheet.split(',')[1],'base64'))
  assert.ok(report.repeat&&report.eyes.every(r=>r.closed===0&&r.open>0))
  report.instant=await run(()=>{
   const player=media,stamp=media.currentTime
@@ -116,7 +117,7 @@ export default async ({cdp,goto,sleep,eval:ev,screenshot})=>{
  assert.ok(repeat&&clock&&!error&&contacts.closed===167&&contacts.touch===126&&contacts.hits>=86)
  Object.assign(report,{contacts,lids})
  await ev("trialDatabase.then(db=>{db.close();indexedDB.deleteDatabase(db.name)})")
- writeFileSync('docs/ghul-regie.json',JSON.stringify(report,null,1)+'\n')
+ writeFileSync('docs/'+name+'.json',JSON.stringify(report,null,1)+'\n')
  return report
 }
 
@@ -136,7 +137,7 @@ async function speak(voice='piper'){
 function compare(){
  const canvas=$('#face'),gl=canvas.getContext('webgl2')
  const sheet=document.createElement('canvas'),pen=sheet.getContext('2d')
- sheet.width=1440;sheet.height=5*254
+ sheet.width=1440;sheet.height=Math.ceil(Object.keys(actingProfiles).length/2)*254
  pen.fillStyle='#141716';pen.fillRect(0,0,sheet.width,sheet.height)
  pen.font='600 17px Segoe UI'
  const t=media.currentTime,eyes=[]

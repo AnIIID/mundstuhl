@@ -3,6 +3,7 @@
 // Regie auf der Medienuhr. In neuen Streams gehört der Text zum Abschnitt.
 // Alte Projektproben rekonstruieren dieselbe Teilung aus der Sprechform.
 const actingProfiles={
+ reluctant:{name:'Widerwillig',left:2.1,right:-.7,lid:.17,tilt:.025,nod:.023,focus:.75,curl:0,lift:-2},
  doubt:{name:'Misstrauisch',left:2.9,right:-1.6,lid:.24,tilt:-.021,nod:.006,focus:.95,curl:.16,lift:-.6},
  mock:{name:'Spöttisch',left:3.5,right:.3,lid:.13,tilt:.025,nod:-.006,focus:.65,curl:.88,lift:8.5},
  curious:{name:'Interessiert',left:2.1,right:1.55,lid:0,tilt:-.032,nod:-.009,focus:.76,curl:0,lift:1.4},
@@ -17,6 +18,7 @@ const actingProfiles={
 // Zusatzbewegungen in Porträtpixeln. Die inneren Brauen ziehen bei
 // Sorge hoch und bei Wut nach unten. Enge Lider links und rechts getrennt.
 const accents={
+ reluctant:{inner:4,outer:-3,squeezeL:.08,squeezeR:.21,glance:.27,crease:.25},
  doubt:{inner:-3,outer:2,squeezeL:.04,squeezeR:.21,crease:.34},
  mock:{inner:-2,outer:3.6,squeezeR:.22},
  curious:{inner:2,outer:1,open:3.2},
@@ -27,6 +29,22 @@ const accents={
  sad:{inner:10,outer:-6,crease:.42,glance:.26},
  angry:{inner:-8,outer:6,crease:.6,open:1.3},
  fear:{inner:6,outer:-2,crease:.65,open:4.5,glance:-.1}
+}
+// In Porträtpixeln zusätzlich zur Grundmimik. Mundwinkel unabhängig
+// heben, seitlich spannen, Lippenrot stauchen und Wangen hochziehen.
+const mouthAccents={
+ //             links rechts Breite Druck Wange
+ reluctant:      [-12,  4, -5,  3,  0],
+ doubt:          [  7,-10, -3,  2,  2],
+ mock:           [ 12, -6,  7,  1,  5],
+ curious:        [  6,  6, -6, -2,  3],
+ tired:          [ -5,-11,  4,  3, -2],
+ threat:         [-10, -8, -4,  3,  4],
+ joy:            [ 13, 16, 11,  0, 10],
+ shock:          [ -5, -5,-13, -4,  0],
+ sad:            [-12,-15, -3, -1, -4],
+ angry:          [ -8,-10, 10,  4,  7],
+ fear:           [ -9, -6, 13, -2,  1]
 }
 const directions=new Map([['ruhig',null],['neutral',null],['freude','joy'],['angst','fear'],['wut','angry'],
  ...Object.entries(actingProfiles).map(([id,p])=>[p.name.toLowerCase(),id])])
@@ -43,8 +61,31 @@ const signals=[
  ['doubt',/wirklich|ernsthaft|sicher|verdächtig|misstrau\p{L}*|seltsam|glaubst|zweifel\p{L}*|traue|komisch/],
  ['curious',/interessant|erzähl\p{L}*|neugierig|zeig|warum|wieso|weshalb|wie genau|hör mal|spannend/]
 ].map(([mode,re])=>[mode,new RegExp('(?<![\\p{L}\\p{N}])(?:'+re.source+')(?![\\p{L}\\p{N}])','gu')])
+// Kurze Antworten nur als ganze Wendung erkennen. „Na gut“ darf
+// z.B. nicht auf „Na, guten Morgen“ oder „Das war gut“ anspringen.
+const replies=[
+ ['reluctant',/^(?:na,?\s+(?:gut|schön|dann)|also gut|meinetwegen|wenn es sein muss|von mir aus|na ja|naja|tja)$/u],
+ ['doubt',/^(?:ach ja|aha|soso|so so|echt|im ernst|dein ernst|wie jetzt|hä|hm+|na und)$/u],
+ ['mock',/^(?:ach nee|ach ne|na sicher|ist klar|ja ja|jaja|na sowas|na toll|na klar)$/u],
+ ['curious',/^(?:und dann|na los|und|erzähl mal|ach so)$/u],
+ ['tired',/^(?:oh mann|ach mann|och nö|puh|uff|oh je|nicht schon wieder)$/u],
+ ['threat',/^(?:wag es nicht|wehe|keinen schritt weiter|halt|pass bloß auf)$/u],
+ ['angry',/^(?:jetzt reicht[’']?s|es reicht|schluss|mist|verdammt noch mal|hör auf)$/u],
+ ['sad',/^(?:ach schade|oh nein|wie schade|zu schade|leider nicht)$/u],
+ ['fear',/^(?:oh gott|bloß nicht|hilfe|au weia)$/u],
+ ['shock',/^(?:oh|oha|hoppla|was|bitte was|wie bitte|echt jetzt|krass|wahnsinn)$/u],
+ ['joy',/^(?:na endlich|na also|klasse|prima|jawohl|jawoll|yes|perfekt|wunderbar|juhu)$/u]
+]
+function replyMode(line){
+ const s=line.toLowerCase().trim().replace(/^[„"»“]+|[.,;:!?…“”"«»]+$/gu,'').replace(/\s+/gu,' ').trim()
+ if(/^(?:na gut|na schön|ach so|ja|bitte|sicher)$/u.test(s)&&line.includes('?'))return 'doubt'
+ if(line.includes('!')&&/^(ja|nein)$/u.test(s))return s==='ja'?'joy':'angry'
+ return replies.find(([,re])=>re.test(s))?.[0]
+}
 function interpretLine(line){
  const text=line.toLowerCase()
+ const reply=replyMode(line)
+ if(reply)return {mode:reply,offset:0}
  for(const [mode,pattern] of signals){
   for(const found of text.matchAll(pattern)){
    if(/(?:nicht|kein(?:e|en)?|nie|ohne)(?: mehr| so| besonders)?\s+$/u.test(text.slice(0,found.index)))continue
@@ -60,6 +101,10 @@ function directionScript(raw){
  const lines=[]
  // Gleiche Länge für die Offsets im Editor. Unbekannte Klammern bleiben Text.
  const masked=raw.replace(/\b(?:z\.\s*b|d\.\s*h|u\.\s*a|bzw|dr|prof)\.|\.(?=\d)/giu,s=>s.replaceAll('.','·'))
+  // Einleitende Reaktion getrennt vom Folgesatz spielen. Die echte
+  // Interpunktion bleibt in raw für die Stimme und im Texteditor erhalten.
+  .replace(/(^|[.!?…\n])([^,;:!?.…\n]+)([,;:–—])(?=\s+\S)/gu,
+   (all,sep,intro)=>replyMode(intro.replace(/^\s*\[[^\]]+\]\s*/u,''))?all.slice(0,-1)+'…':all)
  let text='',last=0
  for(const m of masked.matchAll(/[^\r\n.!?…]+(?:[.!?…]+[“”"»)]*)?/gu)){
   const start=m.index+m[0].search(/\S|$/)
@@ -93,7 +138,7 @@ function directedWords(take,spoken){
    const anchor=line.slice(offset).toLowerCase().match(wordPattern)?.[0]
    const index=base+Math.max(0,words.indexOf(anchor))
    base+=words.length
-   return {mode,index}
+   return {mode,index,count:words.length}
   })
  }
  const tokens=spoken.toLowerCase().match(wordPattern)||[]
@@ -112,7 +157,7 @@ function directedWords(take,spoken){
    cursor++
   }
   if(cursor===begin)cursor+=phrase.length
-  return {mode,index:Math.min(target,cursor-1)}
+  return {mode,index:Math.min(target,cursor-1),count:phrase.length}
  })
 }
 const actingCache=new WeakMap()
@@ -130,10 +175,13 @@ function actingCues(take){
   const times=s.marks?.filter(m=>m[1]==='|').map(m=>m[0])||[]
   const words=part.match(wordPattern)||[]
   while(n<targets.length&&targets[n].index<base+words.length){
-   const {mode,index}=targets[n++]
+   const {mode,index,count}=targets[n++]
    if(!times.length||index<base)continue
-   const at=(s.start||0)+times[Math.floor((index-base)*times.length/words.length)]
-   cues.push({mode,word:words[index-base],at,peak:at+.19})
+   const start=k=>(s.start||0)+times[Math.floor((k-base)*times.length/words.length)]
+   const at=start(index)
+   const pair=mode==='reluctant'&&count===2&&index+1<base+words.length
+   const peak=pair?start(index+1)+.12:at+.19
+   cues.push({mode,word:words.slice(index-base,index-base+(pair?2:1)).join(' '),at,peak,short:count<=3})
   }
   base+=words.length
  }
@@ -144,24 +192,29 @@ function act(face,t,eyeTime,take,choice,eyes,extra=0){
  if(choice==='off'||!take.text)return
  const ease=x=>{x=clamp(x);return x*x*(3-2*x)}
  const end=take.media.completed===false?Infinity:take.media.duration
- const fade=ease(t/.32)*ease((end-t)/.41)
  const forced=choice!=='auto'
- const weights={}
- let strongest=0,label='',slowBlink=0,lastBlink=-Infinity
- if(forced)weights[choice]=.65
+ // Eine fest gewählte Haltung gilt auch am stehenden Bild bei 0:00.
+ // Kurze Antworten müssen vor dem ersten Vokal schon erkennbar sein.
  const cues=actingCues(take)
+ const onset=cues[0]?.short&&cues[0].mode ? .14 : .32
+ const fade=forced?1:ease(t/onset)*ease((end-t)/Math.min(.41,end*.28||.41))
+ const weights={}
+ let strongest=0,label='',slowBlink=0,lastBlink=-Infinity,hesitation=0
+ if(forced)weights[choice]=.9
  for(const [index,cue] of cues.entries()){
   const id=forced?choice:cue.mode
   if(!id)continue
   const tiredBlink=id==='tired'&&cue.peak-lastBlink>=3.2
   if(tiredBlink)lastBlink=cue.peak
   const dt=t-cue.peak
-  if(dt<-.52||dt>1.55)continue
+  const rise=id==='reluctant'?Math.max(.52,cue.peak-cue.at+.27):.52
+  if(dt< -rise||dt>1.55)continue
   // Bei schnellen Antworten den alten Akzent bis zum nächsten lösen.
   // Sonst zieht z.B. Misstrauen das obere Lid noch beim Staunen herunter.
   const next=cues[index+1]
   const release=!forced&&next&&next.mode!==id?ease((next.peak-t)/.52):1
-  const weight=ease((dt+.52)/.52)*ease((1.55-dt)/1.08)*release
+  const weight=ease((dt+rise)/Math.min(rise,.4))*ease((1.55-dt)/1.08)*release
+  if(id==='reluctant')hesitation=Math.max(hesitation,weight*ease(-dt/.29))
   weights[id]=Math.max(weights[id]||0,weight)
   if(weight>strongest){
    strongest=weight
@@ -190,6 +243,19 @@ function act(face,t,eyeTime,take,choice,eyes,extra=0){
    open:accent('open'),cheek:accent('cheek'),left:accent('squeezeL'),right:accent('squeezeR')}
   face.lookY+=accent('glance')
   face.brows=face.brows.map(b=>b*(1+.78*extra))
+  const gain=fade*Math.min(1.34,extra)/total
+  face.mouthAct=Array.from({length:5},(_,i)=>Object.entries(weights).reduce(
+    (sum,[id,w])=>sum+mouthAccents[id][i]*w,0)*gain)
+  // Erst die Antwort abwägen, dann den Blick senken und nachgeben.
+  if(hesitation){
+   const h=hesitation*gain
+   face.lookX+=.44*h
+   face.lookY-=.38*h
+   face.pitch-=.033*h
+   face.brows[0]+=2.6*h
+   face.mouthAct[0]+=16*h
+   face.mouthAct[1]-=11*h
+  }
  }
  face.curl=mix('curl')
  face.lift=mix('lift')

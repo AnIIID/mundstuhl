@@ -177,14 +177,17 @@ function setupProbes(){
   jump(first?times[0]:times.find(t=>t>media.currentTime+.001)??times[0])
  }
  $('#accentFrame').onclick=()=>accent()
- $('#sceneText').onclick=()=>{
-  words.value='Du willst wirklich da reingehen? Na klar, ein genialer Plan. Erzähl mir mehr. Schon wieder diese Geschichte. Ich warne dich. Bleib stehen!'
+ function script(text){
+  words.value=text
   words.dispatchEvent(new Event('input'))
   if(!ghoulActing())expression.value='alive'
   mood.value='auto'
   updateFaceControls()
-  words.focus()
+  hint.textContent='Mit „Neu sprechen“ die Szene aufnehmen.'
+  words.focus({preventScroll:true})
  }
+ $('#sceneText').onclick=()=>script('Du willst wirklich da reingehen? Na klar, ein genialer Plan. Erzähl mir mehr. Schon wieder diese Geschichte. Ich warne dich. Bleib stehen!')
+ $('#replyText').onclick=()=>script('Na gut. Ach ja? Na toll. Erzähl mal! Och nö. Ich warne dich! Na endlich! Wie bitte? Oh nein. Es reicht! Bloß nicht!')
  for(const button of document.querySelectorAll('#probeJump [data-phones]')){
   button.onclick=()=>freeze(button.dataset.phones)
  }
@@ -324,5 +327,7 @@ function setupProbes(){
  if(sample==='sch')example.value='sch-ryan'
  if(sample==='nah')example.value='frage'
  if(first)example.value=first==='accent'?'frage':first==='F'?'umlaut':'kontakt'
- load(false,first)
+ load(false,first).then(()=>{
+  if(sample==='reaktionen'&&words.value===(active?.originalText??active?.text))$('#replyText').click()
+ })
 }

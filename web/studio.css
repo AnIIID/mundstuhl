@@ -461,7 +461,7 @@ header button{white-space:nowrap}
 #expression,#mood,#hairMode{color:white}
 #moodInfo{min-height:26px;font-size:13px}
 #actingLabel{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#moodInfo button,#sceneText{color:var(--lime);padding:4px 6px;font-size:13px;background:var(--fill)}
+#moodInfo button,#sceneText,#replyText{color:var(--lime);padding:4px 6px;font-size:13px;background:var(--fill)}
 #speechLab .row{flex-wrap:wrap}
 #speechLab{display:grid;gap:11px}
 @media(min-width:701px) and (max-height:940px){

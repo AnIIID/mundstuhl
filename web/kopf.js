@@ -1247,6 +1247,20 @@ async function createHead(canvas,overlay){
     v.tx+=(v.left?-1:1)*.52*lift*corner
     v.ty-=lift*(corner+.56*v.pads.low+.38*v.pads.high)
    }
+   if(p.mouthAct&&v.pads){
+    // Gleicher Versatz beider Nahtknoten. Druck betrifft die Dicke
+    // des Lippenrots, die Schließlinie und Zahnposition bleiben frei.
+    const [left,right,spread,press,cheekPull]=p.mouthAct
+    const x=Math.abs(v.u-562),y=v.localY,side=v.left?-1:1
+    const lift=v.left?left:right
+    const corner=smooth(x/64)*bell((x-65)/51,y/60)
+    const lip=smooth((81-x)/36)*bell(0,y/27)
+    const {low,high,nose,chin}=v.pads
+    v.tx+=side*spread*(corner+.36*low)
+    v.ty-=lift*(corner+.32*low)+cheekPull*(high+.45*low+.28*nose)
+    v.ty-=press*(clamp(y/12,-1,1)*lip+chin*.82)
+    v.tz+=(cheekPull*high*.7-spread*lip*.35)*curve/100
+   }
    if(isNora||v.jaw===1||v.mouth===1||v.localY< -154||Math.abs(v.u-562)>235)continue
    const spread=v.auricle*(v.left?earLeft:earRight)/100
    const x=v.rx+spread*(v.left?-21:21),z=(v.z+spread*22)*curve/100

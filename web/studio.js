@@ -545,7 +545,7 @@ function watchful(t,clock){
  // Beim ersten Ton die letzte Haltung kurz lösen. Ein manueller
  // Zeitsprung bleibt dagegen immer auf der reinen Medienuhr.
  if(entryPose&&clock<.62){
-  const carry=1-ease(clock/.62)
+  const carry=1-ease(clock/(f.accent?.strength ? .19 : .62))
   for(const key of ['yaw','pitch','roll','brow','knit','blink','lookX','lookY','lift']){
    f[key]+=carry*(entryPose[key]-f[key])
   }
@@ -683,6 +683,7 @@ function ghoulJaw(p,section,t,drive){
  p.tilt+=1.55*pull*settings.tilt
  p.snarl=clamp(1.6*pull+(p.curl||0))*open*settings.tilt
  p.smirk=(p.lift||0)*settings.tilt
+ if(p.mouthAct)p.mouthAct=p.mouthAct.map(x=>x*settings.tilt)
  if(p.curl)p.jawSide=Math.max(-6.6*drive,p.jawSide-2.5*p.curl*drive)
 }
 function paint(t=media?.currentTime||0,eyeTime=t){

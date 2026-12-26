@@ -326,7 +326,10 @@
     </label>
    </div>
    <div id="speechLab" hidden>
-    <div class="row"><h1>Sprechproben</h1><button type="button" id="sceneText" title="Beispiel mit fünf Stimmungen in das Textfeld übernehmen">Szenentext einsetzen</button></div>
+    <div class="row"><h1>Sprechproben</h1>
+     <button type="button" id="replyText" title="Kurze Ausrufe ab „Na gut“ ins Textfeld einsetzen">Na gut …</button>
+     <button type="button" id="sceneText" title="Beispiel mit fünf Stimmungen in das Textfeld übernehmen">Szenentext einsetzen</button>
+    </div>
     <div class="probeRow">
      <select id="example" aria-label="Gespeicherte Aufnahme"></select>
      <button type="button" id="listen">▶ Anhören</button>
@@ -372,7 +375,7 @@
    <textarea id="words" rows="2" required aria-label="Sprechtext" placeholder="Was soll der Avatar sagen?"></textarea>
    <div id="directionPanel" hidden>
     <div id="textGrip" tabindex="0" role="separator" aria-orientation="horizontal" aria-label="Texthöhe ändern" title="Höhe ziehen oder Pfeiltasten verwenden"></div>
-    <label class="probeRow" id="dramaRow" title="Zusätzliche Bewegung von Augen, Brauen und Stirn. 0 % zeigt die Grundmimik.">
+    <label class="probeRow" id="dramaRow" title="Mundwinkel, Lippen, Wangen, Augen, Brauen und Stirn. 0 % zeigt die Grundmimik.">
      Überzeichnung
      <input id="drama" type="range" min="0" max="160" step="5" value="100" aria-label="Überzeichnung der Mimik">
      <output id="dramaLevel" for="drama">100 %</output>
