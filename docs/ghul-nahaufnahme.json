@@ -1,0 +1,58 @@
+{
+ "text": "Das ist perfekt gesprochen. Wirklich? Hör mal genau hin!",
+ "frames": 84,
+ "idleFrames": 150,
+ "idle": true,
+ "freeze": true,
+ "seek": true,
+ "settled": true,
+ "sameMesh": true,
+ "delta": 0,
+ "protected": [
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "nape": [
+  5.364,
+  5.448
+ ],
+ "idleNape": [
+  2.804,
+  2.248
+ ],
+ "minArea": 0.738,
+ "maxArea": 1.219,
+ "brow": 8.94,
+ "forehead": 5.997,
+ "videoFrames": 234,
+ "contacts": {
+  "files": 30,
+  "closed": 167,
+  "touch": 126,
+  "matched": 113,
+  "hits": 86,
+  "shifted": 14
+ },
+ "lids": [
+  {
+   "open": 899,
+   "half": 494,
+   "almost": 0,
+   "closed": 0,
+   "reopened": 899
+  },
+  {
+   "open": 1010,
+   "half": 538,
+   "almost": 0,
+   "closed": 0,
+   "reopened": 1010
+  }
+ ],
+ "repeat": true,
+ "clock": true,
+ "error": 0
+}
