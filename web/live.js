@@ -7,22 +7,88 @@ const actingProfiles={
  mock:{name:'Spöttisch',left:3.5,right:.3,lid:.13,tilt:.025,nod:-.006,focus:.65,curl:.88,lift:8.5},
  curious:{name:'Interessiert',left:2.1,right:1.55,lid:0,tilt:-.032,nod:-.009,focus:.76,curl:0,lift:1.4},
  tired:{name:'Genervt',left:-1.1,right:-.7,lid:.30,tilt:.012,nod:.013,focus:.44,curl:0,lift:-2.3},
- threat:{name:'Bedrohlich',left:-2.3,right:-2,lid:.21,tilt:0,nod:.016,focus:1,curl:.32,lift:-1.5}
+ threat:{name:'Bedrohlich',left:-2.3,right:-2,lid:.21,tilt:0,nod:.016,focus:1,curl:.32,lift:-1.5},
+ joy:{name:'Fröhlich',left:1.55,right:2,lid:.14,tilt:.012,nod:-.006,focus:.68,curl:.24,lift:6},
+ shock:{name:'Überrascht',left:3.3,right:3.1,lid:0,tilt:-.007,nod:-.013,focus:1,curl:0,lift:.8},
+ sad:{name:'Traurig',left:.8,right:.6,lid:.21,tilt:.009,nod:.017,focus:.46,curl:0,lift:-4},
+ angry:{name:'Wütend',left:-2.2,right:-2.45,lid:.12,tilt:-.006,nod:.01,focus:1,curl:.25,lift:-2},
+ fear:{name:'Ängstlich',left:2.6,right:1.9,lid:0,tilt:.014,nod:-.008,focus:.88,curl:0,lift:-2}
 }
+const directions=new Map([['ruhig',null],['neutral',null],['freude','joy'],['angst','fear'],['wut','angry'],
+ ...Object.entries(actingProfiles).map(([id,p])=>[p.name.toLowerCase(),id])])
+// Deutsche Satzsignale. Mehrwortsignale vor Fragezeichen, kein Jubel bei „nicht froh“.
+const signals=[
+ ['threat',/vorsicht|drohe|achtung|stopp|warnung|wage|verschwinde|bereuen|letzte chance|pass auf|bleib stehen|warne dich|zu spät/],
+ ['fear',/angst|ängstlich|fürchte|unheimlich|gruselig|panik|erschrocken|hilfe|zittern/],
+ ['angry',/wütend|wut|sauer|zornig|hasse|verdammt|frechheit|unerhört|sch(luss jetzt|weig)|halt den mund/],
+ ['tired',/genug|genervt|nervt|schon wieder|endlich ruhe|reicht|immer dasselbe|lass mich|ruhe jetzt|müde/],
+ ['mock',/na klar|na toll|ach was|wie genial|genialer plan|bravo|wie lustig|ganz bestimmt|scherzkeks|haha/],
+ ['sad',/traurig|schade|tut mir leid|weine|vermiss\p{L}*|verloren|enttäuscht|einsam|unglücklich|leider|schrecklich/],
+ ['shock',/was zum|wie bitte|oh wow|wow|überrascht|unglaublich|unfassbar|meine güte|das gibt[’']?s doch nicht/],
+ ['joy',/freu(?:e|en|t|de|dig|st)?|fröhlich|froh|glücklich|wunderbar|fantastisch|geschafft|herrlich|hurra|juhu|danke|großartig|genial|toll|super|liebe|lachen|schön/],
+ ['doubt',/wirklich|ernsthaft|sicher|verdächtig|misstrau\p{L}*|seltsam|glaubst|zweifel\p{L}*|traue|komisch/],
+ ['curious',/interessant|erzähl\p{L}*|neugierig|zeig|warum|wieso|weshalb|wie genau|hör mal|spannend/]
+].map(([mode,re])=>[mode,new RegExp('(?<![\\p{L}\\p{N}])(?:'+re.source+')(?![\\p{L}\\p{N}])','gu')])
 function interpretLine(line){
  const text=line.toLowerCase()
- const rules=[
-  ['threat',/\b(?:vorsicht|drohe|achtung|stopp|warnung|wage|verschwinde|bereuen|letzte chance|pass auf|bleib stehen|warne dich|zu spät)\b/u],
-  ['tired',/\b(?:genug|genervt|nervt|schon wieder|endlich|reicht|immer dasselbe|lass mich|ruhe jetzt)\b/u],
-  ['mock',/\b(?:na klar|na toll|ach was|wie genial|genial|bravo|wie lustig|ganz bestimmt|scherzkeks)\b/u],
-  ['doubt',/\b(?:wirklich|ernsthaft|sicher|verdächtig|misstrau\w*|seltsam|glaubst|zweifel\w*|traue|komisch)\b/u],
-  ['curious',/\b(?:interessant|erzähl|neugierig|zeig|warum|wieso|weshalb|wie genau|hör mal|spannend)\b/u]
- ]
- for(const [mode,pattern] of rules){
-  const found=pattern.exec(text)
-  if(found)return {mode,offset:found.index}
+ for(const [mode,pattern] of signals){
+  for(const found of text.matchAll(pattern)){
+   if(/(?:nicht|kein(?:e|en)?|nie|ohne)(?: mehr| so| besonders)?\s+$/u.test(text.slice(0,found.index)))continue
+   return {mode,offset:found.index}
+  }
  }
- return {mode:text.includes('?')?'curious':null,offset:0}
+ const mode=/\?!|!\?/.test(text)?'shock':text.includes('?')?'curious':
+  /[😡🤬]/u.test(text)?'angry':/[😢😭💔]/u.test(text)?'sad':/[😂😊🥳❤️]/u.test(text)?'joy':null
+ return {mode,offset:0}
+}
+const wordPattern=/[\p{L}\p{N}]+/gu
+function directionScript(raw){
+ const lines=[]
+ // Gleiche Länge für die Offsets im Editor. Unbekannte Klammern bleiben Text.
+ const masked=raw.replace(/\b(?:z\.\s*b|d\.\s*h|u\.\s*a|bzw|dr|prof)\.|\.(?=\d)/giu,s=>s.replaceAll('.','·'))
+ let text='',last=0
+ for(const m of masked.matchAll(/[^\r\n.!?…]+(?:[.!?…]+[“”"»)]*)?/gu)){
+  const start=m.index+m[0].search(/\S|$/)
+  const end=m.index+m[0].length
+  const segment=raw.slice(start,end)
+  const tag=/^\[([^\]\n]+)\][ \t]*/u.exec(segment)
+  const key=tag?.[1].trim().toLowerCase()
+  const explicit=directions.has(key)
+  const body=start+(explicit?tag[0].length:0)
+  if(explicit){
+   text+=raw.slice(last,start)
+   last=body
+  }
+  const line=raw.slice(body,end)
+  if(!/[\p{L}\p{N}]/u.test(line))continue
+  const auto=interpretLine(line)
+  lines.push({start,body,line,explicit,mode:explicit?directions.get(key):auto.mode,
+   offset:explicit&&directions.get(key)!==auto.mode?0:auto.offset,auto:auto.mode})
+ }
+ return {lines,text:(text+raw.slice(last)).trim()}
+}
+// Die Sprechform kann Zahlen expandieren und Qwen mehrere Sätze bündeln.
+// Auf Wörter der gesamten Aufnahme abbilden, erst dann auf Abschnittszeiten.
+function directedWords(take,spoken){
+ const {lines}=directionScript(take.originalText??take.text??spoken)
+ const tokens=spoken.toLowerCase().match(wordPattern)||[]
+ let cursor=0
+ return lines.map(({line,mode,offset})=>{
+  const phrase=(germanSpeech(line,Infinity)?.spoken||line).toLowerCase().match(wordPattern)||[]
+  const anchor=line.slice(offset).toLowerCase().match(wordPattern)?.[0]
+  const index=Math.max(0,phrase.indexOf(anchor))
+  const begin=cursor
+  let target=begin+index
+  for(const [i,word] of phrase.entries()){
+   const next=tokens.slice(cursor,cursor+10).indexOf(word)
+   if(next<0)continue
+   cursor+=next
+   if(i===index)target=cursor
+   cursor++
+  }
+  if(cursor===begin)cursor+=phrase.length
+  return {mode,index:Math.min(target,cursor-1)}
+ })
 }
 const actingCache=new WeakMap()
 function actingCues(take){
@@ -31,23 +97,22 @@ function actingCues(take){
  if(saved&&saved.refs.length===sections.length&&sections.every((s,i)=>s.marks===saved.refs[i]))return saved.cues
  const spoken=take.form?.spoken||take.text||''
  const parts=take.sections?speechParts(spoken,['klar','hoch'].includes(take.style)?130:75):[spoken]
- const cues=[]
+ const cues=[],targets=saved?.targets??directedWords(take,spoken)
+ let base=0,n=0
  for(const [i,s] of sections.entries()){
   const part=s.part??parts[i]
-  if(!part||!s.marks?.length)continue
-  const times=s.marks.filter(m=>m[1]==='|').map(m=>m[0])
-  const words=[...part.matchAll(/[\p{L}\p{N}]+/gu)]
-  const at=index=>(s.start||0)+(times[Math.floor(index*times.length/words.length)]??0)
-  for(const sentence of part.matchAll(/[^.!?…]+[.!?…]*/gu)){
-   const line=sentence[0]
-   const {mode,offset}=interpretLine(line)
-   const index=words.findIndex(w=>w.index>=sentence.index+offset)
-   if(index<0||words[index].index>=sentence.index+line.length)continue
-   const word=words[index][0]
-   cues.push({mode,word,at:at(index),peak:at(index)+.19})
+  if(!part)continue
+  const times=s.marks?.filter(m=>m[1]==='|').map(m=>m[0])||[]
+  const words=part.match(wordPattern)||[]
+  while(n<targets.length&&targets[n].index<base+words.length){
+   const {mode,index}=targets[n++]
+   if(!times.length||index<base)continue
+   const at=(s.start||0)+times[Math.floor((index-base)*times.length/words.length)]
+   cues.push({mode,word:words[index-base],at,peak:at+.19})
   }
+  base+=words.length
  }
- actingCache.set(take,{refs:sections.map(s=>s.marks),cues})
+ actingCache.set(take,{refs:sections.map(s=>s.marks),cues,targets})
  return cues
 }
 function act(face,t,eyeTime,take,choice,eyes){

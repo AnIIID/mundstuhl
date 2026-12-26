@@ -6,7 +6,7 @@
 <title>Mundstuhl · Ghul</title>
 <script type="importmap">{"imports":{"three":"/_tools/humanoit/node_modules/three/build/three.module.js","three/addons/":"/_tools/humanoit/node_modules/three/examples/jsm/"}}</script>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='8'%20fill='%23c0f582'/%3E%3Cpath%20fill='%23141716'%20d='M2%2014Q12%205%2016%2010Q20%205%2030%2014C24%2030%208%2030%202%2014Z'/%3E%3Cpath%20fill='%23fffbee'%20d='M7%2013L13%2012L11%2020ZM19%2012L25%2013L21%2020Z'/%3E%3Cpath%20fill='%23ff7868'%20d='M10%2022Q16%2017%2022%2022Q16%2026%2010%2022'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="studio.css?v=37">
+<link rel="stylesheet" href="studio.css?v=38">
 </head>
 <body>
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -370,6 +370,14 @@
    </div>
    <div id="writing"><label for="words">Sprechtext</label><output id="count"></output></div>
    <textarea id="words" rows="2" required aria-label="Sprechtext" placeholder="Was soll der Avatar sagen?"></textarea>
+   <div id="directionPanel" hidden>
+    <div id="textGrip" tabindex="0" role="separator" aria-orientation="horizontal" aria-label="Texthöhe ändern" title="Höhe ziehen oder Pfeiltasten verwenden"></div>
+    <details id="directionBox">
+     <summary><span>Emotionen</span><output id="detected"></output></summary>
+     <small id="directionHint"></small>
+     <div id="directions"></div>
+    </details>
+   </div>
    <button type="button" id="align" hidden title="Eingegebenen Text am Videoton ausrichten">Text zuordnen</button>
    <div id="sendRow"><small>Umschalt + Enter für einen Absatz</small>
    <button id="generate" class="primary" type="submit" disabled title="Enter zum Abschicken, Umschalt + Enter für eine neue Zeile"><svg><use href="#send"/></svg><span>Abschicken</span></button></div>
@@ -506,10 +514,10 @@ document.write('<script src="../daten/'+(studioMode?'lautabgleich':'lautpaare')+
 <script src="schaedel.js?v=15"></script>
 <script src="kopf.js?v=40"></script>
 <script src="spur.js?v=21"></script>
-<script src="live.js?v=5"></script>
+<script src="live.js?v=6"></script>
 <script src="../daten/lautzeiten.js"></script>
 <script src="qwen.js?v=29"></script>
-<script>if(probeMode)document.write('<script src="sprechprobe.js?v=13"><\/script>')</script>
-<script src="studio.js?v=49"></script>
+<script>if(probeMode)document.write('<script src="sprechprobe.js?v=14"><\/script>')</script>
+<script src="studio.js?v=50"></script>
 </body>
 </html>

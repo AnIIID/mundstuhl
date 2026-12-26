@@ -85,6 +85,7 @@ function selectAvatar(value,vault=false,female=false){
  $('#meshToggle').disabled=value
  avatarIndex=next
  $('#expressionRow').hidden=studioMode||next!==0
+ refreshDirections()
  isNora=value
  $('#v2Toggle').disabled=next!==0
  $('#skinOption').hidden=isNora||skinV2Active
@@ -373,8 +374,72 @@ const speechBreath=$('#speechBreath'),breathState=$('#breathState')
 speechBreath.onchange=()=>paint()
 const ripple=$('#ripple'),mood=$('#mood'),actingLabel=$('#actingLabel')
 for(const [id,profile] of Object.entries(actingProfiles))mood.add(new Option(profile.name,id))
+function configureDirections(){
+ const grip=$('#textGrip')
+ function height(px){
+  const max=Math.max(180,Math.round(innerHeight*.75))
+  const value=clamp(Math.round(px),64,max)
+  words.style.height=value+'px'
+  grip.setAttribute('aria-valuenow',value)
+  grip.setAttribute('aria-valuemin',64)
+  grip.setAttribute('aria-valuemax',max)
+ }
+ height(probeMode?(innerWidth<=700?84:132):words.offsetHeight||130)
+ grip.onpointerdown=e=>{
+  if(e.button!==0)return
+  e.preventDefault()
+  const origin=e.clientY-words.offsetHeight
+  grip.setPointerCapture(e.pointerId)
+  grip.onpointermove=event=>height(event.clientY-origin)
+ }
+ grip.onlostpointercapture=()=>{grip.onpointermove=null}
+ grip.onkeydown=e=>{
+  if(!['ArrowUp','ArrowDown'].includes(e.key))return
+  e.preventDefault()
+  height(words.offsetHeight+(e.key==='ArrowDown'?28:-28))
+ }
+ words.addEventListener('input',refreshDirections)
+ $('#directionBox').ontoggle=refreshDirections
+}
+function refreshDirections(){
+ const panel=$('#directionPanel')
+ panel.hidden=studioMode
+ if(studioMode)return
+ const box=$('#directionBox')
+ box.hidden=avatarIndex!==0
+ if(box.hidden)return
+ const {lines}=directionScript(words.value)
+ const name=id=>actingProfiles[id]?.name||'Ruhig'
+ const summary=lines.slice(0,2).map(row=>name(row.mode)).join('  ·  ')
+ $('#detected').value=(summary||'Text einfügen')+(lines.length>2?'  +'+(lines.length-2):'')
+ if(!box.open)return
+ $('#directionHint').textContent=!ghoulActing()?'Für die Satzregie „Ghul · Wachsam“ wählen.':
+  mood.value!=='auto'?'Die globale Mimik übersteuert die Satzregie. Wähle „Automatisch · Text“.':
+  'Pro Satz automatisch erkannt. Deine Wahl steht als stumme Anweisung im Text, etwa [wütend].'
+ const list=$('#directions')
+ list.replaceChildren()
+ for(const [i,row] of lines.entries()){
+  const label=document.createElement('label'),snippet=document.createElement('span')
+  snippet.textContent=(i+1)+' · '+row.line
+  snippet.title=row.line
+  const select=document.createElement('select')
+  select.setAttribute('aria-label','Emotion für Satz '+(i+1))
+  select.add(new Option('Auto · '+name(row.auto),'auto'))
+  for(const id of ['neutral',...Object.keys(actingProfiles)])select.add(new Option(name(id),id))
+  select.value=row.explicit?row.mode??'neutral':'auto'
+  select.onchange=()=>{
+   const tag=select.value==='auto'?'':'['+name(select.value).toLowerCase()+'] '
+   words.setRangeText(tag,row.start,row.body,'preserve')
+   words.dispatchEvent(new Event('input',{bubbles:true}))
+   list.children[i]?.querySelector('select').focus({preventScroll:true})
+  }
+  label.append(snippet,select)
+  list.append(label)
+ }
+}
 function updateFaceControls(){
  const enabled=ghoulActing()
+ refreshDirections()
  $('#breathRow').hidden=expression.value!=='alive'
  $('#moodRow').hidden=!enabled
  $('#moodInfo').hidden=!enabled||mood.value==='off'
@@ -1019,7 +1084,8 @@ $('form').onsubmit=e=>{
  e.preventDefault()
  const originalText=words.value.trim()
  if(!originalText)return words.focus()
- let text=originalText
+ let text=studioMode?originalText:directionScript(originalText).text
+ if(!text)return notice('Ergänze nach der Regieanweisung noch einen Sprechtext.',true)
  if(!render)return
  const sent=skinLabActive||!studioMode?performance.now():null
  if(skinLabActive&&normalizeDE.checked){
@@ -1222,6 +1288,7 @@ function configureModes(){
  $('#words').placeholder='Was soll der Ghul sagen?'
  const count=()=>$('#count').textContent=words.value.length.toLocaleString('de-DE')+' Zeichen'
  words.addEventListener('input',count)
+ configureDirections()
  count()
 }
 async function init(){

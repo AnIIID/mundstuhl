@@ -90,7 +90,7 @@ async function saveTrial(take){
   store.transaction.oncomplete=resolve
   store.transaction.onabort=()=>reject(store.transaction.error)
  })
- store.add({samples,sections,text,style,spoken,voice,piper:take.piper},key)
+ store.add({samples,sections,text,originalText:take.originalText,style,spoken,voice,piper:take.piper},key)
  await complete
  const option=new Option(label,key)
  $('#ownTrials').prepend(option)
@@ -117,7 +117,7 @@ function setupProbes(){
  $('#zoom').click()
  const example=$('#example'),style=$('#voiceStyle'),hint=$('#archiveHint')
  // Eingabe, Stimme und Aktion auch auf kleinen Bildschirmen zusammenhalten.
- $('#speaker').after(style.closest('.probeRow'),$('#writing'),words,$('#sendRow'),$('#speechLab'))
+ $('#speaker').after(style.closest('.probeRow'),$('#writing'),words,$('#directionPanel'),$('#sendRow'),$('#speechLab'))
  const group=document.createElement('optgroup')
  group.label='Projektaufnahmen'
  for(const [key,title] of Object.entries(examples))group.append(new Option(title,key))
@@ -194,7 +194,7 @@ function setupProbes(){
  }
  $('#restart').onclick=replay
  words.addEventListener('input',()=>{
-  if(words.value!==active?.text){
+  if(words.value!==(active?.originalText??active?.text)){
    probeSequence++
    $('#voiceStyle option[value=neu]').disabled=false
    hint.textContent='„Neu sprechen“ speichert diesen Text im Browser.'
@@ -216,7 +216,7 @@ function setupProbes(){
   if(preset&&!comparison&&!middle&&style.value==='neu')style.value='klar'
   const variant=style.value
   const draft=words.value
-  const keepDraft=autoplay&&draft!==active?.text
+  const keepDraft=autoplay&&draft!==(active?.originalText??active?.text)
   const url='/ergebnis/vergleich/ghul-'+key+(comparison||variant==='original'?'':'-'+variant)
   hint.textContent='Aufnahme laden …'
   try{
@@ -243,7 +243,7 @@ function setupProbes(){
    for(const s of sections)s.cues=[[s.duration,'X']]
    const piper=trial.piper??true
    const take=liveTrack(spoken,{name:trial.voice||'Piper · Thorsten'})
-   activate({...take,media:player,form:{spoken},text,sections,piper,qwen:true,style:trial.style})
+   activate({...take,media:player,form:{spoken},text,originalText:trial.originalText,sections,piper,qwen:true,style:trial.style})
    offerFit(active)
    loaded={key,player,variant:style.value}
    if(keepDraft)words.value=draft
@@ -291,7 +291,7 @@ function setupProbes(){
    if(active===source&&seq===probeSequence){
     const draft=words.value
     await load(false)
-    if(seq+1===probeSequence&&draft!==source.text){
+    if(seq+1===probeSequence&&draft!==(source.originalText??source.text)){
      words.value=draft
      words.dispatchEvent(new Event('input'))
     }
@@ -302,18 +302,19 @@ function setupProbes(){
  }
  example.onchange=()=>load(false)
  style.onchange=()=>{
-  if(Object.hasOwn(examples,example.value)&&words.value===active?.text)load(false)
+  if(Object.hasOwn(examples,example.value)&&words.value===(active?.originalText??active?.text))load(false)
   else hint.textContent='Mit „Neu sprechen“ eine weitere Fassung erzeugen.'
  }
  // Bei derselben Probe die laufende Atembewegung in den Einsatz mitnehmen.
  $('#listen').onclick=()=>{
   if(loaded&&loaded.player===media&&loaded.key===example.value&&loaded.variant===style.value&&
-     active.text===words.value&&idleClock!=null)return replay()
+     (active.originalText??active.text)===words.value&&idleClock!=null)return replay()
   return load(true)
  }
  $('#stop').addEventListener('click',()=>{probeSequence++;hint.textContent='Gestoppt'})
  const sample=new URLSearchParams(location.search).get('stelle')
- const first=new Map([['haar','accent'],['mimik','accent'],['blick','blink'],['skelett','A'],['biss','A'],['zahn','F'],['offen','A'],['druck','P']]).get(sample)
+ const first=new Map([['regie','accent'],['haar','accent'],['mimik','accent'],['blick','blink'],['skelett','A'],['biss','A'],['zahn','F'],['offen','A'],['druck','P']]).get(sample)
+ if(sample==='regie')$('#directionBox').open=true
  if(sample==='skelett'&&!layers.rig)$('#skeleton').click()
  if(sample==='sch')example.value='sch-ryan'
  if(sample==='nah')example.value='frage'
