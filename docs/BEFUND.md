@@ -331,3 +331,34 @@ Bei fixiertem Kopf wurde der Blick zwischen −0,9 und +0,9 gewechselt. Gezählt
 - Vorversuch unter `D:\Projekte\mundstuhl\ergebnis\vergleich\ghul-biss-ohne-lippenzug.png`. Oben ruhig, unten Seitenschub ohne zusätzlichen Lippenzug bei 166, 922 und 2.880 ms.
 - `D:\Projekte\mundstuhl\tests\anker-augen.mjs` prüft Lidseiten, Anker, Zeitregler und Speicherung. Bei Nora lag das alte Klickziel auf f15. Die Gegenprobe setzt f7 auf freie Haut. Beide Figuren bestanden.
 - `D:\Projekte\mundstuhl\tests\konversation.mjs` mit Piper, 2.024 Zeichen, 45 Teile, 109,48 s. Streaming, Zeitmarken, Unterbrechen und Ersetzen bestanden. Qwen wurde in dieser Runde nicht geprüft.
+
+## Ghul · Nachlauf und Mimik
+
+Im Sprachlabor öffnet die Stelle „mimik“ die gespeicherte Probe „Frage und Pause“ bei „Wirklich?“. „Zum Akzent“ springt weiter zu „Hör mal“. „Szenentext einsetzen“ füllt das Eingabefeld mit sechs Sätzen, „Neu sprechen“ erzeugt die Aufnahme. Im Ausdruck „Ghul · Schiefer Biss“ lassen sich zwei Einflüsse getrennt vergleichen.
+
+- Nachlauf von 0 bis 160 Prozent, voreingestellt auf 100. E und F mit Lautzeiten treiben die Haut über Änderungen der Öffnung, Kieferdrehung und Rundung an. F überträgt zusätzlich die Wölbung durch den modellierten Munddruck. Gedämpfte Schwinger mit 200 Hz, ortsfeste Gewichte im Porträt. Keine direkte Übertragung der akustischen Frequenzen. Hautbewegung und Strömung sind künstlerisch angenähert.
+- Mimik automatisch, aus oder manuell. Deutsche Wortmuster und Fragezeichen steuern fünf Haltungen. Pro Satz erhält ein Wort einen Akzent mit einem Höhepunkt 190 ms nach dem geschätzten Wortbeginn. Bei abweichender Zahl der Wortmarken wird proportional zugeordnet. Neue Aufnahmen behalten den Abschnittstext. Ein kurzer Vorlauf ist möglich, wenn der nächste Teil bereits vorliegt. Das Verfahren kann Kontext, Verneinung und Ironie verfehlen. Die Stimme bleibt unverändert.
+- Fixierung reduziert spontane Blickwechsel und die folgende Kopfbewegung. Die Kamera behält Vorrang. Beim genervten Akzent kann das Lid 108 ms geschlossen bleiben. Zusätzliche langsame Lidschläge liegen mindestens 3,2 s auseinander. Die vorhandenen spontanen Lidschläge bleiben erhalten.
+
+### Bewegung am Netz
+
+„Lippenschluss · Deutlich“, F mit ausgeschalteter Stimmung. Die ersten 1,1 s mit 10 ms Schrittweite zweimal zur gleichen Medienzeit abgetastet. Je ein Hautknoten pro Region, größte 2D-Distanz zwischen 0 und 100 Prozent Nachlauf in Porträtpixeln.
+
+| Region | Versuch 1 | Versuch 2 |
+|---|---:|---:|
+| Untere Wange | 2,831 | 2,738 |
+| Obere Wange | 2,323 | 2,170 |
+| Nasenrand | 1,246 | 1,190 |
+| Kinn | 1,851 | 1,851 |
+| Auge und Lippenmitte | je 0 | je 0 |
+
+Das Maximum der Kreuzkorrelation der vertikalen Differenzen zwischen oberer und unterer Wange lag zuerst bei 10 ms, nach zusätzlicher Verzögerung und schwächerer Feder bei 30 ms. Im Ruhefenster von 590 bis 650 ms blieb der vertikale Zusatzweg der unteren Wange unter 0,05 px. Die zweite Fassung verstärkt beim Spott auch den einseitigen Zug am Mundwinkel. Das sind Beobachtungen an der Figur. Es gibt keinen physiologischen Sollwert aus diesem Versuch.
+
+### Kontrollen und Wiedergabe
+
+- Automatik mit 100 Prozent Nachlauf über 30 Projektproben. 167/167 M/B/P-Verschlüsse und 126/126 F/W-Kontakte im WebGL-Netz. An den unabhängigen CTC-Marken 86/113, um 180 ms versetzt 14/113. Die bisherige Trefferquote bleibt erhalten.
+- „Lippenschluss“ und „Ü, Ö und F“ mit 160 Prozent. In allen fünf einzeln eingestellten Haltungen jeweils 15 Verschlüsse und sieben Zahnkontakte ohne Ausfall. Beim Rücksprung zum Akzent kamen dieselben Netzwerte zurück. Wechsel der Stimmung behielt Ton und Zeit.
+- Der langsame Lidschlag schloss im Szenentest beide Lider. Bei der separaten Gegenprobe mit fixiertem Kopf veränderte ein Blickwechsel bei 99,9 und 100 Prozent Lidschluss auf beiden Seiten null Pixel. Die höchste kombinierte Winkelgeschwindigkeit der Szenenprobe betrug 6,33°/s, die stärkste seitliche Neigung 1,83°. Piper kann die Zeiten bei jeder Synthese leicht ändern.
+- Die Konversation bestand mit 2.024 Zeichen, 45 Teilen, 109,554 s, Unterbrechung und Ersetzen sowie Layouts von 320 bis 1.440 px. Geprüft mit Piper. Qwen und Systemstimmen wurden hier nicht eigens abgehört.
+- Wiederholung mit `D:\Projekte\mundstuhl\tests\ghul-mimik.mjs` im isolierten Browser wie bei den bisherigen Gesichtsprüfungen. MUNDSTUHL_MIMIK_VIDEO=1 exportiert zusätzlich den direkten Vergleich mit gemeinsamem Ton unter `D:\Projekte\mundstuhl\ergebnis\vergleich\ghul-mimik-szene.mp4`. 189 Bilder bei 25 Hz, 1.200 × 720, AAC-Ton. Links schiefer Biss ohne Nachlauf und Stimmung, rechts 100 Prozent und Automatik.
+- Erste Fassung unter `D:\Projekte\mundstuhl\docs\ghul-mimik-v1.json` und `D:\Projekte\mundstuhl\ergebnis\vergleich\ghul-mimik-v1.png`. Zweite Fassung unter `D:\Projekte\mundstuhl\docs\ghul-mimik.json` und `D:\Projekte\mundstuhl\ergebnis\vergleich\ghul-mimik.png`.
