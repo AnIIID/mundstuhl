@@ -1,0 +1,169 @@
+{
+ "390": {
+  "h": 84,
+  "overflow": 0,
+  "button": 730.875,
+  "big": 144,
+  "small": 70
+ },
+ "1344": {
+  "h": 132,
+  "overflow": 0,
+  "button": 479.59375,
+  "big": 192,
+  "small": 118
+ },
+ "eyes": [
+  {
+   "id": "reluctant",
+   "open": 1255,
+   "closed": 0
+  },
+  {
+   "id": "doubt",
+   "open": 1195,
+   "closed": 0
+  },
+  {
+   "id": "mock",
+   "open": 1417,
+   "closed": 0
+  },
+  {
+   "id": "curious",
+   "open": 2288,
+   "closed": 0
+  },
+  {
+   "id": "tired",
+   "open": 1064,
+   "closed": 0
+  },
+  {
+   "id": "threat",
+   "open": 1221,
+   "closed": 0
+  },
+  {
+   "id": "joy",
+   "open": 1192,
+   "closed": 0
+  },
+  {
+   "id": "shock",
+   "open": 2398,
+   "closed": 0
+  },
+  {
+   "id": "sad",
+   "open": 1526,
+   "closed": 0
+  },
+  {
+   "id": "angry",
+   "open": 1829,
+   "closed": 0
+  },
+  {
+   "id": "fear",
+   "open": 2348,
+   "closed": 0
+  }
+ ],
+ "repeat": true,
+ "instant": {
+  "override": "Wütend · „Wirklich“",
+  "restore": "Misstrauisch · „Wirklich“",
+  "still": true
+ },
+ "examples": [
+  null,
+  null,
+  "fear",
+  "mock",
+  "threat",
+  "tired",
+  "curious",
+  null
+ ],
+ "detected": [
+  "Auto · Misstrauisch",
+  "Auto · Überrascht",
+  "Wütend",
+  "Auto · Traurig",
+  "Auto · Fröhlich"
+ ],
+ "live": {
+  "name": "Piper · Thorsten",
+  "spoken": "Wirklich? Wow, das ist unglaublich! Jetzt hör mir zu! Das tut mir leid. Wir haben es geschafft!",
+  "cues": [
+   {
+    "mode": "doubt",
+    "word": "Wirklich",
+    "at": 0,
+    "peak": 0.19,
+    "short": true
+   },
+   {
+    "mode": "shock",
+    "word": "Wow",
+    "at": 0.7838125,
+    "peak": 0.9738125,
+    "short": false
+   },
+   {
+    "mode": "angry",
+    "word": "Jetzt",
+    "at": 2.6411875,
+    "peak": 2.8311875,
+    "short": false
+   },
+   {
+    "mode": "sad",
+    "word": "tut",
+    "at": 3.8958749999999998,
+    "peak": 4.085875,
+    "short": false
+   },
+   {
+    "mode": "joy",
+    "word": "geschafft",
+    "at": 5.3179375,
+    "peak": 5.507937500000001,
+    "short": false
+   }
+  ],
+  "silent": true
+ },
+ "transition": {
+  "at": 0.9738125,
+  "oldOpen": 3.3411721628532645,
+  "open": 6,
+  "blink": 0
+ },
+ "replay": true,
+ "contacts": {
+  "files": 30,
+  "closed": 167,
+  "touch": 126,
+  "matched": 113,
+  "hits": 86,
+  "shifted": 14
+ },
+ "lids": [
+  {
+   "open": 899,
+   "half": 494,
+   "almost": 0,
+   "closed": 0,
+   "reopened": 899
+  },
+  {
+   "open": 1010,
+   "half": 538,
+   "almost": 0,
+   "closed": 0,
+   "reopened": 1010
+  }
+ ]
+}

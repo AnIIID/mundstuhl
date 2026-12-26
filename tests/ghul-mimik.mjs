@@ -35,7 +35,7 @@ export default async ({cdp,goto,sleep,eval:ev})=>{
  return report
 }
 
-async function compare(){
+export async function compare(maximum=false){
  const canvas=$('#face'),gl=canvas.getContext('webgl2')
  const sheet=document.createElement('canvas'),pen=sheet.getContext('2d')
  sheet.width=1170;sheet.height=10+471*Math.ceil((1+Object.keys(actingProfiles).length)/3)
@@ -96,8 +96,9 @@ async function compare(){
  const correlation=d=>rows.slice(10,-10).reduce((s,r,i)=>s+r.low*rows[i+10+d].high,0)
  report.lagMs=lag.sort((a,b)=>correlation(b)-correlation(a))[0]*10
  report.rest=round(Math.max(...rows.slice(59,66).map(r=>Math.abs(r.low))))
- // Die fünf Regievarianten am identischen Ton und maximalem Nachlauf.
+ // Alle Regievarianten am identischen Ton und maximalem Nachlauf.
  report.forced={}
+ if(maximum)drama.value=160
  ripple.value=160
  for(const id of ['kontakt','umlaut']){
   $('#example').value=id
@@ -131,6 +132,7 @@ async function compare(){
   }
  }
  ripple.value=100
+ if(maximum)drama.value=100
  select('auto')
  $('#sceneText').click()
  const text=words.value
