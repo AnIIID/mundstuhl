@@ -424,7 +424,8 @@ function refreshDirections(){
  }
  const name=id=>actingProfiles[id]?.name||'Ruhig'
  const summary=lines.slice(0,2).map(row=>name(row.mode)).join('  ·  ')
- $('#detected').value=(summary||'Text einfügen')+(lines.length>2?'  +'+(lines.length-2):'')
+ $('#detected').value=mood.value==='auto'?(summary||'Text einfügen')+(lines.length>2?'  +'+(lines.length-2):''):
+  mood.value==='off'?'Ohne Stimmung':'Fest · '+name(mood.value)
  if(!box.open)return
  $('#directionHint').textContent=!ghoulActing()?'Für die Satzregie „Ghul · Wachsam“ wählen.':
   mood.value!=='auto'?'Die globale Mimik übersteuert die Satzregie. Wähle „Automatisch · Text“.':
@@ -545,7 +546,7 @@ function watchful(t,clock){
  // Beim ersten Ton die letzte Haltung kurz lösen. Ein manueller
  // Zeitsprung bleibt dagegen immer auf der reinen Medienuhr.
  if(entryPose&&clock<.62){
-  const carry=1-ease(clock/(f.accent?.strength ? .19 : .62))
+  const carry=1-ease(clock/(actingCues(active)[0]?.short ? .19 : .62))
   for(const key of ['yaw','pitch','roll','brow','knit','blink','lookX','lookY','lift']){
    f[key]+=carry*(entryPose[key]-f[key])
   }
@@ -675,6 +676,16 @@ function driveLips(section,local,p,t){
 // Der Ghul zieht das Kinn zur linken Bildseite und hält dort den
 // Mundwinkel höher. Der Lippenspalt und die Zahnkontakte bleiben vorgegeben.
 function ghoulJaw(p,section,t,drive){
+ // Staunen verstärkt nur eine bereits offene Artikulation. Ein
+ // Verschluss oder Zahnkontakt hat Vorrang, auch bei maximaler Mimik.
+ if(p.gasp){
+  const stretch=p.gasp*clamp((p.gap-1)/5)*(1-(p.labiodental||0))
+  const more=Math.min(24-p.gap,stretch*p.gap)
+  p.gap+=more
+  if(p.flank!=null)p.flank+=more*.8
+  p.sourceAngle+=more*.007*drive
+  p.round=clamp(p.round+stretch*.55)
+ }
  const edge=clamp(((section?.duration??Infinity)-t)/.16)
  const pull=(p.jawPull??clamp(p.gap/16))*edge*edge*(3-2*edge)*drive
  const open=clamp((p.gap-3)/10)*(1-(p.labiodental||0))
@@ -683,7 +694,12 @@ function ghoulJaw(p,section,t,drive){
  p.tilt+=1.55*pull*settings.tilt
  p.snarl=clamp(1.6*pull+(p.curl||0))*open*settings.tilt
  p.smirk=(p.lift||0)*settings.tilt
- if(p.mouthAct)p.mouthAct=p.mouthAct.map(x=>x*settings.tilt)
+ if(p.mouthAct){
+  // Bei großem Spalt sind die Wangen gespannt. Ein weiteres Senken
+  // der Ecken würde die Zahnkante dreieckig freilegen.
+  const stretch=clamp(p.gap/12)
+  p.mouthAct=p.mouthAct.map((x,i)=>x*settings.tilt*(i<2&&x<0?1-.53*stretch:1))
+ }
  if(p.curl)p.jawSide=Math.max(-6.6*drive,p.jawSide-2.5*p.curl*drive)
 }
 function paint(t=media?.currentTime||0,eyeTime=t){

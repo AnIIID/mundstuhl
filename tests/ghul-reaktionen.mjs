@@ -3,7 +3,7 @@ import {writeFileSync} from 'node:fs'
 import {movie,compare} from './ghul-mimik.mjs'
 
 export default async ({cdp,goto,sleep,eval:ev})=>{
- const name=process.env.MUNDSTUHL_REAKTION_NAME||'ghul-reaktionen'
+ const name=process.env.MUNDSTUHL_REAKTION_NAME||'ghul-kurzreaktionen'
  const base=process.env.MUNDSTUHL_URL||'http://127.0.0.1:8766/'
  await cdp('Page.addScriptToEvaluateOnNewDocument',{source:"Object.defineProperty(window,'localStorage',{value:sessionStorage});"+
   "const startAudio=AudioBufferSourceNode.prototype.start;AudioBufferSourceNode.prototype.start=function(...args){if(this.context instanceof AudioContext)this.disconnect();startAudio.apply(this,args)}"})
@@ -24,6 +24,8 @@ export default async ({cdp,goto,sleep,eval:ev})=>{
  assert.ok(report.early>report.late+4&&report.late<0)
  assert.ok(report.atZero&&report.same)
  if(process.env.MUNDSTUHL_REAKTION_VIDEO==='1')report.frames=await movie(run,pair,name)
+ report.single=await run(single)
+ assert.ok(report.single.every(s=>s.peak>0&&s.peak<s.duration&&s.mode===s.label))
  await load('mimik')
  const {forced}=await run(compare,'true')
  report.forced=forced
@@ -50,7 +52,7 @@ async function reactions(){
  jump(0)
  const player=media
  mood.value='threat';mood.onchange()
- const atZero=watchful(0,0).mouthAct?.[0]<-7&&watchful(0,0).blink>.1
+ const atZero=watchful(0,0).mouthAct?.[0]<-7&&watchful(0,0).blink>.1&&$('#detected').value==='Fest · Bedrohlich'
  draw(0,'Bedrohlich   /   0:00',0)
  const same=media===player&&media.currentTime===0
  mood.value='auto';mood.onchange()
@@ -62,7 +64,25 @@ async function reactions(){
  const first=cues[0],earlyTime=first.at+.14
  const early=watchful(earlyTime,earlyTime).mouthAct[0],late=watchful(first.peak,first.peak).mouthAct[0]
  for(const [i,c] of cues.entries())draw(i+1,actingProfiles[c.mode]?.name+'   /   '+c.word,c.peak)
+ const edited=directionScript('Na gut [fröhlich] dann machen wir das.')
+ if(edited.lines[1]?.mode!=='joy'||edited.text!=='Na gut dann machen wir das.')throw Error('Regie nach Na gut')
  return {sheet:sheet.toDataURL(),text,modes,atZero,same,expected,cues,early,late}
+}
+
+async function single(){
+ const rows=[]
+ for(const [text,mode] of [['Na gut.','reluctant'],['Na gut?','doubt'],['Na gut, dann freue ich mich.','reluctant']]){
+  words.value=text
+  words.dispatchEvent(new Event('input'))
+  await speakQwen(text,'piper',true,null,text,'klar')
+  jump(0)
+  const cues=actingCues(active),{peak}=cues[0]
+  $('#accentFrame').click()
+  if(media.currentTime!==peak||!actingLabel.value.includes(actingProfiles[mode].name))throw Error('Akzent fehlt bei '+text)
+  if(text.includes(',')&&cues[1]?.mode!=='joy')throw Error('Folgesatz fehlt')
+  rows.push({text,mode,label:cues[0].mode,peak,duration:media.duration})
+ }
+ return rows
 }
 
 function pair(first,end){

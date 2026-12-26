@@ -1253,7 +1253,7 @@ async function createHead(canvas,overlay){
     const [left,right,spread,press,cheekPull]=p.mouthAct
     const x=Math.abs(v.u-562),y=v.localY,side=v.left?-1:1
     const lift=v.left?left:right
-    const corner=smooth(x/64)*bell((x-65)/51,y/60)
+    const corner=smooth(x/73)*bell((x-72)/66,y/61)
     const lip=smooth((81-x)/36)*bell(0,y/27)
     const {low,high,nose,chin}=v.pads
     v.tx+=side*spread*(corner+.36*low)
