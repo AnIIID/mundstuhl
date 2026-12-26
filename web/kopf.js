@@ -1,4 +1,4 @@
-// Vier gedämpfte Biegemoden. Die Antwort auf jede Bewegung des Ansatzes
+// Vier oder acht gedämpfte Biegemoden. Die Antwort auf jede Bewegung des Ansatzes
 // klingt in einer Sekunde ab. Diskrete Sprungantwort statt Zustand pro Frame.
 function hairMotion(t,pose,air,fine=false){
  const dt=.04,history=[]
@@ -58,16 +58,16 @@ function makeFlyaways(gl,fine=false){
  // Kurze Gegenbögen am Ohr, auslaufende Nackenlocken und feine
  // Deckhaare. Erste Punkte auf der Haarseite, nie auf der Ohrmuschel.
  if(fine)guides.push(
-  [4,317,437,292,488,353,485,318,533],
+  [4,304,432,286,479,344,490,318,533],
   [4,323,485,350,527,308,534,354,560],
   [4,365,520,332,540,393,543,345,579],
-  [4,306,380,274,446,334,442,307,498],
+  [4,302,380,268,446,312,442,307,498],
   [4,376,507,392,536,354,544,378,566],
   [5,765,502,826,523,762,551,789,582],
-  [5,795,432,824,468,782,500,827,544],
-  [5,794,391,857,461,764,526,805,559],
+  [5,817,430,832,468,782,500,827,544],
+  [5,814,391,857,461,764,526,805,559],
   [5,745,508,770,529,742,541,730,563],
-  [5,789,471,786,520,831,509,799,571],
+  [5,808,468,786,520,831,509,799,571],
   [6,389,200,336,216,361,272,279,309],
   [6,343,280,280,330,359,339,314,391],
   [6,376,286,395,324,317,338,369,394],
@@ -826,7 +826,7 @@ async function createHead(canvas,overlay){
   // Sanfter Übergang vor dem Jackenkragen, der Ohrknorpel bleibt frei.
   if(y>425&&y<590&&d>145&&d<315){
    const below=smooth((y-(left?510:492))/33)
-   const outside=smooth((d-(left?242:235))/32)*smooth((y-425)/46)
+   const outside=smooth((d-256)/26)*smooth((y-425)/46)
    const edge=smooth((d-(left?166:161))/32)*smooth((315-d)/55)
    const w=Math.max(below,outside)*edge*smooth((590-y)/32)
    if(w)nape.push({point,mode:left?4:5,w})
@@ -1268,9 +1268,11 @@ async function createHead(canvas,overlay){
    for(const {point:v,side,loose,bang,crest} of locks){
     const a=p.hair[side],b=p.hair[2],c=p.hair[3]
     if(p.fineHair){
+     const earGuard=1-smooth((v.v-350)/32)*(1-smooth((v.v-476)/32))*
+      (1-smooth((Math.abs(v.u-557)-256)/20))
      const short=p.hair[6+side]
-     const fringe=loose*.56*smooth((454-v.v)/160)
-     const flow=loose*smooth((512-v.v)/90)-fringe
+     const fringe=loose*earGuard*.56*smooth((454-v.v)/160)
+     const flow=loose*earGuard*smooth((512-v.v)/90)-fringe
      v.tx+=a.x*flow+short.x*fringe+b.x*bang+c.x*crest
      v.ty+=a.y*flow+short.y*fringe+b.y*bang+c.y*crest
      v.tz+=(a.z*flow+short.z*fringe+b.z*bang+c.z*crest)*curve/100

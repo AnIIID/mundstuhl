@@ -572,7 +572,8 @@ function ghoulJaw(p,section,t,drive){
  p.smirk=(p.lift||0)*settings.tilt
  if(p.curl)p.jawSide=Math.max(-6.6*drive,p.jawSide-2.5*p.curl*drive)
 }
-function paint(t=media?.currentTime||0,eyeTime=arguments.length===0&&idleClock!=null?idleClock:t){
+function paint(t=media?.currentTime||0,eyeTime=t){
+ if(arguments.length===0&&idleClock!=null)eyeTime=idleClock
  if(!render||!active)return
  const section=active.sections?.findLast(s=>s.start<=t)
  const local=section?t-section.start:t,voice=section??active
@@ -742,7 +743,7 @@ function playing(on){
  resetSkinStats()
  if(on){
   endLidTest()
-  if(idleClock!=null&&expression.value==='alive'&&media.currentTime<.04&&!studioMode&&avatarIndex===0){
+  if(idleClock!=null&&expression.value==='alive'&&media.currentTime<.62&&!studioMode&&avatarIndex===0){
    entryPose={...watchful(0,idleClock),clock:idleClock}
   }
   stopIdle()

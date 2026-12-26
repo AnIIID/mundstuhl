@@ -165,7 +165,7 @@ async function compare(){
 }
 
 // Optionaler A/B-Export. Beide Bilder entstehen aus demselben Tonpuffer.
-export async function movie(run,render=renderPair,name='ghul-mimik-szene'){
+export async function movie(run,render=renderPair,name='ghul-mimik-szene',tail=0){
  const {samples,frames}=await run(async()=>{
   const pcm=Int16Array.from(await media.samples16k(),x=>Math.round(clamp(x,-1,1)*32767))
   const bytes=new Uint8Array(pcm.buffer)
@@ -173,8 +173,9 @@ export async function movie(run,render=renderPair,name='ghul-mimik-szene'){
   for(let i=0;i<bytes.length;i+=16000)raw+=String.fromCharCode(...bytes.subarray(i,i+16000))
   return {samples:btoa(raw),frames:Math.ceil(media.duration*25)}
  })
+ const count=frames+tail*25
  const audio='_tools/ghul-mimik-'+process.pid+'.pcm'
- writeFileSync(audio,Buffer.from(samples,'base64'),{flag:'wx'})
+ writeFileSync(audio,Buffer.concat([Buffer.from(samples,'base64'),Buffer.alloc(tail*32000)]),{flag:'wx'})
  try{
   const enc=spawn('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','s16le','-ar','16000','-ac','1','-i',audio,
    '-f','image2pipe','-framerate','25','-vcodec','mjpeg','-i','pipe:0','-c:v','libx264','-crf','15','-pix_fmt','yuv420p',
@@ -182,14 +183,14 @@ export async function movie(run,render=renderPair,name='ghul-mimik-szene'){
    {windowsHide:true,stdio:['pipe','ignore','inherit']})
   const done=once(enc,'close')
   try{
-   for(let i=0;i<frames;i+=4){
-    const batch=await run(render,i+','+Math.min(i+4,frames))
+   for(let i=0;i<count;i+=4){
+    const batch=await run(render,i+','+Math.min(i+4,count))
     for(const frame of batch)if(!enc.stdin.write(Buffer.from(frame.split(',')[1],'base64')))await once(enc.stdin,'drain')
    }
   }finally{enc.stdin.end()}
   if((await done)[0]!==0)throw Error('Fehler beim Videoexport')
  }finally{unlinkSync(audio)}
- return frames
+ return count
 }
 function renderPair(first,end){
  const c=document.createElement('canvas'),pen=c.getContext('2d')

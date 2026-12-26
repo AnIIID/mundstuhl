@@ -128,7 +128,11 @@ function setupProbes(){
  for(const button of document.querySelectorAll('#probeJump [data-phones]')){
   button.onclick=()=>freeze(button.dataset.phones)
  }
- $('#restart').onclick=()=>{jump(0);play.click()}
+ function replay(){
+  if(!media.paused||media.currentTime>0&&!media.ended)jump(0)
+  play.click()
+ }
+ $('#restart').onclick=replay
  words.addEventListener('input',()=>{
   if(words.value!==active?.text){
    probeSequence++
@@ -137,8 +141,10 @@ function setupProbes(){
   }
  })
  const names={original:'Original',neu:'Nur Sprechform',klar:'Deutlich',hoch:'High'}
+ let loaded
  async function load(autoplay,first){
   const seq=++probeSequence
+  loaded=null
   cancelStream()
   media.pause()
   const key=example.value
@@ -175,6 +181,7 @@ function setupProbes(){
    for(const s of sections)s.cues=[[s.duration,'X']]
    const take=liveTrack(spoken,{name:'Piper · Thorsten'})
    activate({...take,media:player,form:{spoken},text,sections,piper:true,qwen:true,style:trial.style})
+   loaded={key,player,variant}
    if(keepDraft)words.value=draft
    words.dispatchEvent(new Event('input'))
    $('#stop').hidden=true
@@ -194,7 +201,12 @@ function setupProbes(){
   if(Object.hasOwn(examples,example.value)&&words.value===active?.text)load(false)
   else hint.textContent='Mit „Neu sprechen“ eine weitere Fassung erzeugen.'
  }
- $('#listen').onclick=()=>load(true)
+ // Bei derselben Probe die laufende Atembewegung in den Einsatz mitnehmen.
+ $('#listen').onclick=()=>{
+  if(loaded&&loaded.player===media&&loaded.key===example.value&&loaded.variant===style.value&&
+     active.text===words.value&&idleClock!=null)return replay()
+  return load(true)
+ }
  $('#stop').addEventListener('click',()=>{probeSequence++;hint.textContent='Gestoppt'})
  const sample=new URLSearchParams(location.search).get('stelle')
  const first=new Map([['haar','accent'],['mimik','accent'],['blick','blink'],['skelett','A'],['biss','A'],['zahn','F'],['offen','A'],['druck','P']]).get(sample)
