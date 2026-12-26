@@ -25,7 +25,7 @@ export default async ({cdp,goto,sleep,eval:ev})=>{
  return report
 }
 
-async function test(marks){
+export async function test(marks){
  const canvas=$('#face'),gl=canvas.getContext('webgl2')
  const sheet=document.createElement('canvas'),pen=sheet.getContext('2d')
  sheet.width=1230;sheet.height=888
