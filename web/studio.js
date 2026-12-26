@@ -355,9 +355,10 @@ function configure(){
 // Aufnahmebeginn, auch beim Spulen und über Abschnittsgrenzen hinweg.
 const expression=$('#expression')
 expression.onchange=()=>paint()
+const expressionSeed=text=>(text?.length||0)*13+(text?.charCodeAt(0)||0)
 function quietFace(t,eyeTime,eyes,text){
  const smooth=x=>{x=clamp(x);return x*x*x*(10+x*(6*x-15))}
- const seed=(text?.length||0)*13+(text?.charCodeAt(0)||0)
+ const seed=expressionSeed(text)
  const index=Math.floor(t/5.6)
  const phase=t-index*5.6
  const id=seed+index
@@ -463,6 +464,17 @@ function driveLips(section,local,p,t){
  p.gap*=gain
  if(p.tissue)p.tissue.gap*=gain
 }
+// Der Ghul zieht das Kinn zur linken Bildseite und hält dort den
+// Mundwinkel höher. Der Lippenspalt und die Zahnkontakte bleiben vorgegeben.
+function ghoulJaw(p,section,t,drive){
+ const edge=clamp(((section?.duration??Infinity)-t)/.16)
+ const pull=(p.jawPull??clamp(p.gap/16))*edge*edge*(3-2*edge)*drive
+ const open=clamp((p.gap-3)/10)*(1-(p.labiodental||0))
+ p.jawSide-=6.6*pull
+ p.sourceAngle=clamp(p.sourceAngle+.024*pull*open,0,.39)
+ p.tilt+=1.55*pull*settings.tilt
+ p.snarl=clamp(1.6*pull)*open*settings.tilt
+}
 function paint(t=media?.currentTime||0,eyeTime=t){
  if(!render||!active)return
  const section=active.sections?.findLast(s=>s.start<=t)
@@ -532,8 +544,9 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  const drive=neutral?0:sample?1:settings.chin
  p.sourceAngle=p.angle==null?clamp(p.gap*p.chin*.009,0,.39):p.angle*drive
  if(p.v2)p.sourceAngle=clamp(p.sourceAngle,0,.39)
- p.jawAngle=jawRotation(p.sourceAngle)
  p.jawSide=!p.v2&&$('#sideTrack').checked?(p.side||0)*drive:0
+ if(quiet&&expression.value==='ghoul'&&!p.v2)ghoulJaw(p,section,local,drive)
+ p.jawAngle=jawRotation(p.sourceAngle)
  if(sample||!$('#jawReturn').hidden){
   $('#jawReturn').hidden=!sample
   $('#jawSample').value=sample?p.jawSample:0

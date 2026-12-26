@@ -834,6 +834,12 @@ async function createHead(canvas,overlay){
      v.ty-=free*1.6*flex*peak*center*smooth(1-Math.abs(y)/35)
     }
     const lower=y>0||y===0&&v.side>0
+    // Einseitiger Zug über der Eckzahnregion. Die Mundmitte, der
+    // Verschluss und die starre Zahnreihe bleiben davon unabhängig.
+    if(!lower&&p.snarl){
+     const curl=smooth(1-Math.hypot((x+32)/32,y/47))
+     v.ty-=free*7*p.snarl*curl*aperture
+    }
     dz=free*(round*lips*9+v.skinZ)
     if(bulge){
      // Innendruck wölbt beide Lippen vor. Im Porträt wird das Lippenrot

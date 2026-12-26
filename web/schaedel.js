@@ -754,6 +754,15 @@ const articulation=(()=>{
    paths.bulge.push(push(air))
    paths.flank.push(edge(g))
   }
+  // Der Seitenschub hat mehr Trägheit als die Lippen. Beim Schließen
+  // sinkt die Spannung langsamer. Die Bahn bleibt unabhängig vom Abspieltempo.
+  const glide=spring(0,29)
+  let tension=0
+  paths.jawPull=aperture.map(g=>{
+   const target=clamp((g-2)/12)
+   tension+=(target-tension)*(target>tension?.28:.074)
+   return glide(tension)
+  })
   return {paths,n,model,count:model?.clips.length,soft,marks:section.marks}
  }
  function elastic(section,t,p,model,soft,pressure){

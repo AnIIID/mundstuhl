@@ -97,7 +97,21 @@ function setupProbes(){
   }
   jump(first?times[0]:times.find(t=>t>media.currentTime+.001)??times[0])
  }
- for(const button of document.querySelectorAll('#probeJump button')){
+ function freezeBlink(){
+  const eyes=eyeProfiles[avatarIndex],seed=expressionSeed(active.text)
+  const quiet=avatarIndex===0&&expression.value!=='old'
+  const times=[]
+  let closed=false
+  for(let ms=0;ms<media.duration*1000;ms+=5){
+   const b=quiet?quietBlink(ms,eyes,seed):blinkAt(ms,eyes)
+   if(b>=.999&&!closed)times.push(ms/1000)
+   closed=b>=.999
+  }
+  if(!times.length){hint.textContent='Kein Lidschluss in dieser Aufnahme.';return}
+  jump(times.find(t=>t>media.currentTime+.001)??times[0])
+ }
+ $('#blinkFrame').onclick=freezeBlink
+ for(const button of document.querySelectorAll('#probeJump [data-phones]')){
   button.onclick=()=>freeze(button.dataset.phones)
  }
  $('#restart').onclick=()=>{jump(0);play.click()}
@@ -156,6 +170,7 @@ function setupProbes(){
    $('#heardTurbo').textContent=trial.transcripts?.turbo??''
    hint.textContent=(preset?'Projekt':'Browser')+' · '+names[trial.style]+' · '+player.duration.toFixed(2).replace('.',',')+' s'
    if(autoplay)play.click()
+   else if(first==='blink')freezeBlink()
    else if(first)freeze(first,true)
   }catch(e){if(seq===probeSequence)hint.textContent=e.message}
  }
@@ -167,7 +182,7 @@ function setupProbes(){
  $('#listen').onclick=()=>load(true)
  $('#stop').addEventListener('click',()=>{probeSequence++;hint.textContent='Gestoppt'})
  const sample=new URLSearchParams(location.search).get('stelle')
- const first=sample==='zahn'?'F':sample==='offen'?'A':sample==='druck'?'P':null
+ const first=sample==='blick'?'blink':sample==='biss'?'A':sample==='zahn'?'F':sample==='offen'?'A':sample==='druck'?'P':null
  if(first)example.value=first==='F'?'umlaut':'kontakt'
  load(false,first)
 }
