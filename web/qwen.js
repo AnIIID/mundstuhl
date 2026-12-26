@@ -375,7 +375,7 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
    const startTime=player.bufferedTime
    const rough=liveTrack(part,take.voice)
    let track={marks:rough.marks,duration:rough.media.duration-.22}
-   const section={start:startTime,marks:track.marks,cues:rough.cues}
+   const section={part,start:startTime,marks:track.marks,cues:rough.cues}
    if(!studioMode&&!piper){
     const symbols=await sectionPhones(part,stream.signal).catch(()=>null)
     stream.signal.throwIfAborted()

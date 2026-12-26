@@ -991,7 +991,14 @@ async function createHead(canvas,overlay){
   // Erst lokale Ziele begrenzen, dann Spannungen zur festen Grenze
   // verteilen. Manuelle Griffkorrekturen behalten ihren eigenen Radius.
   for(const v of m.vertices){
-   if(v.brow)v.ty-=brow*v.brow*(p.quiet&&v.u>562?.32:1)
+   if(v.brow)v.ty-=v.brow*(brow*(p.quiet&&v.u>562?.32:1)+(p.brows?.[v.left?0:1]||0))
+   // Mundwinkel und Wangenheber teilen den Zug. Beide Lippenkanten
+   // werden am selben Ort gleich stark versetzt, die Mitte bleibt frei.
+   if(p.smirk&&v.pads){
+    const x=Math.abs(v.u-562)
+    const lift=p.smirk*(v.left?1:.24)*smooth(x/64)
+    v.ty-=lift*(bell((x-76)/35,v.localY/38)+.58*v.pads.low+.38*v.pads.high)
+   }
    if(isNora||v.jaw===1||v.mouth===1||v.localY< -154||Math.abs(v.u-562)>235)continue
    const spread=v.auricle*(v.left?earLeft:earRight)/100
    const x=v.rx+spread*(v.left?-21:21),z=(v.z+spread*22)*curve/100

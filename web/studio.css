@@ -446,11 +446,15 @@ header button{white-space:nowrap}
 .conversation.probes #viewTools{left:12px}
 .conversation.probes #viewTools button:not(#skeleton){display:none}
 #expressionRow select{min-width:0;padding:9px 12px;font-size:14px}
-#expressionRow{display:grid;gap:8px;font-size:14px;color:var(--muted)}
+#expressionRow{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;font-size:14px;color:var(--muted)}
 #ripple{min-width:55px;flex:1}
 #rippleLevel{font:var(--mono);min-width:6ch;text-align:right}
 .conversation form{overflow:auto}
-#expression{color:white}
+#expression,#mood{color:white}
+#moodInfo{min-height:26px;font-size:13px}
+#actingLabel{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#moodInfo button,#sceneText{color:var(--lime);padding:4px 6px;font-size:13px;background:var(--fill)}
+#speechLab .row{flex-wrap:wrap}
 #speechLab{display:grid;gap:11px}
 #speechLab .row{justify-content:space-between}
 #speechLab h1{font-size:20px}
@@ -472,6 +476,11 @@ header button{white-space:nowrap}
 .probes #sendRow small{display:none}
 .probes #generate{width:100%}
 @media(max-width:700px){
+ .conversation:not(.probes) #expressionRow{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px}
+ .conversation:not(.probes) #expressionRow label:has(select){display:grid;grid-template-columns:minmax(0,1fr);gap:2px;font-size:12px}
+ .conversation:not(.probes) #expressionRow select{width:100%;font-size:13px;padding:5px}
+ .conversation:not(.probes) #moodInfo{display:none}
+ #rippleRow{grid-column:1/-1}
  .probes form,#speechLab{gap:6px}
  .probes form{padding:10px 14px}
  #speechLab h1{font-size:16px}

@@ -1,5 +1,98 @@
 'use strict'
 
+// Regie auf der Medienuhr. In neuen Streams gehört der Text zum Abschnitt.
+// Alte Projektproben rekonstruieren dieselbe Teilung aus der Sprechform.
+const actingProfiles={
+ doubt:{name:'Misstrauisch',left:2.9,right:-1.6,lid:.24,tilt:-.021,nod:.006,focus:.95,curl:.16,lift:-.6},
+ mock:{name:'Spöttisch',left:3.5,right:.3,lid:.13,tilt:.025,nod:-.006,focus:.65,curl:.88,lift:4.6},
+ curious:{name:'Interessiert',left:2.1,right:1.55,lid:0,tilt:-.032,nod:-.009,focus:.76,curl:0,lift:1.4},
+ tired:{name:'Genervt',left:-1.1,right:-.7,lid:.30,tilt:.012,nod:.013,focus:.44,curl:0,lift:-2.3},
+ threat:{name:'Bedrohlich',left:-2.3,right:-2,lid:.21,tilt:0,nod:.016,focus:1,curl:.32,lift:-1.5}
+}
+function interpretLine(line){
+ const text=line.toLowerCase()
+ const rules=[
+  ['threat',/\b(?:vorsicht|drohe|achtung|stopp|warnung|wage|verschwinde|bereuen|letzte chance|pass auf|bleib stehen|warne dich|zu spät)\b/u],
+  ['tired',/\b(?:genug|genervt|nervt|schon wieder|endlich|reicht|immer dasselbe|lass mich|ruhe jetzt)\b/u],
+  ['mock',/\b(?:na klar|na toll|ach was|natürlich|genial|bravo|wie lustig|ganz bestimmt|scherzkeks)\b/u],
+  ['doubt',/\b(?:wirklich|ernsthaft|sicher|verdächtig|misstrau\w*|seltsam|glaubst|zweifel\w*|traue|komisch)\b/u],
+  ['curious',/\b(?:interessant|erzähl|neugierig|zeig|warum|wieso|weshalb|wie genau|hör mal|spannend)\b/u]
+ ]
+ for(const [mode,pattern] of rules){
+  const found=pattern.exec(text)
+  if(found)return {mode,offset:found.index}
+ }
+ return {mode:text.includes('?')?'curious':null,offset:0}
+}
+const actingCache=new WeakMap()
+function actingCues(take){
+ const sections=take.sections||[take]
+ const saved=actingCache.get(take)
+ if(saved&&saved.refs.length===sections.length&&sections.every((s,i)=>s.marks===saved.refs[i]))return saved.cues
+ const spoken=take.form?.spoken||take.text||''
+ const parts=take.sections?speechParts(spoken,['klar','hoch'].includes(take.style)?130:75):[spoken]
+ const cues=[]
+ for(const [i,s] of sections.entries()){
+  const part=s.part??parts[i]
+  if(!part||!s.marks?.length)continue
+  const times=s.marks.filter(m=>m[1]==='|').map(m=>m[0])
+  const words=[...part.matchAll(/[\p{L}\p{N}]+/gu)]
+  const at=index=>(s.start||0)+(times[Math.floor(index*times.length/words.length)]??0)
+  for(const sentence of part.matchAll(/[^.!?…]+[.!?…]*/gu)){
+   const line=sentence[0]
+   const {mode,offset}=interpretLine(line)
+   const index=words.findIndex(w=>w.index>=sentence.index+offset)
+   if(index<0||words[index].index>=sentence.index+line.length)continue
+   const word=words[index][0]
+   cues.push({mode,word,at:at(index),peak:at(index)+.19})
+  }
+ }
+ actingCache.set(take,{refs:sections.map(s=>s.marks),cues})
+ return cues
+}
+function act(face,t,eyeTime,take,choice,eyes){
+ if(choice==='off'||!take.text)return
+ const ease=x=>{x=clamp(x);return x*x*(3-2*x)}
+ const end=take.media.completed===false?Infinity:take.media.duration
+ const fade=ease(t/.32)*ease((end-t)/.41)
+ const forced=choice!=='auto'
+ const weights={}
+ let strongest=0,label='',slowBlink=0
+ if(forced)weights[choice]=.65
+ for(const cue of actingCues(take)){
+  const id=forced?choice:cue.mode
+  if(!id)continue
+  const dt=t-cue.peak
+  if(dt<-.52||dt>1.55)continue
+  const weight=ease((dt+.52)/.52)*ease((1.55-dt)/1.08)
+  weights[id]=Math.max(weights[id]||0,weight)
+  if(weight>strongest){
+   strongest=weight
+   label=actingProfiles[id].name+' · „'+cue.word+'“'
+  }
+  // Ein langsamer Lidschlag am Akzent. Die normalen Lidschläge
+  // bleiben vollständig. Keine zusätzlichen Schläge bei Rate null.
+  if(id==='tired'&&eyes.rate&&cue.peak+.51<end){
+   slowBlink=Math.max(slowBlink,sampleBlink((eyeTime-cue.peak)*1000,{close:110,hold:108,open:225}))
+  }
+ }
+ const total=Math.max(1,Object.values(weights).reduce((a,b)=>a+b,0))
+ const mix=key=>Object.entries(weights).reduce((sum,[id,w])=>sum+actingProfiles[id][key]*w,0)*fade/total
+ const focus=mix('focus')
+ face.lookX*=1-focus
+ face.yaw*=1-.88*focus
+ face.roll=face.roll*(1-focus)+mix('tilt')
+ face.pitch=face.pitch*(1-focus)+mix('nod')
+ face.brow*=1-focus
+ face.brows=[mix('left'),mix('right')]
+ const blink=Math.max(face.blink,slowBlink)
+ face.blink=blink+(1-blink)*mix('lid')
+ face.curl=mix('curl')
+ face.lift=mix('lift')
+ return fade*strongest>.12?label:forced?actingProfiles[choice].name:'Ruhig'
+}
+
+
 // Nur die installierten deutschen Stimmen anbieten. Ohne explizite Stimme
 // könnte der Browser auf einen entfernten Standarddienst ausweichen.
 function localVoices(){

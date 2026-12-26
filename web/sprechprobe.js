@@ -30,7 +30,7 @@ async function saveTrial(take){
  $('#spoken').textContent=spoken
  const label=new Date().toLocaleString('de-DE')+' · '+text.slice(0,40)
  const samples=await take.media.samples16k()
- const sections=take.sections.map(({marks,start,duration,timing})=>({marks,start,duration,timing}))
+ const sections=take.sections.map(({part,marks,start,duration,timing})=>({part,marks,start,duration,timing}))
  const store=await trialStore('readwrite')
  const key=Date.now()+'-'+crypto.randomUUID()+' '+label
  const complete=new Promise((resolve,reject)=>{
@@ -111,6 +111,20 @@ function setupProbes(){
   jump(times.find(t=>t>media.currentTime+.001)??times[0])
  }
  $('#blinkFrame').onclick=freezeBlink
+ function accent(first=false){
+  const times=actingCues(active).filter(c=>c.mode||mood.value!=='auto').map(c=>c.peak)
+  if(!times.length){$('#archiveHint').textContent='Kein Textsignal. Wähle eine Stimmung.';return}
+  jump(first?times[0]:times.find(t=>t>media.currentTime+.001)??times[0])
+ }
+ $('#accentFrame').onclick=()=>accent()
+ $('#sceneText').onclick=()=>{
+  words.value='Du willst wirklich da reingehen? Na klar, ein genialer Plan. Erzähl mir mehr. Schon wieder diese Geschichte. Ich warne dich. Bleib stehen!'
+  words.dispatchEvent(new Event('input'))
+  expression.value='ghoul'
+  mood.value='auto'
+  updateFaceControls()
+  words.focus()
+ }
  for(const button of document.querySelectorAll('#probeJump [data-phones]')){
   button.onclick=()=>freeze(button.dataset.phones)
  }
@@ -170,6 +184,7 @@ function setupProbes(){
    $('#heardTurbo').textContent=trial.transcripts?.turbo??''
    hint.textContent=(preset?'Projekt':'Browser')+' · '+names[trial.style]+' · '+player.duration.toFixed(2).replace('.',',')+' s'
    if(autoplay)play.click()
+   else if(first==='accent')accent(true)
    else if(first==='blink')freezeBlink()
    else if(first)freeze(first,true)
   }catch(e){if(seq===probeSequence)hint.textContent=e.message}
@@ -182,8 +197,8 @@ function setupProbes(){
  $('#listen').onclick=()=>load(true)
  $('#stop').addEventListener('click',()=>{probeSequence++;hint.textContent='Gestoppt'})
  const sample=new URLSearchParams(location.search).get('stelle')
- const first=new Map([['blick','blink'],['skelett','A'],['biss','A'],['zahn','F'],['offen','A'],['druck','P']]).get(sample)
+ const first=new Map([['mimik','accent'],['blick','blink'],['skelett','A'],['biss','A'],['zahn','F'],['offen','A'],['druck','P']]).get(sample)
  if(sample==='skelett'&&!layers.rig)$('#skeleton').click()
- if(first)example.value=first==='F'?'umlaut':'kontakt'
+ if(first)example.value=first==='accent'?'frage':first==='F'?'umlaut':'kontakt'
  load(false,first)
 }

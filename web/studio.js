@@ -354,16 +354,20 @@ function configure(){
 // Augen und Kopf teilen ein seltenes Blickziel. Zeit in Sekunden seit
 // Aufnahmebeginn, auch beim Spulen und über Abschnittsgrenzen hinweg.
 const expression=$('#expression')
-const ripple=$('#ripple')
+const ripple=$('#ripple'),mood=$('#mood'),actingLabel=$('#actingLabel')
+for(const [id,profile] of Object.entries(actingProfiles))mood.add(new Option(profile.name,id))
 function updateFaceControls(){
  const enabled=expression.value==='ghoul'
+ $('#moodRow').hidden=!enabled
+ $('#moodInfo').hidden=!enabled||mood.value==='off'
+ $('#accentFrame').hidden=!probeMode
  $('#rippleRow').hidden=!enabled
  ripple.disabled=!['gewebe','druck'].includes(artMode)
  $('#rippleLevel').value=ripple.disabled?'E / F':ripple.value+' %'
  progress(ripple)
  paint()
 }
-ripple.oninput=expression.onchange=updateFaceControls
+mood.onchange=ripple.oninput=expression.onchange=updateFaceControls
 const expressionSeed=text=>(text?.length||0)*13+(text?.charCodeAt(0)||0)
 function quietFace(t,eyeTime,eyes,text){
  const smooth=x=>{x=clamp(x);return x*x*x*(10+x*(6*x-15))}
@@ -489,7 +493,9 @@ function ghoulJaw(p,section,t,drive){
  p.jawSide-=6.6*pull
  p.sourceAngle=clamp(p.sourceAngle+.024*pull*open,0,.39)
  p.tilt+=1.55*pull*settings.tilt
- p.snarl=clamp(1.6*pull)*open*settings.tilt
+ p.snarl=clamp(1.6*pull+(p.curl||0))*open*settings.tilt
+ p.smirk=(p.lift||0)*settings.tilt
+ if(p.curl)p.jawSide=Math.max(-6.6*drive,p.jawSide-2.5*p.curl*drive)
 }
 function paint(t=media?.currentTime||0,eyeTime=t){
  if(!render||!active)return
@@ -525,6 +531,10 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  const quiet=!studioMode&&avatarIndex===0&&!preview&&!neutral&&!humanActive&&expression.value!=='old'
  if(quiet){
   const face=quietFace(t,eyeTime,eyeProfiles[0],active.text)
+  if(expression.value==='ghoul'){
+   const label=act(face,t,eyeTime,active,mood.value,eyeProfiles[0])||'Ruhig'
+   if(actingLabel.value!==label)actingLabel.value=label
+  }
   if($('#trackEyes').getAttribute('aria-pressed')==='true'){
    face.lookX=gazeTarget.x
    face.lookY=gazeTarget.y
@@ -549,6 +559,7 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  if(lidTest){
   p.blink=lidTest==='hold'?1:blinkAt(performance.now()-lidStart,p.eyes,true)
  }
+ if(p.brows)p.brows=p.brows.map(x=>x*settings.brow)
  p.corner*=settings.tilt
  if(p.tissue){
   for(const key of ['gap','width','round'])p.tissue[key]*=settings[key]
