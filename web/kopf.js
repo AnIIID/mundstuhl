@@ -196,6 +196,7 @@ async function createHead(canvas,overlay){
  out vec2 bodyOffset;
  out vec2 surface;
  out vec2 uv,oral;
+ flat out float regionId;
  void main(){
   gl_Position=vec4((target-0.5)*vec2(2.,-2.),-relief.x/1024.,1.);
   surface=relief;
@@ -205,10 +206,12 @@ async function createHead(canvas,overlay){
   deformation=tissue.yz;
   uv=skin;
   oral=inside;
+  regionId=inside.y;
  }`)
  attach(gl.FRAGMENT_SHADER,`
  precision highp float;
  in vec2 uv,oral,surface,bodyOffset;
+ flat in float regionId;
  in float mobility,localX;
  uniform float jawSide;
  uniform bool fixedTeeth;
@@ -359,38 +362,48 @@ async function createHead(canvas,overlay){
   vec2 center=region.xy,scale=region.zw;
   vec2 p=left?a:b;
   float blink=left?lids.x:lids.y;
-  if(abs(p.x)>1.1||abs(p.y)>1.8)return original;
+  if(abs(p.x)>1.1||abs(p.y)>2.24)return original;
   float arch=max(0.,1.-p.x*p.x);
   float slope=(left?lids.z:lids.w)*p.x;
   // Verschiebe die Lider im Bild des Auges. Der Augapfel behält
   // seinen Durchmesser, auch wenn der Ghul die Augen aufreißt.
   float upper=min(.51,apertureDelta.x/scale.y);
   float top=.39+slope-(1.42+upper)*arch, bottom=.39+slope+.60*arch;
-  float aperture=smoothstep(-.09,.12,min(p.y-top,bottom-p.y))*smoothstep(0.,.17,arch);
-  vec4 eye=original;
-  if(aperture>0.&&blink<1.){
+  // Ein einziges sichtbares Intervall für die Kugel. Beim Schließen
+  // treffen sich die zwei Lider exakt, auch bei gehobener Wange.
+  float lowerLift=min(.36,apertureDelta.y/scale.y);
+  float shut=clamp(blink,0.,1.);
+  float lid=mix(top,bottom-.26*arch,shut);
+  float lower=bottom-mix(lowerLift,.26,shut)*arch;
+  float edge=max(.065,.95/scale.y);
+  float rim=smoothstep(.0,.24,arch);
+  float visible=smoothstep(-edge,edge,min(p.y-lid,lower-p.y))*
+    smoothstep(0.,2.*edge,lower-lid);
+  float rest=top+upper*arch;
+  float delta=lid-rest;
+  // Die Fototextur von der ruhenden Lidkante bis zur Falte mitführen.
+  // Am äußeren Rand gehen Abtastort und Steigung in die Haut über.
+  float u=smoothstep(min(rest-1.04,lid-.42),lid,p.y);
+  float v=1.-smoothstep(lower,bottom+.68,p.y);
+  float above=min(rest-.09,p.y-delta*u);
+  float below=max(bottom+.07,p.y+(bottom-lower)*v);
+  vec3 skinTop=portraitSample(face,(center+vec2(p.x,above)*scale)/size).rgb;
+  vec3 skinBottom=portraitSample(face,(center+vec2(p.x,below)*scale)/size).rgb;
+  float boundary=mix(lid,lower,.5);
+  vec3 cover=mix(skinTop,skinBottom,smoothstep(boundary-edge,boundary+edge,p.y));
+  // Auf der offenen Seite der Lidkante steht der Schatten auf dem
+  // Augapfel, auf der anderen Seite bleibt der Lidwulst beleuchtet.
+  float distanceToLid=(p.y-lid)/edge;
+  cover*=1.+.085*exp(-pow(abs(distanceToLid+2.)*.7,2.))
+    -(.21+.21*shut)*exp(-distanceToLid*distanceToLid*.45);
+  vec3 layer=cover;
+  if(visible>0.){
    vec3 ball=eyeball(q,size,center,scale,original.rgb);
-   float shadow=.74+.26*smoothstep(0.,.42,p.y-top);
-   // Den Rest der bewegten Iris in der schmalen, geglätteten Lidnaht
-   // ausblenden, bevor der geschlossene Zustand die Abtastung überspringt.
-   eye.rgb=mix(original.rgb,ball*shadow,aperture*(1.-smoothstep(.95,1.,blink)));
+   float shadow=.62+.38*smoothstep(-edge,.4,p.y-lid);
+   layer=mix(cover,ball*shadow,visible);
   }
-  float closing=blink*arch;
-  float lid=top+closing*(1.76+upper);
-  float lower=bottom-closing*.26-min(.36,apertureDelta.y/scale.y)*arch*(1.-blink);
-  float upperWeight=smoothstep(top-.65,top-.12,p.y)*(1.-smoothstep(lid-.09,lid+.04,p.y));
-  float lowerWeight=smoothstep(lower-.07,lower+.06,p.y)*(1.-smoothstep(bottom+.12,bottom+.54,p.y));
-  float fold=clamp((p.y-top+.7)/(.7+closing*1.76),0.,1.);
-  vec2 above=vec2(q.x,center.y+scale.y*(top+upper*arch-.76+.64*fold));
-  vec2 below=vec2(q.x,center.y+scale.y*(bottom+.12+max(0.,p.y-lower)*.6));
-  vec4 skin=portraitSample(face,above/size);
-  skin.rgb*=1.08-.36*smoothstep(.74,1.,fold);
-  float strength=smoothstep(0.,.17,blink)*smoothstep(0.,.18,arch);
-  float cheekLift=smoothstep(0.,2.,apertureDelta.y)*smoothstep(0.,.18,arch);
-  eye=mix(eye,portraitSample(face,below/size),lowerWeight*max(strength,cheekLift));
-  eye=mix(eye,skin,upperWeight*strength);
-  eye.rgb*=1.-.56*strength*(1.-smoothstep(.0,.15,abs(lid-p.y)));
-  return eye;
+  float blend=smoothstep(rest-1.,rest-.18,p.y)*(1.-smoothstep(bottom+.12,bottom+.64,p.y));
+  return vec4(mix(original.rgb,layer,rim*blend),original.a);
  }
  // Unterkiefer der Lederjacken-Vorlage. Links liegt die beleuchtete
  // Wangenkante deutlich näher am Hals als die rechte.
@@ -451,22 +464,29 @@ async function createHead(canvas,overlay){
  vec4 mouth(){
   vec3 screen=vec3(gl_FragCoord.x,1402.-gl_FragCoord.y,1.);
   vec2 top=(upperRow*screen).xy,bottom=(lowerRow*screen).xy;
+  // MSAA kann das Pixelzentrum außerhalb des sehr schmalen Dreiecks
+  // abtasten. Material per flat wählen und die lokale Öffnung in Pixeln
+  // auswerten. Im Kontaktschatten verschwindet zuerst der Zahnschmelz.
+  float span=1./max(length(vec2(dFdx(oral.y),dFdy(oral.y))),.001);
+  float inset=span*min(oral.y,1.-oral.y);
+  float exposed=smoothstep(1.95,4.75,span)*smoothstep(-.25,1.35,inset);
   float tongue=smoothstep(-12.,4.,bottom.y)*(1.-smoothstep(20.,50.,abs(bottom.x)));
   vec3 base=vec3(.069,.024,.016)+tongue*vec3(.29,.086,.055);
   vec3 teeth=crown(crown(base,bottom,1.),top,0.);
   // Nur der weiche Schlagschatten liegt im Raum der Lippen.
   float shade=smoothstep(.0,.21,min(oral.y,1.-oral.y))
     *(1.-smoothstep(.48,1.,abs(oral.x)/(1.-.52*purse)));
+  teeth=mix(vec3(.135,.045,.028),teeth,exposed);
   return vec4(teeth*(.25+.75*shade)*(1.-.38*purse),1.);
  }
  void main(){
-  if(oral.y< -1.5){
+  if(regionId< -1.5){
    if(gl_FragCoord.y>1354.)discard;
    vec3 tint=mix(vec3(.64,.39,.22),vec3(1.,.61,.21),oral.x);
    color=vec4(tint,uv.y*(1.-smoothstep(.0,1.,abs(uv.x))));
    return;
   }
-  if(oral.y>=0.&&fixedTeeth){
+  if(regionId>=0.&&fixedTeeth){
    color=mouth();
    return;
   }
@@ -487,7 +507,7 @@ async function createHead(canvas,overlay){
    color=vec4(oral.y<0.?strainMap(mix(lit,vec3(.44,1.,.86),.47*line)):vec3(.09,.06,.05),1.);
    return;
   }
-  if(oral.y<0.){
+  if(regionId<0.){
    vec2 size=nora?vec2(512.):vec2(1122.,1402.);
    // Körperplatte und Haut teilen den Brustkorbversatz. Kiefer und
    // lokale Kopfdrehung dürfen die Jacke nicht zusätzlich ziehen.
