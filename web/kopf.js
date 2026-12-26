@@ -971,7 +971,7 @@ async function createHead(canvas,overlay){
   // Erst lokale Ziele begrenzen, dann Spannungen zur festen Grenze
   // verteilen. Manuelle Griffkorrekturen behalten ihren eigenen Radius.
   for(const v of m.vertices){
-   if(v.brow)v.ty-=brow*v.brow
+   if(v.brow)v.ty-=brow*v.brow*(p.quiet&&v.u>562?.32:1)
    if(isNora||v.jaw===1||v.mouth===1||v.localY< -154||Math.abs(v.u-562)>235)continue
    const spread=v.auricle*(v.left?earLeft:earRight)/100
    const x=v.rx+spread*(v.left?-21:21),z=(v.z+spread*22)*curve/100

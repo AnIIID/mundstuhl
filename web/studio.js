@@ -81,6 +81,7 @@ function selectAvatar(value,vault=false,female=false){
  if(value&&meshActive)$('#meshToggle').click()
  $('#meshToggle').disabled=value
  avatarIndex=next
+ $('#expressionRow').hidden=studioMode||next!==0
  isNora=value
  $('#v2Toggle').disabled=next!==0
  $('#skinOption').hidden=isNora||skinV2Active
@@ -350,6 +351,44 @@ function configure(){
  refresh()
 }
 
+// Augen und Kopf teilen ein seltenes Blickziel. Zeit in Sekunden seit
+// Aufnahmebeginn, auch beim Spulen und über Abschnittsgrenzen hinweg.
+const expression=$('#expression')
+expression.onchange=()=>paint()
+function quietFace(t,eyeTime,eyes,text){
+ const smooth=x=>{x=clamp(x);return x*x*x*(10+x*(6*x-15))}
+ const seed=(text?.length||0)*13+(text?.charCodeAt(0)||0)
+ const index=Math.floor(t/5.6)
+ const phase=t-index*5.6
+ const id=seed+index
+ const start=.38+.21*(id%6)
+ const hold=.48+.19*(id%4)
+ const x=phase-start
+ // Erst fixieren, dann den Kopf nachführen. Weiche Rückkehr ohne
+ // Dauerschwingung. Auch ganze Zeitfenster bleiben ruhig.
+ const off=id%5===3
+ const side=off?0:(id%3===0?-1:1)
+ const gaze=side*(smooth(x/.095)-smooth((x-hold-.32)/.115))
+ const follow=side*(smooth((x-.11)/.65)-smooth((x-hold-.55)/.86))
+ const emphasis=!off&&id%3===1?smooth(x/.32)-smooth((x-.44)/.57):0
+ const blink=quietBlink(eyeTime*1000,eyes,seed)
+ return {blink,lookX:gaze*.14,lookY:0,yaw:.023*follow,roll:-.009*follow,
+  pitch:.006*Math.abs(follow)-.004*emphasis,brow:.81*emphasis}
+}
+// Kein Wort-Trigger. Unregelmäßige Abstände, bei 25 Hz mindestens
+// ein ganz geschlossenes Bild. Der zweite Schlag ist selten und optional.
+function quietBlink(ms,eyes,seed){
+ if(!eyes.rate)return 0
+ const cycle=5100*100/eyes.rate
+ const i=Math.floor(ms/cycle)
+ const center=cycle*(.31+.064*((i*7+seed)%6))
+ const dt=ms-i*cycle-center
+ const timing={...eyes,hold:Math.max(44,eyes.hold)}
+ const delay=eyes.close+timing.hold+eyes.open+145
+ const again=eyes.double&&(i+seed)%7===4&&center+delay+timing.hold+eyes.open<cycle
+ return Math.max(sampleBlink(dt,timing),again?sampleBlink(dt-delay,timing):0)
+}
+
 // Nur Text hat keine gemessene Kopfpose. Eine kleine, abschaltbare Bewegung
 // folgt dem Einsatz der Wörter. Jede Position wird allein aus der Zeit berechnet.
 function speechPose(data,t,headTime=t){
@@ -454,12 +493,23 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  // Die Blickrichtung des Sprechers ist kein Ziel im Raum des Betrachters.
  p.lookX=gazeTarget.x
  p.lookY=gazeTarget.y
+ // Messspuren, manuelle Prüfposen und andere Figuren unangetastet lassen.
+ const quiet=!studioMode&&avatarIndex===0&&!preview&&!neutral&&!humanActive&&expression.value!=='old'
+ if(quiet){
+  const face=quietFace(t,eyeTime,eyeProfiles[0],active.text)
+  if($('#trackEyes').getAttribute('aria-pressed')==='true'){
+   face.lookX=gazeTarget.x
+   face.lookY=gazeTarget.y
+  }
+  Object.assign(p,face)
+  p.quiet=true
+ }
  if(neutral){
   for(const [key] of controls)if(key!=='lookX'&&key!=='lookY')p[key]=0
   p.corner=0
  }
  const sample=!neutral&&p.jawSample!=null
- p.torso=neutral||isNora||sample?0:1
+ p.torso=neutral||isNora||sample?0:quiet?.28:1
  for(const [key] of controls)if(!sample||key!=='gap')p[key]*=settings[key]
  p.bodyTime=t
  p.regulate=$('#regulateSkin').checked
@@ -1050,6 +1100,7 @@ async function init(){
   await ready
   if(!vault.disabled)selectAvatar(false,true)
  }
+ $('#expressionRow').hidden=studioMode||avatarIndex!==0
  if(studioMode){
   const first=register({...paarTest[0],lab:schaedel.sentences[0]},'Guten Morgen')
   register({...paarTest[1],lab:schaedel.sentences[1]},'Wir probieren')
@@ -2132,7 +2183,8 @@ function stopIdle(){
 function startIdle(){
  stopIdle()
  if(lidTest||!$('#idle').checked||!media?.paused||preview||editing)return
- const origin=performance.now()+900
+ const continueBlink=media.ended&&!studioMode&&avatarIndex===0&&expression.value!=='old'
+ const origin=performance.now()+(continueBlink?0:900)
  idleTimer=setInterval(()=>{
   if(!media.paused||editing||preview)return stopIdle()
   if(performance.now()>=origin&&!document.hidden&&!busy&&(settings.blink||settings.lookX||settings.lookY)){
