@@ -991,7 +991,7 @@ async function createHead(canvas,overlay){
   // Kleine Gegenrotation hält den Blick bei Kopfbewegungen vorn.
   gl.uniform2f(uniforms.gaze,clamp(.24*p.lookX-.65*yaw,-.29,.29),
    clamp(.145*p.lookY-.55*pitch,-.18,.18))
-  gl.uniform4f(uniforms.lids,p.blink*eyeL.strength/100,p.blink*eyeR.strength/100,
+  gl.uniform4f(uniforms.lids,(p.perEye?.[0]??p.blink)*eyeL.strength/100,(p.perEye?.[1]??p.blink)*eyeR.strength/100,
    .1+eyeL.slope/100,-.1+eyeR.slope/100)
   gl.uniform1i(uniforms.nora,+isNora)
   gl.uniform1i(uniforms.plateCount,stack.length)
@@ -1212,6 +1212,15 @@ async function createHead(canvas,overlay){
   // verteilen. Manuelle Griffkorrekturen behalten ihren eigenen Radius.
   for(const v of m.vertices){
    if(v.brow)v.ty-=v.brow*(brow*(p.quiet&&v.u>562?.32:1)+(p.brows?.[v.left?0:1]||0))
+   if(p.accent&&v.v>250&&v.v<420){
+    const a=p.accent,ax=Math.abs(v.u-562)
+    const inner=bell((ax-47)/37,(v.v-341)/36)
+    const outer=bell((ax-116)/36,(v.v-342)/32)
+    const arch=(a.inner*inner+a.outer*outer)*smooth((v.v-250)/35)
+    // Um die Pupille heben, das Blickzentrum bleibt an Ort und Stelle.
+    const eye=smooth((420-v.v)/14)*smooth((v.v-342)/29)*smooth((56-Math.abs(ax-85))/26)
+    v.ty-=arch+eye*(a.open*smooth((396-v.v)/14)+a.cheek*smooth((v.v-396)/11))
+   }
    if(expressive&&v.v>205&&v.v<384&&Math.abs(v.u-562)<148){
     const dx=v.u-562,ax=Math.abs(dx)
     const lift=p.brows[0]+(p.brows[1]-p.brows[0])*smooth((dx+36)/72)

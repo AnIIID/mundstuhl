@@ -372,6 +372,7 @@ const hairMode=$('#hairMode')
 hairMode.onchange=()=>paint()
 const speechBreath=$('#speechBreath'),breathState=$('#breathState')
 speechBreath.onchange=()=>paint()
+const drama=$('#drama')
 const ripple=$('#ripple'),mood=$('#mood'),actingLabel=$('#actingLabel')
 for(const [id,profile] of Object.entries(actingProfiles))mood.add(new Option(profile.name,id))
 function configureDirections(){
@@ -407,6 +408,7 @@ function refreshDirections(){
  if(studioMode)return
  const box=$('#directionBox')
  box.hidden=avatarIndex!==0
+ $('#dramaRow').hidden=box.hidden||!ghoulActing()||mood.value==='off'
  if(box.hidden)return
  const {lines}=directionScript(words.value)
  const name=id=>actingProfiles[id]?.name||'Ruhig'
@@ -450,6 +452,12 @@ function updateFaceControls(){
  progress(ripple)
  paint()
 }
+function showDrama(){
+ $('#dramaLevel').value=drama.value+' %'
+ progress(drama)
+}
+drama.oninput=()=>{showDrama();paint()}
+showDrama()
 mood.onchange=ripple.oninput=expression.onchange=updateFaceControls
 const expressionSeed=text=>(text?.length||0)*13+(text?.charCodeAt(0)||0)
 function quietFace(t,eyeTime,eyes,text){
@@ -490,7 +498,7 @@ function breathPose(t,clock){
 function watchful(t,clock){
  const eyes=eyeProfiles[0],seed=expressionSeed(active.text)
  const f=quietFace(clock,clock,eyes,active.text)
- const label=act(f,t,clock,active,mood.value,eyes)
+ const label=act(f,t,clock,active,mood.value,eyes,+drama.value/100)
  const [left,right]=f.brows||[0,0]
  const ease=x=>{x=clamp(x);return x*x*(3-2*x)}
  const beat=(x,rise,hold,fall)=>ease(x/rise)-ease((x-rise-hold)/fall)
@@ -518,7 +526,7 @@ function watchful(t,clock){
  f.pitch+=.0045*breath-.005*lift+.004*knit
  f.brows=[1.54*left+(side<0?4.1:1.75)*lift-1.6*knit,
   1.54*right+(side>0?4.1:1.75)*lift-1.3*knit]
- f.knit=clamp(knit*.77-Math.min(0,left,right)*.36)
+ f.knit=clamp(knit*.77-Math.min(0,left,right)*.36+(f.accent?.crease||0))
  f.blink+=(1-f.blink)*(.14*knit+.044*glance)
  f.lift=(f.lift||0)+1.85*glance-.85*knit
  // Beim ersten Ton die letzte Haltung kurz lösen. Ein manueller
@@ -701,7 +709,7 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  if(quiet){
   const face=alive?watchful(t,eyeTime):quietFace(t,eyeTime,eyeProfiles[0],active.text)
   if(ghoulActing()){
-   const label=(alive?face.label:act(face,t,eyeTime,active,mood.value,eyeProfiles[0]))||'Ruhig'
+   const label=(alive?face.label:act(face,t,eyeTime,active,mood.value,eyeProfiles[0],+drama.value/100))||'Ruhig'
    if(actingLabel.value!==label)actingLabel.value=label
   }
   if($('#trackEyes').getAttribute('aria-pressed')==='true'){
@@ -738,6 +746,16 @@ function paint(t=media?.currentTime||0,eyeTime=t){
   p.blink=lidTest==='hold'?1:blinkAt(performance.now()-lidStart,p.eyes,true)
  }
  if(p.brows)p.brows=p.brows.map(x=>x*settings.brow)
+ if(p.accent){
+  const a=p.accent
+  a.inner*=settings.brow
+  a.outer*=settings.brow
+  const rest=1-clamp(p.blink)
+  a.open*=rest
+  a.cheek*=rest
+  // Zusätzliche Spannung kann einen echten Lidschlag nie wieder öffnen.
+  p.perEye=[p.blink+rest*a.left,p.blink+rest*a.right]
+ }
  p.corner*=settings.tilt
  if(p.tissue){
   for(const key of ['gap','width','round'])p.tissue[key]*=settings[key]

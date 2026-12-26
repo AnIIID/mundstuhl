@@ -455,8 +455,8 @@ header button{white-space:nowrap}
 #breathState{color:var(--lime)}
 #expressionRow select{min-width:0;padding:9px 12px;font-size:14px}
 #expressionRow{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;font-size:14px;color:var(--muted)}
-#ripple{min-width:55px;flex:1}
-#rippleLevel{font:var(--mono);min-width:6ch;text-align:right}
+#drama,#ripple{min-width:55px;flex:1}
+#dramaLevel,#rippleLevel{font:var(--mono);min-width:6ch;text-align:right}
 .conversation form{overflow:auto}
 #expression,#mood,#hairMode{color:white}
 #moodInfo{min-height:26px;font-size:13px}
@@ -516,6 +516,8 @@ header button{white-space:nowrap}
 #textGrip{height:20px;cursor:ns-resize;touch-action:none;display:grid;place-items:center}
 #textGrip:before{content:'';width:54px;height:4px;background:#707c75;border-radius:4px}
 #textGrip:is(:focus-visible,:hover):before{background:var(--lime)}
+#dramaRow{margin:2px 0 7px;color:var(--muted)}
+#dramaLevel{color:var(--lime)}
 #directionBox summary{cursor:pointer;color:var(--muted);padding:3px 0}
 #directionBox summary span{color:white;font-weight:600}
 #detected{margin-left:10px;color:var(--lime);font-size:13px}

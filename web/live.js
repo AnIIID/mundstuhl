@@ -14,6 +14,20 @@ const actingProfiles={
  angry:{name:'Wütend',left:-2.2,right:-2.45,lid:.12,tilt:-.006,nod:.01,focus:1,curl:.25,lift:-2},
  fear:{name:'Ängstlich',left:2.6,right:1.9,lid:0,tilt:.014,nod:-.008,focus:.88,curl:0,lift:-2}
 }
+// Zusatzbewegungen in Porträtpixeln. Die inneren Brauen ziehen bei
+// Sorge hoch und bei Wut nach unten. Enge Lider links und rechts getrennt.
+const accents={
+ doubt:{inner:-3,outer:2,squeezeL:.04,squeezeR:.21,crease:.34},
+ mock:{inner:-2,outer:3.6,squeezeR:.22},
+ curious:{inner:2,outer:1,open:3.2},
+ tired:{inner:1,outer:-3,squeezeL:.18,squeezeR:.13,glance:.17},
+ threat:{inner:-4,outer:2,squeezeL:.13,squeezeR:.14,crease:.47},
+ joy:{inner:-1,outer:2.8,squeezeL:.11,squeezeR:.13,cheek:4},
+ shock:{inner:2.8,outer:2,open:6},
+ sad:{inner:7,outer:-5,crease:.42,glance:.26},
+ angry:{inner:-6,outer:4,crease:.6,open:1.3},
+ fear:{inner:6,outer:-2,crease:.65,open:4.5,glance:-.1}
+}
 const directions=new Map([['ruhig',null],['neutral',null],['freude','joy'],['angst','fear'],['wut','angry'],
  ...Object.entries(actingProfiles).map(([id,p])=>[p.name.toLowerCase(),id])])
 // Deutsche Satzsignale. Mehrwortsignale vor Fragezeichen, kein Jubel bei „nicht froh“.
@@ -115,7 +129,7 @@ function actingCues(take){
  actingCache.set(take,{refs:sections.map(s=>s.marks),cues,targets})
  return cues
 }
-function act(face,t,eyeTime,take,choice,eyes){
+function act(face,t,eyeTime,take,choice,eyes,extra=0){
  if(choice==='off'||!take.text)return
  const ease=x=>{x=clamp(x);return x*x*(3-2*x)}
  const end=take.media.completed===false?Infinity:take.media.duration
@@ -154,6 +168,13 @@ function act(face,t,eyeTime,take,choice,eyes){
  face.brows=[mix('left'),mix('right')]
  const blink=Math.max(face.blink,slowBlink)
  face.blink=blink+(1-blink)*mix('lid')
+ if(extra){
+  const accent=key=>Object.entries(weights).reduce((sum,[id,w])=>sum+(accents[id][key]||0)*w,0)*fade*extra/total
+  face.accent={inner:accent('inner'),outer:accent('outer'),crease:accent('crease'),
+   open:accent('open'),cheek:accent('cheek'),left:accent('squeezeL'),right:accent('squeezeR')}
+  face.lookY+=accent('glance')
+  face.brows=face.brows.map(b=>b*(1+.78*extra))
+ }
  face.curl=mix('curl')
  face.lift=mix('lift')
  return fade*strongest>.12?label:forced?actingProfiles[choice].name:'Ruhig'

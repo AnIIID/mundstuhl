@@ -372,6 +372,11 @@
    <textarea id="words" rows="2" required aria-label="Sprechtext" placeholder="Was soll der Avatar sagen?"></textarea>
    <div id="directionPanel" hidden>
     <div id="textGrip" tabindex="0" role="separator" aria-orientation="horizontal" aria-label="Texthöhe ändern" title="Höhe ziehen oder Pfeiltasten verwenden"></div>
+    <label class="probeRow" id="dramaRow" title="Zusätzliche Bewegung von Augen, Brauen und Stirn. 0 % zeigt die Grundmimik.">
+     Überzeichnung
+     <input id="drama" type="range" min="0" max="160" step="5" value="100" aria-label="Überzeichnung der Mimik">
+     <output id="dramaLevel" for="drama">100 %</output>
+    </label>
     <details id="directionBox">
      <summary><span>Emotionen</span><output id="detected"></output></summary>
      <small id="directionHint"></small>
@@ -512,7 +517,7 @@ document.write('<script src="../daten/'+(studioMode?'lautabgleich':'lautpaare')+
 <script src="nora.js?v=4"></script>
 <script src="laute.js?v=3"></script>
 <script src="schaedel.js?v=15"></script>
-<script src="kopf.js?v=40"></script>
+<script src="kopf.js?v=41"></script>
 <script src="spur.js?v=21"></script>
 <script src="live.js?v=6"></script>
 <script src="../daten/lautzeiten.js"></script>
