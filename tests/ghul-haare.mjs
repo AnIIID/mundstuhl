@@ -16,7 +16,7 @@ export default async ({cdp,goto,sleep,eval:ev})=>{
  }
  await load('haar')
  const report=await run(compare)
- assert.ok(report.repeat&&report.clock&&!report.error)
+ assert.ok(report.repeat&&report.clock&&!report.error&&report.idleWind&&report.settled)
  assert.ok(report.lag<0&&report.rest===0&&report.inertia>1&&report.wind>1,JSON.stringify(report))
  assert.ok(report.left>3&&report.right>2&&report.minArea>.45&&report.maxArea<1.6,JSON.stringify(report))
  assert.equal(report.protectedPixels,0,JSON.stringify(report))
@@ -53,6 +53,17 @@ function compare(){
  hairMode.value='air';hairMode.onchange()
  const repeat=read(0,0,1122,720).every((v,i)=>v===save[i])
  const clock=media===player&&media.currentTime===stamp
+ // Die Augenuhr läuft nur vor und nach dem Sprechen weiter. Der Ausschnitt
+ // neben dem linken Ohr darf dann nur mit eingeschaltetem Luftzug wandern.
+ function idle(mode){
+  hairMode.value=mode
+  const end=media.duration
+  paint(end,end+1.1)
+  const a=read(210,172,111,308)
+  paint(end,end+1.75)
+  return read(210,172,111,308).some((v,i)=>v!==a[i])
+ }
+ const idleWind=idle('air'),settled=!idle('inertia')
  // Testimpuls bei sonst ruhigem Kopf, ohne Luftzug oder Atmung.
  const impulse=t=>({yaw:t>=.2?.04:0,pitch:0,roll:0,torso:0})
  const lag=hairMotion(.24,impulse,false)[0].x
@@ -90,7 +101,7 @@ function compare(){
  }
  const values={lag,rest,left,right,inertia,wind,minArea,maxArea}
  for(const key in values)values[key]=+values[key].toFixed(4)
- return {text:active.text,frames,repeat,clock,changed,protectedPixels:changed.reduce((a,b)=>a+b),...values,error:gl.getError()}
+ return {text:active.text,frames,repeat,clock,idleWind,settled,changed,protectedPixels:changed.reduce((a,b)=>a+b),...values,error:gl.getError()}
 }
 
 function pair(first,end){

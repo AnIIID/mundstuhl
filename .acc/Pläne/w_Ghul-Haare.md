@@ -2,5 +2,5 @@
 
 - [x] Haaransatz und Kopfbewegung prüfen.
 - [x] Strähnen mit eigenem Nachlauf animieren und Vergleich schaltbar machen.
-- [ ] Bewegung und Gesicht im Browser vergleichen.
+- [x] Bewegung und Gesicht im Browser vergleichen.
 - [ ] Versuch und Prüfergebnisse in Mundstuhl sichern.

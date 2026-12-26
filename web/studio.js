@@ -572,7 +572,9 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  for(const [key] of controls)if(!sample||key!=='gap')p[key]*=settings[key]
  p.bodyTime=t
  if(!studioMode&&avatarIndex===0&&!preview&&!neutral&&!humanActive&&!meshActive&&hairMode.value!=='fixed'){
-  p.hair=hairMotion(t,hairPose,hairMode.value==='air')
+  // Im Leerlauf bleibt die Kopfpose stehen. Nur die Restbewegung und
+  // der Luftzug laufen mit der Augenuhr weiter. Einzelbild hält beide an.
+  p.hair=hairMotion(eyeTime,u=>hairPose(Math.min(u,t)),hairMode.value==='air')
  }
  p.regulate=$('#regulateSkin').checked
  p.limitStretch=$('#limitStretch').checked

@@ -3,6 +3,8 @@
  "frames": 84,
  "repeat": true,
  "clock": true,
+ "idleWind": true,
+ "settled": true,
  "changed": [
   0,
   0,
