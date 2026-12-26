@@ -1,0 +1,192 @@
+{
+ "390": {
+  "h": 84,
+  "overflow": 0,
+  "button": 730.875,
+  "big": 144,
+  "small": 70
+ },
+ "1344": {
+  "h": 132,
+  "overflow": 0,
+  "button": 479.59375,
+  "big": 192,
+  "small": 118
+ },
+ "eyes": [
+  {
+   "id": "doubt",
+   "open": 1195,
+   "closed": 0
+  },
+  {
+   "id": "mock",
+   "open": 1417,
+   "closed": 0
+  },
+  {
+   "id": "curious",
+   "open": 2288,
+   "closed": 0
+  },
+  {
+   "id": "tired",
+   "open": 1064,
+   "closed": 0
+  },
+  {
+   "id": "threat",
+   "open": 1221,
+   "closed": 0
+  },
+  {
+   "id": "joy",
+   "open": 1192,
+   "closed": 0
+  },
+  {
+   "id": "shock",
+   "open": 2398,
+   "closed": 0
+  },
+  {
+   "id": "sad",
+   "open": 1526,
+   "closed": 0
+  },
+  {
+   "id": "angry",
+   "open": 1829,
+   "closed": 0
+  },
+  {
+   "id": "fear",
+   "open": 2348,
+   "closed": 0
+  }
+ ],
+ "repeat": true,
+ "instant": {
+  "override": "Wütend · „Wirklich“",
+  "restore": "Misstrauisch · „Wirklich“",
+  "still": true
+ },
+ "examples": [
+  null,
+  null,
+  "fear",
+  "mock",
+  "threat",
+  "tired",
+  "curious",
+  null
+ ],
+ "detected": [
+  "Auto · Misstrauisch",
+  "Auto · Überrascht",
+  "Wütend",
+  "Auto · Traurig",
+  "Auto · Fröhlich"
+ ],
+ "live": {
+  "name": "Piper · Thorsten",
+  "spoken": "Wirklich? Wow, das ist unglaublich! Jetzt hör mir zu! Das tut mir leid. Wir haben es geschafft!",
+  "cues": [
+   {
+    "mode": "doubt",
+    "word": "Wirklich",
+    "at": 0,
+    "peak": 0.19
+   },
+   {
+    "mode": "shock",
+    "word": "Wow",
+    "at": 0.7840625,
+    "peak": 0.9740625
+   },
+   {
+    "mode": "angry",
+    "word": "Jetzt",
+    "at": 2.6798125,
+    "peak": 2.8698125
+   },
+   {
+    "mode": "sad",
+    "word": "tut",
+    "at": 3.9657500000000003,
+    "peak": 4.15575
+   },
+   {
+    "mode": "joy",
+    "word": "geschafft",
+    "at": 5.328500000000001,
+    "peak": 5.518500000000001
+   }
+  ],
+  "silent": true
+ },
+ "frames": 146,
+ "qwen": {
+  "name": "Qwen · Ryan",
+  "spoken": "Wirklich? Wow, das ist unglaublich! Jetzt hör mir zu! Das tut mir leid. Wir haben es geschafft!",
+  "cues": [
+   {
+    "mode": "doubt",
+    "word": "Wirklich",
+    "at": 0,
+    "peak": 0.19
+   },
+   {
+    "mode": "shock",
+    "word": "Wow",
+    "at": 1.1345297652517636,
+    "peak": 1.3245297652517636
+   },
+   {
+    "mode": "angry",
+    "word": "Jetzt",
+    "at": 3.426471315484152,
+    "peak": 3.616471315484152
+   },
+   {
+    "mode": "sad",
+    "word": "tut",
+    "at": 5.49789193923144,
+    "peak": 5.687891939231441
+   },
+   {
+    "mode": "joy",
+    "word": "geschafft",
+    "at": 7.609996666666669,
+    "peak": 7.79999666666667
+   }
+  ],
+  "silent": true
+ },
+ "ryanFrames": 228,
+ "replay": true,
+ "contacts": {
+  "files": 30,
+  "closed": 167,
+  "touch": 126,
+  "matched": 113,
+  "hits": 86,
+  "shifted": 14
+ },
+ "lids": [
+  {
+   "open": 899,
+   "half": 494,
+   "almost": 0,
+   "closed": 0,
+   "reopened": 899
+  },
+  {
+   "open": 1010,
+   "half": 538,
+   "almost": 0,
+   "closed": 0,
+   "reopened": 1010
+  }
+ ]
+}
