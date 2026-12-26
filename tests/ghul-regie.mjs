@@ -82,6 +82,15 @@ export default async ({cdp,goto,sleep,eval:ev,screenshot})=>{
  report.detected=input.before
  assert.deepEqual(input.before,['Auto · Misstrauisch','Auto · Überrascht','Wütend','Auto · Traurig','Auto · Fröhlich'])
  report.live=await run(speak)
+ report.transition=await run(()=>{
+  const t=actingCues(active)[1].peak
+  const face=watchful(t,t)
+  const previous=t-actingCues(active)[0].peak
+  const u=clamp((1.55-previous)/1.08)
+  const oldWeight=u*u*(3-2*u)
+  return {at:t,oldOpen:6/(1+oldWeight),open:face.accent.open,blink:face.blink}
+ })
+ assert.ok(report.transition.open>5.99&&report.transition.oldOpen<report.transition.open)
  assert.deepEqual(report.live.cues.map(c=>c.mode),['doubt','shock','angry','sad','joy'])
  assert.ok(report.live.silent,JSON.stringify(report.live))
  if(process.env.MUNDSTUHL_REGIE_VIDEO==='1')report.frames=await movie(run,renderPair,'ghul-emotionsregie')

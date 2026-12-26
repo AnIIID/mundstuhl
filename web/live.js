@@ -149,14 +149,19 @@ function act(face,t,eyeTime,take,choice,eyes,extra=0){
  const weights={}
  let strongest=0,label='',slowBlink=0,lastBlink=-Infinity
  if(forced)weights[choice]=.65
- for(const cue of actingCues(take)){
+ const cues=actingCues(take)
+ for(const [index,cue] of cues.entries()){
   const id=forced?choice:cue.mode
   if(!id)continue
   const tiredBlink=id==='tired'&&cue.peak-lastBlink>=3.2
   if(tiredBlink)lastBlink=cue.peak
   const dt=t-cue.peak
   if(dt<-.52||dt>1.55)continue
-  const weight=ease((dt+.52)/.52)*ease((1.55-dt)/1.08)
+  // Bei schnellen Antworten den alten Akzent bis zum nächsten lösen.
+  // Sonst zieht z.B. Misstrauen das obere Lid noch beim Staunen herunter.
+  const next=cues[index+1]
+  const release=!forced&&next&&next.mode!==id?ease((next.peak-t)/.52):1
+  const weight=ease((dt+.52)/.52)*ease((1.55-dt)/1.08)*release
   weights[id]=Math.max(weights[id]||0,weight)
   if(weight>strongest){
    strongest=weight

@@ -101,31 +101,37 @@
    {
     "mode": "shock",
     "word": "Wow",
-    "at": 0.7840625,
-    "peak": 0.9740625
+    "at": 0.772125,
+    "peak": 0.9621249999999999
    },
    {
     "mode": "angry",
     "word": "Jetzt",
-    "at": 2.6798125,
-    "peak": 2.8698125
+    "at": 2.70275,
+    "peak": 2.89275
    },
    {
     "mode": "sad",
     "word": "tut",
-    "at": 3.9657500000000003,
-    "peak": 4.15575
+    "at": 4.0146875,
+    "peak": 4.2046875
    },
    {
     "mode": "joy",
     "word": "geschafft",
-    "at": 5.328500000000001,
-    "peak": 5.518500000000001
+    "at": 5.396999999999999,
+    "peak": 5.587
    }
   ],
   "silent": true
  },
- "frames": 146,
+ "transition": {
+  "at": 0.9621249999999999,
+  "oldOpen": 3.3167277408706157,
+  "open": 6,
+  "blink": 0
+ },
+ "frames": 149,
  "qwen": {
   "name": "Qwen · Ryan",
   "spoken": "Wirklich? Wow, das ist unglaublich! Jetzt hör mir zu! Das tut mir leid. Wir haben es geschafft!",
@@ -139,31 +145,31 @@
    {
     "mode": "shock",
     "word": "Wow",
-    "at": 1.1345297652517636,
-    "peak": 1.3245297652517636
+    "at": 0.9883040000000001,
+    "peak": 1.178304
    },
    {
     "mode": "angry",
     "word": "Jetzt",
-    "at": 3.426471315484152,
-    "peak": 3.616471315484152
+    "at": 2.9600400000000002,
+    "peak": 3.15004
    },
    {
     "mode": "sad",
     "word": "tut",
-    "at": 5.49789193923144,
-    "peak": 5.687891939231441
+    "at": 4.873517358961383,
+    "peak": 5.063517358961383
    },
    {
     "mode": "joy",
     "word": "geschafft",
-    "at": 7.609996666666669,
-    "peak": 7.79999666666667
+    "at": 7.070996666666669,
+    "peak": 7.260996666666669
    }
   ],
   "silent": true
  },
- "ryanFrames": 228,
+ "ryanFrames": 206,
  "replay": true,
  "contacts": {
   "files": 30,
