@@ -290,3 +290,44 @@ Bei 25 Hz lag das 95. Perzentil der absoluten Spaltänderung in den drei Referen
 - Mit dem Browser-Skript im isolierten Profil und MUNDSTUHL_URL des Studios `D:\Projekte\mundstuhl\tests\ghul-lippendruck.mjs` ausführen. Die Messung prüft auch Medienuhr und Rücksprung. `D:\Projekte\mundstuhl\tests\sprechproben.mjs` prüft das Umschalten bei laufender neuer Aufnahme und erneutes Laden. `D:\Projekte\mundstuhl\tests\konversation.mjs` prüft Streaming, Unterbrechen und Ersetzen mit lokalem Piper (2.024 Zeichen, 45 Abschnitte, 109,63 s). Kein Qwen-Test in diesem Versuch.
 - Erster Versuch unter `D:\Projekte\mundstuhl\docs\ghul-lippendruck-v1.json` und `D:\Projekte\mundstuhl\ergebnis\vergleich\ghul-lippendruck-v1.png`. Zwischenstand vor der letzten Konturkorrektur im Commit 393f489.
 - Endfassung unter `D:\Projekte\mundstuhl\docs\ghul-lippendruck.json` und `D:\Projekte\mundstuhl\ergebnis\vergleich\ghul-lippendruck.png`.
+
+## Ghul mit ruhigem Blick und schiefem Biss
+
+In Konversation und Sprechproben steuert „Ausdruck“ den Ghul unabhängig von A bis F. „Bisher · Worttakt“ behält die frühere Bewegung, „Ruhiger Blick“ ändert das obere Gesicht und den Oberkörper. „Ghul · Schiefer Biss“ ergänzt den einseitigen Kieferzug. Die Messspuren im Studio bleiben erhalten. [Kiefer mit Skelett](http://127.0.0.1:8766/web/ghoul.html?live=1&sprechprobe=1&stelle=skelett) und [Lid-Standbild](http://127.0.0.1:8766/web/ghoul.html?live=1&sprechprobe=1&stelle=blick) verwenden die bei der Prüfung aktive Studioadresse.
+
+### Bewegungsmodell
+
+[VOCA](https://voca.is.tue.mpg.de/) lernt die Bewegung eines 3D-Gesichts aus Sprache. Die [Veröffentlichung, Abschnitt 8](https://download.is.tue.mpg.de/voca/voca_paper_final.pdf) beschreibt die schwache Bindung von Blick, Brauen und Kopf an den Ton. Hier dient das als Vergleich für die Trennung von Artikulation und Blick. Keine VOCA-Gewichte, Scanfolgen oder FLAME-Modelle übernommen.
+
+Der Ghul nutzt ein eigenes Skelett mit Schultergürtel, Hals, Schädel, drehbarem Unterkiefer und starren Zahnankern. Im Porträt bleiben die Augen zwei im Shader berechnete Kugelausschnitte mit Lidmasken. Die Brauen bewegen Hautknoten. Das eingeblendete Skelett zeigt diese lokalen Verformungen nicht einzeln.
+
+Vorher summierten sich bei kurzen Wörtern die Akzente für Nicken und Brauen. Zusätzlich bewegten Sinuskurven Kopf und Oberkörper. Jetzt setzen die Augen kurze seitliche Blickwechsel an. Der Kopf folgt mit 110 ms Verzögerung, die Brauen bewegen sich selten und unterschiedlich weit. Die Phasen sind aus Text und Medienzeit reproduzierbar. Die Bewegung interpretiert keine Emotion. Die Ruhe kann bei sehr kurzen Sätzen statisch wirken.
+
+Bei E und F zieht der Kiefer beim Öffnen gefedert nach links im Bild und löst den Zug langsamer. Die Oberlippe hebt sich einseitig über der Eckzahnregion. Kleine Öffnungen und Zahnkontakt unterdrücken den zusätzlichen Lippenzug. A bis D nutzen eine einfachere Kopplung an den Spalt. F bleibt voreingestellt. Der stärkste Seitenschub bei „Lippenschluss · Deutlich“ betrug 5,52 Porträtpixel.
+
+### Vergleich bei gleichem Ton
+
+30 Projektaufnahmen, 3.357 Zeitpunkte bei 25 Hz. Maxima der Steuerkurven über alle Aufnahmen. Geschwindigkeit als Länge der Änderung von Drehen, Nicken und Neigen je Zeitschritt, ohne Sprünge zwischen Aufnahmen.
+
+| Messgröße | Worttakt | Schiefer Biss |
+|---|---:|---:|
+| Nicken absolut | 5,123° | 0,344° |
+| Brauen absolut in Rig-Einheiten | 5,346 | 0,810 |
+| Geschwindigkeit der Kopfwinkel | 30,051°/s | 4,189°/s |
+
+Bei „Lippenschluss · Deutlich“ sank die Summe der vertikalen Wege eines kopffesten Referenzpunkts zwischen den Augen von 69,48 auf 5,70 Porträtpixel. Das ist der Weg über die gesamte Aufnahme. Es ist keine Messung der Pupillen. Die drei menschlichen Vergleichsspuren erreichen alle die Kappung für Nicken und Brauen. Ihre Spitzen sind als Zielwert ungeeignet. Ob der Ghul natürlicher wirkt, bleibt eine Frage der Sichtung.
+
+Im WebGL-Netz schließen 167 von 167 M/B/P-Zielen und 126 von 126 F/W-Zielen erreichen die Zahnkante. Der unabhängige CTC-Vergleich bleibt bei 86 von 113 Verschlüssen, 180 ms später bei 14 von 113. Dieselben Grenzwerte wie bei F. Direkter Wechsel behält die Medienuhr. Rücksprung zum gleichen Bild ergab gleiche Pixel.
+
+### Lidschluss und Gegenprobe
+
+Die Standardkurve schließt in 85 ms, hält mindestens 44 ms und öffnet in 150 ms. In einer Minute simulierter Medienzeit für „Lippenschluss · Deutlich“ waren alle 14 vollen Schließungen auch bei 25 Hz enthalten. Das prüft das Abtastraster. Bei ausgelassenen Browserbildern kann ein Lidschlag kürzer erscheinen.
+
+Bei fixiertem Kopf wurde der Blick zwischen −0,9 und +0,9 gewechselt. Gezählt wurden je Auge die Pixel mit mehr als vier Stufen Differenz im Rotkanal. Offen 899/1.010, halb geschlossen 494/538, bei 99,9 % und 100 % geschlossen jeweils 0/0, danach wieder 899/1.010. Das prüft auf durchscheinende Blickbewegung. Die Vergleichstafel zeigt zusätzlich die Lidhaut. Kurz vor dem Schluss war noch ein Rest der Irisbewegung sichtbar. Er wird jetzt auf den letzten fünf Prozent weich ausgeblendet.
+
+### Wiederholung
+
+- `D:\Projekte\mundstuhl\tests\ghul-ausdruck.mjs` im isolierten Browser mit MUNDSTUHL_URL des Studios. Ergebnis unter `D:\Projekte\mundstuhl\docs\ghul-ausdruck.json` und `D:\Projekte\mundstuhl\ergebnis\vergleich\ghul-ausdruck.png`.
+- Vorversuch unter `D:\Projekte\mundstuhl\ergebnis\vergleich\ghul-biss-ohne-lippenzug.png`. Oben ruhig, unten Seitenschub ohne zusätzlichen Lippenzug bei 166, 922 und 2.880 ms.
+- `D:\Projekte\mundstuhl\tests\anker-augen.mjs` prüft Lidseiten, Anker, Zeitregler und Speicherung. Bei Nora lag das alte Klickziel auf f15. Die Gegenprobe setzt f7 auf freie Haut. Beide Figuren bestanden.
+- `D:\Projekte\mundstuhl\tests\konversation.mjs` mit Piper, 2.024 Zeichen, 45 Teile, 109,48 s. Streaming, Zeitmarken, Unterbrechen und Ersetzen bestanden. Qwen wurde in dieser Runde nicht geprüft.
