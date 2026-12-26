@@ -1,0 +1,179 @@
+{
+ "390": {
+  "h": 84,
+  "overflow": 0,
+  "button": 732.46875,
+  "big": 144,
+  "small": 70
+ },
+ "1344": {
+  "h": 132,
+  "overflow": 0,
+  "button": 481.1875,
+  "big": 192,
+  "small": 118
+ },
+ "eyes": [
+  {
+   "id": "reluctant",
+   "open": 1315,
+   "closed": 0
+  },
+  {
+   "id": "doubt",
+   "open": 1283,
+   "closed": 0
+  },
+  {
+   "id": "mock",
+   "open": 1530,
+   "closed": 0
+  },
+  {
+   "id": "curious",
+   "open": 2599,
+   "closed": 0
+  },
+  {
+   "id": "tired",
+   "open": 1092,
+   "closed": 0
+  },
+  {
+   "id": "threat",
+   "open": 1141,
+   "closed": 0
+  },
+  {
+   "id": "joy",
+   "open": 1273,
+   "closed": 0
+  },
+  {
+   "id": "shock",
+   "open": 2733,
+   "closed": 0
+  },
+  {
+   "id": "sad",
+   "open": 1624,
+   "closed": 0
+  },
+  {
+   "id": "angry",
+   "open": 1962,
+   "closed": 0
+  },
+  {
+   "id": "fear",
+   "open": 2635,
+   "closed": 0
+  }
+ ],
+ "repeat": true,
+ "instant": {
+  "override": "Wütend · „Wirklich“",
+  "restore": "Misstrauisch · „Wirklich“",
+  "still": true
+ },
+ "examples": [
+  null,
+  null,
+  "fear",
+  "mock",
+  "threat",
+  "tired",
+  "curious",
+  null
+ ],
+ "detected": [
+  "Auto · Misstrauisch",
+  "Auto · Überrascht",
+  "Wütend",
+  "Auto · Traurig",
+  "Auto · Fröhlich"
+ ],
+ "live": {
+  "name": "Piper · Thorsten",
+  "spoken": "Wirklich? Wow, das ist unglaublich! Jetzt hör mir zu! Das tut mir leid. Wir haben es geschafft!",
+  "cues": [
+   {
+    "mode": "doubt",
+    "from": 0,
+    "word": "Wirklich",
+    "at": 0,
+    "peak": 0.19,
+    "short": true,
+    "until": 0.7606875000000001
+   },
+   {
+    "mode": "shock",
+    "from": 0.7606875000000001,
+    "word": "Wow",
+    "at": 0.7606875000000001,
+    "peak": 0.9506875000000001,
+    "short": false,
+    "until": 2.643625
+   },
+   {
+    "mode": "angry",
+    "from": 2.643625,
+    "word": "Jetzt",
+    "at": 2.643625,
+    "peak": 2.833625,
+    "short": false,
+    "until": 3.7063125
+   },
+   {
+    "mode": "sad",
+    "from": 3.7063125,
+    "word": "tut",
+    "at": 3.9189375,
+    "peak": 4.108937500000001,
+    "short": false,
+    "until": 4.73675
+   },
+   {
+    "mode": "joy",
+    "from": 4.73675,
+    "word": "geschafft",
+    "at": 5.2538124999999996,
+    "peak": 5.4438125,
+    "short": false,
+    "until": 5.8138125
+   }
+  ],
+  "silent": true
+ },
+ "transition": {
+  "at": 0.9506875000000001,
+  "oldOpen": 3.293691557530399,
+  "open": 6,
+  "blink": 0
+ },
+ "replay": true,
+ "contacts": {
+  "files": 30,
+  "closed": 167,
+  "touch": 126,
+  "matched": 113,
+  "hits": 86,
+  "shifted": 14
+ },
+ "lids": [
+  {
+   "open": 1027,
+   "half": 501,
+   "almost": 0,
+   "closed": 0,
+   "reopened": 1027
+  },
+  {
+   "open": 1071,
+   "half": 535,
+   "almost": 0,
+   "closed": 0,
+   "reopened": 1071
+  }
+ ]
+}
