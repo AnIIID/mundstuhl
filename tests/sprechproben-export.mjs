@@ -1,5 +1,5 @@
 // Archiviert die tatsächlich vom Player verwendeten Samples einschließlich Vorlaufkürzung.
-import {writeFileSync,existsSync} from 'node:fs'
+import {writeFileSync,existsSync,readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 const cases=[
  ['kontakt','Lippenschluss','Mama, Papa, bunte Blumen. Beim Bäcker gibt es Mohnbrötchen.'],
@@ -24,9 +24,11 @@ export default async ({cdp,goto,sleep,eval:ev} )=>{
  await goto(new URL('/web/ghoul.html?live=1',process.env.MUNDSTUHL_URL||'http://127.0.0.1:8775/').href)
  for(let i=0;i<150&&!await ev('!!active');i++)await sleep(60)
  const sch=process.env.MUNDSTUHL_SCH==='1'
- const set=sch?schCases.map(([id,title,voice])=>[id,title,cases[1][2],voice]):cases
+ const long=process.env.MUNDSTUHL_MONOLOG==='1'
+ const monolog=long&&readFileSync('tests/glatthaut.txt','utf8').trim()
+ const set=long?[['glatthaut-ryan','Qwen · Ryan',monolog,'qwen:ryan'],['glatthaut-thorsten','Piper · Thorsten',monolog,'piper']]:sch?schCases.map(([id,title,voice])=>[id,title,cases[1][2],voice]):cases
  for(const [id,title,text,voice='piper'] of set){
-  const file='ghul-'+id+(sch||style==='original'?'':'-'+style)
+  const file='ghul-'+id+(long||sch||style==='original'?'':'-'+style)
   if(style==='neu'&&!['zahlen','einheiten','kuerzel'].includes(id))continue
   if(existsSync(folder+file+'.json'))continue
   if(sch&&voice==='piper')throw Error('Die unveränderte Piper-Basis ist eine eingefrorene Referenz.')
@@ -34,7 +36,7 @@ export default async ({cdp,goto,sleep,eval:ev} )=>{
   assert.ok(!exceptionDetails,exceptionDetails?.exception?.description)
   const {data,...info}=result.value
   assert.ok(info.sections.every(s=>s.timing===(voice==='piper'?'piper':'pairs')))
-  if(sch)Object.assign(info,{voice:title,piper:voice==='piper'})
+  if(sch||long)Object.assign(info,{voice:title,piper:voice==='piper'})
   const pcm=Buffer.from(data,'base64')
   const header=Buffer.alloc(44)
   header.write('RIFF');header.writeUInt32LE(36+pcm.length,4);header.write('WAVEfmt ',8)
@@ -43,7 +45,7 @@ export default async ({cdp,goto,sleep,eval:ev} )=>{
   header.write('data',36);header.writeUInt32LE(pcm.length,40)
   writeFileSync(folder+file+'.wav',Buffer.concat([header,pcm]),{flag:'wx'})
   writeFileSync(folder+file+'.json',JSON.stringify({id,title,text,...info},null,1)+'\n',{flag:'wx'})
-  results.push([file,info.spoken,info.alternative,info.sections.map(s=>s.marks.map(m=>m[1]).join('')).join(' ')])
+  results.push(long?[file,pcm.length/32000,info.sections.length]:[file,info.spoken,info.alternative,info.sections.map(s=>s.marks.map(m=>m[1]).join('')).join(' ')])
  }
  return results
 }
@@ -64,5 +66,5 @@ async function capture(text,style,voice){
  const lib=await import('./nrmlz.js')
  await lib.default()
  return {data:btoa(raw),spoken:active.form.spoken,alternative:lib.normalize('de',text),
-  sections:active.sections.map(({start,duration,marks,timing})=>({start,duration,marks,timing}))}
+  sections:active.sections.map(({part,start,duration,marks,timing})=>({part,start,duration,marks,timing}))}
 }
