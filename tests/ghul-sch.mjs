@@ -42,13 +42,13 @@ console.log({db,peak:Math.max(...sch)})
 // Dieselbe Zuordnung wie bei eigenen Browseraufnahmen. Ursprüngliche
 // Schätzwerte für den Vergleich der beiden Qwen-Stimmen aufbewahren.
 const anchors=JSON.parse(readFileSync('docs/ghul-sch-zeit.json','utf8'))
-const fit=runInNewContext(readFileSync('web/sprechprobe.js','utf8')+'\n;fitTrialMarks',{clamp})
+const fit=runInNewContext(readFileSync('web/qwen.js','utf8').split('let bus')[0]+'\n;fitSection',{clamp})
 for(const [voice,letters] of Object.entries(anchors)){
  const meta=read('sch-'+voice),s=meta.sections[0]
  assert.equal(meta.sections.length,1)
  s.liveMarks??=s.marks
- assert.throws(()=>fit([s],letters.slice(0,3)),/Wortgrenzen/)
- const [aligned]=fit([{...s,marks:s.liveMarks}],letters)
+ assert.throws(()=>fit({...s,part:meta.spoken},letters.slice(0,3)),/Wortgrenzen|Lautfolge/)
+ const aligned=fit({...s,part:meta.spoken,marks:s.liveMarks},letters)
  s.marks=aligned.marks
  s.timing=aligned.timing
  assert.ok(s.marks.every(([t],i)=>t<s.duration&&(!i||t>s.marks[i-1][0])))

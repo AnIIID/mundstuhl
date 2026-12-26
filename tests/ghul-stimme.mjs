@@ -102,6 +102,7 @@ async function check(){
  return r
 }
 async function talk(){
+ $('#wordSync').checked=false // Gegenprobe im Direktstream
  const out=[]
  for(const text of ['Schau mal, die Schuhe stehen schon im Schrank.','SCH','Schule, Fisch und Tisch.']){
   if(out.length===2){voiceSelect.value='piper';voiceSelect.onchange()}

@@ -50,6 +50,7 @@ export default async ({cdp,goto,sleep,eval:ev} )=>{
  return results
 }
 async function capture(text,style,voice){
+ $('#wordSync').checked=false // Gegenprobe im Direktstream
  window.originalStart??=AudioBufferSourceNode.prototype.start
  AudioBufferSourceNode.prototype.start=window.silentStart??=function(...args){
   if(this.context instanceof AudioContext)this.disconnect()

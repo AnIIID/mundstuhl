@@ -1,0 +1,3572 @@
+{
+ "ryan": {
+  "original": {
+   "n": 291,
+   "median": 97,
+   "p90": 311,
+   "over150": 101,
+   "max": 2832
+  },
+  "sync": {
+   "n": 291,
+   "median": 51,
+   "p90": 113,
+   "over150": 12,
+   "max": 504
+  },
+  "words": [
+   {
+    "word": "du",
+    "original": 56,
+    "sync": 73,
+    "whisper": 70
+   },
+   {
+    "word": "bist",
+    "original": 275,
+    "sync": 238
+   },
+   {
+    "word": "also",
+    "original": 548,
+    "sync": 473,
+    "whisper": 430
+   },
+   {
+    "word": "wieder",
+    "original": 856,
+    "sync": 732,
+    "whisper": 670
+   },
+   {
+    "word": "da",
+    "original": 1085,
+    "sync": 933,
+    "whisper": 910
+   },
+   {
+    "word": "glatthaut",
+    "original": 1747,
+    "sync": 1713
+   },
+   {
+    "word": "stehst",
+    "original": 2681,
+    "sync": 2878,
+    "whisper": 2820
+   },
+   {
+    "word": "einfach",
+    "original": 3113,
+    "sync": 3290,
+    "whisper": 3220
+   },
+   {
+    "word": "so",
+    "original": 3459,
+    "sync": 3573,
+    "whisper": 3550
+   },
+   {
+    "word": "vor",
+    "original": 3758,
+    "sync": 3853,
+    "whisper": 3790
+   },
+   {
+    "word": "meiner",
+    "original": 4102,
+    "sync": 4073,
+    "whisper": 4010
+   },
+   {
+    "word": "tür",
+    "original": 4453,
+    "sync": 4393,
+    "whisper": 4310
+   },
+   {
+    "word": "als",
+    "original": 5326,
+    "sync": 5510,
+    "whisper": 5440
+   },
+   {
+    "word": "hättest",
+    "original": 5606,
+    "sync": 5825,
+    "whisper": 5810
+   },
+   {
+    "word": "du",
+    "original": 5839,
+    "sync": 6030,
+    "whisper": 6020
+   },
+   {
+    "word": "den",
+    "original": 6043,
+    "sync": 6160,
+    "whisper": 6160
+   },
+   {
+    "word": "ganzen",
+    "original": 6316,
+    "sync": 6440,
+    "whisper": 6370
+   },
+   {
+    "word": "tag",
+    "original": 6634,
+    "sync": 6770,
+    "whisper": 6680
+   },
+   {
+    "word": "zeit",
+    "original": 6980,
+    "sync": 7178,
+    "phones": [
+     [
+      "t",
+      6842
+     ],
+     [
+      "s",
+      6893
+     ],
+     [
+      "a",
+      6992
+     ],
+     [
+      "ɪ",
+      7050
+     ],
+     [
+      "t",
+      7118
+     ]
+    ],
+    "aligned": [
+     [
+      "t",
+      6995
+     ],
+     [
+      "s",
+      7040
+     ],
+     [
+      "a",
+      7160
+     ],
+     [
+      "ɪ",
+      7240
+     ],
+     [
+      "t",
+      7360
+     ]
+    ],
+    "whisper": 7070
+   },
+   {
+    "word": "na",
+    "original": 7871,
+    "sync": 7940,
+    "whisper": 7940
+   },
+   {
+    "word": "schön",
+    "original": 8188,
+    "sync": 8225,
+    "whisper": 8130
+   },
+   {
+    "word": "wenn",
+    "original": 8807,
+    "sync": 8725,
+    "whisper": 8750
+   },
+   {
+    "word": "es",
+    "original": 9014,
+    "sync": 8880,
+    "whisper": 8860
+   },
+   {
+    "word": "unbedingt",
+    "original": 9393,
+    "sync": 9390,
+    "whisper": 9180
+   },
+   {
+    "word": "sein",
+    "original": 9766,
+    "sync": 9785,
+    "whisper": 9640
+   },
+   {
+    "word": "muss",
+    "original": 10017,
+    "sync": 10045,
+    "whisper": 10010
+   },
+   {
+    "word": "erzähle",
+    "original": 10901,
+    "sync": 10931
+   },
+   {
+    "word": "ich",
+    "original": 11175,
+    "sync": 11171,
+    "whisper": 11190
+   },
+   {
+    "word": "dir",
+    "original": 11324,
+    "sync": 11321,
+    "whisper": 11280
+   },
+   {
+    "word": "eben",
+    "original": 11587,
+    "sync": 11611,
+    "whisper": 11510
+   },
+   {
+    "word": "noch",
+    "original": 11796,
+    "sync": 11843,
+    "whisper": 11780
+   },
+   {
+    "word": "was",
+    "original": 11983,
+    "sync": 12021,
+    "whisper": 11970
+   },
+   {
+    "word": "über",
+    "original": 12195,
+    "sync": 12241,
+    "whisper": 12170
+   },
+   {
+    "word": "die",
+    "original": 12341,
+    "sync": 12378,
+    "whisper": 12350
+   },
+   {
+    "word": "alte",
+    "original": 12570,
+    "sync": 12601,
+    "whisper": 12520
+   },
+   {
+    "word": "welt",
+    "original": 12766,
+    "sync": 12901,
+    "whisper": 12770
+   },
+   {
+    "word": "auch",
+    "original": 13246,
+    "sync": 13456,
+    "whisper": 13430
+   },
+   {
+    "word": "wenn",
+    "original": 13435,
+    "sync": 13601,
+    "whisper": 13590
+   },
+   {
+    "word": "mir",
+    "original": 13644,
+    "sync": 13751
+   },
+   {
+    "word": "der",
+    "original": 13822,
+    "sync": 13851,
+    "whisper": 13860
+   },
+   {
+    "word": "staub",
+    "original": 14070,
+    "sync": 14086,
+    "whisper": 14080
+   },
+   {
+    "word": "schon",
+    "original": 14370,
+    "sync": 14381,
+    "whisper": 14310
+   },
+   {
+    "word": "wieder",
+    "original": 14613,
+    "sync": 14621,
+    "whisper": 14530
+   },
+   {
+    "word": "die",
+    "original": 14789,
+    "sync": 14798,
+    "whisper": 14770
+   },
+   {
+    "word": "kehle",
+    "original": 15042,
+    "sync": 15031,
+    "whisper": 15010
+   },
+   {
+    "word": "zuklebt",
+    "original": 15475,
+    "sync": 15468,
+    "whisper": 15420
+   },
+   {
+    "word": "moment",
+    "original": 16561,
+    "sync": 16687,
+    "whisper": 16560
+   },
+   {
+    "word": "mal",
+    "original": 16940,
+    "sync": 17137,
+    "whisper": 16980
+   },
+   {
+    "word": "warum",
+    "original": 17573,
+    "sync": 17877,
+    "whisper": 17830
+   },
+   {
+    "word": "schaust",
+    "original": 17932,
+    "sync": 18206,
+    "whisper": 18120
+   },
+   {
+    "word": "du",
+    "original": 18151,
+    "sync": 18397,
+    "whisper": 18390
+   },
+   {
+    "word": "eigentlich",
+    "original": 18539,
+    "sync": 18715,
+    "whisper": 18580
+   },
+   {
+    "word": "die",
+    "original": 18833,
+    "sync": 18985,
+    "whisper": 18870
+   },
+   {
+    "word": "ganze",
+    "original": 19088,
+    "sync": 19207,
+    "whisper": 19150
+   },
+   {
+    "word": "zeit",
+    "original": 19415,
+    "sync": 19535,
+    "phones": [
+     [
+      "t",
+      19298
+     ],
+     [
+      "s",
+      19344
+     ],
+     [
+      "a",
+      19431
+     ],
+     [
+      "ɪ",
+      19482
+     ],
+     [
+      "t",
+      19531
+     ]
+    ],
+    "aligned": [
+     [
+      "t",
+      19422
+     ],
+     [
+      "s",
+      19467
+     ],
+     [
+      "a",
+      19547
+     ],
+     [
+      "ɪ",
+      19587
+     ],
+     [
+      "t",
+      19647
+     ]
+    ],
+    "whisper": 19440
+   },
+   {
+    "word": "so",
+    "original": 19655,
+    "sync": 19767,
+    "whisper": 19730
+   },
+   {
+    "word": "nervös",
+    "original": 19979,
+    "sync": 20087,
+    "whisper": 20040
+   },
+   {
+    "word": "auf",
+    "original": 20274,
+    "sync": 20407,
+    "whisper": 20330
+   },
+   {
+    "word": "meine",
+    "original": 20531,
+    "sync": 20597,
+    "whisper": 20530
+   },
+   {
+    "word": "kiste",
+    "original": 20846,
+    "sync": 20907,
+    "whisper": 20820
+   },
+   {
+    "word": "da",
+    "original": 21059,
+    "sync": 21147,
+    "whisper": 21110
+   },
+   {
+    "word": "hinten",
+    "original": 21331,
+    "sync": 21397,
+    "whisper": 21340
+   },
+   {
+    "word": "in",
+    "original": 21557,
+    "sync": 21617,
+    "whisper": 21570
+   },
+   {
+    "word": "der",
+    "original": 21707,
+    "sync": 21737,
+    "whisper": 21730
+   },
+   {
+    "word": "ecke",
+    "original": 21944,
+    "sync": 21947,
+    "whisper": 21900
+   },
+   {
+    "word": "hat",
+    "original": 22736,
+    "sync": 22706,
+    "whisper": 22700
+   },
+   {
+    "word": "dich",
+    "original": 22917,
+    "sync": 22851,
+    "whisper": 22820
+   },
+   {
+    "word": "etwa",
+    "original": 23162,
+    "sync": 23026,
+    "whisper": 23000
+   },
+   {
+    "word": "jemand",
+    "original": 23496,
+    "sync": 23316,
+    "whisper": 23240
+   },
+   {
+    "word": "aus",
+    "original": 23800,
+    "sync": 23536,
+    "whisper": 23470
+   },
+   {
+    "word": "bunkerstadt",
+    "original": 24140,
+    "sync": 23886,
+    "whisper": 23820
+   },
+   {
+    "word": "geschickt",
+    "original": 24569,
+    "sync": 24336,
+    "whisper": 24260
+   },
+   {
+    "word": "um",
+    "original": 25128,
+    "sync": 25016,
+    "whisper": 24970
+   },
+   {
+    "word": "hier",
+    "original": 25294,
+    "sync": 25356,
+    "whisper": 25250
+   },
+   {
+    "word": "rumzuschnüffeln",
+    "original": 25779,
+    "sync": 25826,
+    "whisper": 25790
+   },
+   {
+    "word": "ach",
+    "original": 26921,
+    "sync": 26977,
+    "whisper": 26610
+   },
+   {
+    "word": "schau",
+    "original": 27346,
+    "sync": 27398,
+    "whisper": 27410
+   },
+   {
+    "word": "dich",
+    "original": 27522,
+    "sync": 27572,
+    "whisper": 27540
+   },
+   {
+    "word": "doch",
+    "original": 27697,
+    "sync": 27732,
+    "whisper": 27690
+   },
+   {
+    "word": "an",
+    "original": 27885,
+    "sync": 27974,
+    "whisper": 27920
+   },
+   {
+    "word": "kleiner",
+    "original": 28352,
+    "sync": 28324,
+    "whisper": 28360
+   },
+   {
+    "word": "du",
+    "original": 28805,
+    "sync": 28884,
+    "whisper": 28890
+   },
+   {
+    "word": "würdest",
+    "original": 29049,
+    "sync": 29074,
+    "whisper": 29050
+   },
+   {
+    "word": "nicht",
+    "original": 29312,
+    "sync": 29304,
+    "whisper": 29250
+   },
+   {
+    "word": "mal",
+    "original": 29543,
+    "sync": 29484,
+    "whisper": 29420
+   },
+   {
+    "word": "fünf",
+    "original": 29770,
+    "sync": 29724,
+    "whisper": 29630
+   },
+   {
+    "word": "minuten",
+    "original": 30096,
+    "sync": 30064,
+    "whisper": 29920
+   },
+   {
+    "word": "im",
+    "original": 30358,
+    "sync": 30334,
+    "whisper": 30240
+   },
+   {
+    "word": "verstrahlten",
+    "original": 30709,
+    "sync": 30684,
+    "whisper": 30650
+   },
+   {
+    "word": "schlick",
+    "original": 31125,
+    "sync": 31104,
+    "whisper": 31070
+   },
+   {
+    "word": "überleben",
+    "original": 31508,
+    "sync": 31504,
+    "whisper": 31450
+   },
+   {
+    "word": "ohne",
+    "original": 32606,
+    "sync": 32606,
+    "whisper": 32570
+   },
+   {
+    "word": "nach",
+    "original": 32835,
+    "sync": 32831,
+    "whisper": 32830
+   },
+   {
+    "word": "deiner",
+    "original": 33107,
+    "sync": 33066,
+    "whisper": 33050
+   },
+   {
+    "word": "mami",
+    "original": 33413,
+    "sync": 33396,
+    "whisper": 33340
+   },
+   {
+    "word": "und",
+    "original": 33742,
+    "sync": 33716,
+    "whisper": 33640
+   },
+   {
+    "word": "einer",
+    "original": 33964,
+    "sync": 33916,
+    "whisper": 33890
+   },
+   {
+    "word": "ladung",
+    "original": 34255,
+    "sync": 34226,
+    "whisper": 34200
+   },
+   {
+    "word": "radaway",
+    "original": 34721,
+    "sync": 34751
+   },
+   {
+    "word": "zu",
+    "original": 35100,
+    "sync": 35094,
+    "whisper": 35080
+   },
+   {
+    "word": "wimmern",
+    "original": 35400,
+    "sync": 35426,
+    "whisper": 35440
+   },
+   {
+    "word": "wobei",
+    "original": 36293,
+    "sync": 36338,
+    "whisper": 36310
+   },
+   {
+    "word": "warte",
+    "original": 36933,
+    "sync": 37358,
+    "whisper": 37280
+   },
+   {
+    "word": "mal",
+    "original": 37235,
+    "sync": 37618,
+    "whisper": 37550
+   },
+   {
+    "word": "was",
+    "original": 37768,
+    "sync": 38328,
+    "whisper": 38330
+   },
+   {
+    "word": "hast",
+    "original": 37975,
+    "sync": 38488,
+    "whisper": 38470
+   },
+   {
+    "word": "du",
+    "original": 38138,
+    "sync": 38613,
+    "whisper": 38600
+   },
+   {
+    "word": "da",
+    "original": 38304,
+    "sync": 38708,
+    "whisper": 38720
+   },
+   {
+    "word": "eigentlich",
+    "original": 38688,
+    "sync": 38981,
+    "whisper": 38890
+   },
+   {
+    "word": "an",
+    "original": 38979,
+    "sync": 39218,
+    "whisper": 39120
+   },
+   {
+    "word": "deinem",
+    "original": 39199,
+    "sync": 39363,
+    "whisper": 39360
+   },
+   {
+    "word": "gürtel",
+    "original": 39536,
+    "sync": 39633,
+    "whisper": 39630
+   },
+   {
+    "word": "hängen",
+    "original": 39873,
+    "sync": 39908,
+    "whisper": 39880
+   },
+   {
+    "word": "ist",
+    "original": 40726,
+    "sync": 40738,
+    "whisper": 40700
+   },
+   {
+    "word": "das",
+    "original": 40886,
+    "sync": 40898,
+    "whisper": 40870
+   },
+   {
+    "word": "etwa",
+    "original": 41123,
+    "sync": 41108,
+    "whisper": 41090
+   },
+   {
+    "word": "ein",
+    "original": 41352,
+    "sync": 41348,
+    "whisper": 41320
+   },
+   {
+    "word": "echter",
+    "original": 41589,
+    "sync": 41638,
+    "whisper": 41560
+   },
+   {
+    "word": "vorkriegswasserchip",
+    "original": 42243,
+    "sync": 42348
+   },
+   {
+    "word": "oder",
+    "original": 42940,
+    "sync": 43108,
+    "whisper": 42990
+   },
+   {
+    "word": "irgendein",
+    "original": 43319,
+    "sync": 43498,
+    "whisper": 43410
+   },
+   {
+    "word": "neues",
+    "original": 43673,
+    "sync": 43858,
+    "whisper": 43790
+   },
+   {
+    "word": "spielzeug",
+    "original": 44117,
+    "sync": 44243,
+    "whisper": 44170
+   },
+   {
+    "word": "aus",
+    "original": 44525,
+    "sync": 44628,
+    "whisper": 44550
+   },
+   {
+    "word": "dem",
+    "original": 44719,
+    "sync": 44768,
+    "whisper": 44740
+   },
+   {
+    "word": "süden",
+    "original": 45003,
+    "sync": 45028,
+    "whisper": 44980
+   },
+   {
+    "word": "jetzt",
+    "original": 45935,
+    "sync": 46080,
+    "whisper": 45980
+   },
+   {
+    "word": "fass",
+    "original": 46228,
+    "sync": 46440
+   },
+   {
+    "word": "das",
+    "original": 46411,
+    "sync": 46670,
+    "whisper": 46690
+   },
+   {
+    "word": "ding",
+    "original": 46600,
+    "sync": 46870,
+    "whisper": 46840
+   },
+   {
+    "word": "bloß",
+    "original": 46901,
+    "sync": 47105,
+    "whisper": 47080
+   },
+   {
+    "word": "nicht",
+    "original": 47216,
+    "sync": 47345,
+    "whisper": 47310
+   },
+   {
+    "word": "mit",
+    "original": 47487,
+    "sync": 47500,
+    "whisper": 47470
+   },
+   {
+    "word": "deinen",
+    "original": 47765,
+    "sync": 47670,
+    "whisper": 47640
+   },
+   {
+    "word": "schmierigen",
+    "original": 48231,
+    "sync": 48049,
+    "whisper": 47980
+   },
+   {
+    "word": "fingern",
+    "original": 48661,
+    "sync": 48520,
+    "whisper": 48440
+   },
+   {
+    "word": "an",
+    "original": 48940,
+    "sync": 48840,
+    "whisper": 48750
+   },
+   {
+    "word": "ich",
+    "original": 49674,
+    "sync": 49685,
+    "whisper": 49660
+   },
+   {
+    "word": "hab",
+    "original": 49882,
+    "sync": 49860,
+    "whisper": 49830
+   },
+   {
+    "word": "dir",
+    "original": 50109,
+    "sync": 49995,
+    "whisper": 49960
+   },
+   {
+    "word": "doch",
+    "original": 50291,
+    "sync": 50105,
+    "whisper": 50090
+   },
+   {
+    "word": "schon",
+    "original": 50535,
+    "sync": 50275,
+    "whisper": 50230
+   },
+   {
+    "word": "hundertmal",
+    "original": 50927,
+    "sync": 50620,
+    "whisper": 50550
+   },
+   {
+    "word": "gesagt",
+    "original": 51398,
+    "sync": 51120,
+    "whisper": 51020
+   },
+   {
+    "word": "dass",
+    "original": 51919,
+    "sync": 51660,
+    "whisper": 51650
+   },
+   {
+    "word": "die",
+    "original": 52029,
+    "sync": 51817,
+    "whisper": 51800
+   },
+   {
+    "word": "kontakte",
+    "original": 52360,
+    "sync": 52130,
+    "whisper": 52100
+   },
+   {
+    "word": "völlig",
+    "original": 52732,
+    "sync": 52610,
+    "whisper": 52490
+   },
+   {
+    "word": "hinüber",
+    "original": 53062,
+    "sync": 52960,
+    "whisper": 52880
+   },
+   {
+    "word": "sind",
+    "original": 53344,
+    "sync": 53320,
+    "whisper": 53250
+   },
+   {
+    "word": "wenn",
+    "original": 54083,
+    "sync": 54166,
+    "whisper": 53800
+   },
+   {
+    "word": "du",
+    "original": 54261,
+    "sync": 54326,
+    "whisper": 54290
+   },
+   {
+    "word": "noch",
+    "original": 54481,
+    "sync": 54493,
+    "whisper": 54480
+   },
+   {
+    "word": "einen",
+    "original": 54758,
+    "sync": 54736,
+    "whisper": 54700
+   },
+   {
+    "word": "einzigen",
+    "original": 55157,
+    "sync": 55156,
+    "whisper": 55060
+   },
+   {
+    "word": "schritt",
+    "original": 55539,
+    "sync": 55543,
+    "whisper": 55450
+   },
+   {
+    "word": "näher",
+    "original": 55797,
+    "sync": 55866,
+    "whisper": 55800
+   },
+   {
+    "word": "an",
+    "original": 55990,
+    "sync": 56126,
+    "whisper": 56080
+   },
+   {
+    "word": "meinen",
+    "original": 56240,
+    "sync": 56316,
+    "whisper": 56250
+   },
+   {
+    "word": "reaktorkern",
+    "original": 56775,
+    "sync": 56826
+   },
+   {
+    "word": "machst",
+    "original": 57319,
+    "sync": 57366,
+    "whisper": 57320
+   },
+   {
+    "word": "frischfleisch",
+    "original": 58402,
+    "sync": 58576,
+    "whisper": 58820
+   },
+   {
+    "word": "dann",
+    "original": 59200,
+    "sync": 59621,
+    "whisper": 59630
+   },
+   {
+    "word": "sorge",
+    "original": 59479,
+    "sync": 59926
+   },
+   {
+    "word": "ich",
+    "original": 59766,
+    "sync": 60121,
+    "whisper": 60070
+   },
+   {
+    "word": "persönlich",
+    "original": 60251,
+    "sync": 60469,
+    "whisper": 60360
+   },
+   {
+    "word": "dafür",
+    "original": 60865,
+    "sync": 60981,
+    "whisper": 60830
+   },
+   {
+    "word": "dass",
+    "original": 61578,
+    "sync": 61529,
+    "whisper": 61550
+   },
+   {
+    "word": "deine",
+    "original": 61845,
+    "sync": 61816,
+    "whisper": 61750
+   },
+   {
+    "word": "hübsche",
+    "original": 62222,
+    "sync": 62156,
+    "whisper": 62110
+   },
+   {
+    "word": "haut",
+    "original": 62587,
+    "sync": 62516,
+    "whisper": 62450
+   },
+   {
+    "word": "schneller",
+    "original": 62966,
+    "sync": 62919,
+    "whisper": 62770
+   },
+   {
+    "word": "schmilzt",
+    "original": 63424,
+    "sync": 63386,
+    "whisper": 63270
+   },
+   {
+    "word": "als",
+    "original": 63774,
+    "sync": 63776,
+    "whisper": 63690
+   },
+   {
+    "word": "butter",
+    "original": 64067,
+    "sync": 64096,
+    "whisper": 63980
+   },
+   {
+    "word": "in",
+    "original": 64319,
+    "sync": 64386,
+    "whisper": 64300
+   },
+   {
+    "word": "der",
+    "original": 64509,
+    "sync": 64506,
+    "whisper": 64500
+   },
+   {
+    "word": "ödlandsonne",
+    "original": 65033,
+    "sync": 65128,
+    "whisper": 64990
+   },
+   {
+    "word": "haha",
+    "original": 65904,
+    "sync": 66118,
+    "whisper": 66130
+   },
+   {
+    "word": "na",
+    "original": 66433,
+    "sync": 66748,
+    "whisper": 66740
+   },
+   {
+    "word": "gut",
+    "original": 66665,
+    "sync": 66968,
+    "whisper": 66920
+   },
+   {
+    "word": "war",
+    "original": 67166,
+    "sync": 67398,
+    "whisper": 67350
+   },
+   {
+    "word": "nur",
+    "original": 67378,
+    "sync": 67568,
+    "whisper": 67540
+   },
+   {
+    "word": "ein",
+    "original": 67561,
+    "sync": 67713,
+    "whisper": 67690
+   },
+   {
+    "word": "kleiner",
+    "original": 67808,
+    "sync": 67948,
+    "whisper": 67870
+   },
+   {
+    "word": "scherz",
+    "original": 68128,
+    "sync": 68346,
+    "whisper": 68260
+   },
+   {
+    "word": "komm",
+    "original": 68671,
+    "sync": 68783,
+    "whisper": 68790
+   },
+   {
+    "word": "her",
+    "original": 68898,
+    "sync": 68973,
+    "whisper": 68950
+   },
+   {
+    "word": "setzen",
+    "original": 69832,
+    "sync": 69838,
+    "whisper": 69810
+   },
+   {
+    "word": "wir",
+    "original": 70181,
+    "sync": 70068,
+    "whisper": 70030
+   },
+   {
+    "word": "uns",
+    "original": 70466,
+    "sync": 70223,
+    "whisper": 70190
+   },
+   {
+    "word": "ans",
+    "original": 70663,
+    "sync": 70408,
+    "whisper": 70350
+   },
+   {
+    "word": "feuer",
+    "original": 70923,
+    "sync": 70778,
+    "whisper": 70620
+   },
+   {
+    "word": "und",
+    "original": 71248,
+    "sync": 71368,
+    "whisper": 71110
+   },
+   {
+    "word": "trinken",
+    "original": 71590,
+    "sync": 71648,
+    "whisper": 71580
+   },
+   {
+    "word": "einen",
+    "original": 71998,
+    "sync": 72028,
+    "whisper": 71920
+   },
+   {
+    "word": "ordentlichen",
+    "original": 72541,
+    "sync": 72468,
+    "whisper": 72400
+   },
+   {
+    "word": "becher",
+    "original": 73049,
+    "sync": 72933,
+    "whisper": 72910
+   },
+   {
+    "word": "röntgenrum",
+    "original": 73564,
+    "sync": 73768
+   },
+   {
+    "word": "auf",
+    "original": 74022,
+    "sync": 74218,
+    "whisper": 74130
+   },
+   {
+    "word": "die",
+    "original": 74189,
+    "sync": 74356,
+    "whisper": 74340
+   },
+   {
+    "word": "guten",
+    "original": 74501,
+    "sync": 74578,
+    "whisper": 74530
+   },
+   {
+    "word": "alten",
+    "original": 74926,
+    "sync": 74938,
+    "whisper": 74780
+   },
+   {
+    "word": "zeiten",
+    "original": 75331,
+    "sync": 75326,
+    "phones": [
+     [
+      "t",
+      75132
+     ],
+     [
+      "s",
+      75185
+     ],
+     [
+      "a",
+      75289
+     ],
+     [
+      "ɪ",
+      75348
+     ],
+     [
+      "t",
+      75420
+     ],
+     [
+      "ə",
+      75481
+     ],
+     [
+      "n",
+      75530
+     ]
+    ],
+    "aligned": [
+     [
+      "t",
+      75113
+     ],
+     [
+      "s",
+      75158
+     ],
+     [
+      "a",
+      75278
+     ],
+     [
+      "ɪ",
+      75318
+     ],
+     [
+      "t",
+      75418
+     ],
+     [
+      "ə",
+      75498
+     ],
+     [
+      "n",
+      75538
+     ]
+    ],
+    "whisper": 75180
+   },
+   {
+    "word": "was",
+    "original": 76258,
+    "sync": 79157,
+    "whisper": 79090
+   },
+   {
+    "word": "zum",
+    "original": 76593,
+    "sync": 79349,
+    "whisper": 79340
+   },
+   {
+    "word": "teufel",
+    "original": 77074,
+    "sync": 79772,
+    "whisper": 79730
+   },
+   {
+    "word": "hast",
+    "original": 77998,
+    "sync": 80142,
+    "whisper": 80110
+   },
+   {
+    "word": "du",
+    "original": 78244,
+    "sync": 80282,
+    "whisper": 80260
+   },
+   {
+    "word": "das",
+    "original": 78506,
+    "sync": 80417,
+    "whisper": 80400
+   },
+   {
+    "word": "gerade",
+    "original": 78927,
+    "sync": 80692,
+    "whisper": 80630
+   },
+   {
+    "word": "gesehen",
+    "original": 79561,
+    "sync": 81132,
+    "whisper": 81010
+   },
+   {
+    "word": "die",
+    "original": 80826,
+    "sync": 82284,
+    "whisper": 81780
+   },
+   {
+    "word": "alte",
+    "original": 81214,
+    "sync": 82527,
+    "whisper": 82440
+   },
+   {
+    "word": "anzeigetafel",
+    "original": 82040,
+    "sync": 83162,
+    "whisper": 83080
+   },
+   {
+    "word": "ist",
+    "original": 82762,
+    "sync": 83732,
+    "whisper": 83700
+   },
+   {
+    "word": "tatsächlich",
+    "original": 83331,
+    "sync": 84137,
+    "whisper": 84090
+   },
+   {
+    "word": "wieder",
+    "original": 84002,
+    "sync": 84602,
+    "whisper": 84510
+   },
+   {
+    "word": "angesprungen",
+    "original": 84757,
+    "sync": 85032,
+    "whisper": 84960
+   },
+   {
+    "word": "nach",
+    "original": 85992,
+    "sync": 86053,
+    "whisper": 86000
+   },
+   {
+    "word": "über",
+    "original": 86294,
+    "sync": 86476,
+    "whisper": 86340
+   },
+   {
+    "word": "zweihundert",
+    "original": 86759,
+    "sync": 87073
+   },
+   {
+    "word": "jahren",
+    "original": 87286,
+    "sync": 87666,
+    "whisper": 87520
+   },
+   {
+    "word": "weißt",
+    "original": 88201,
+    "sync": 88366,
+    "whisper": 88330
+   },
+   {
+    "word": "du",
+    "original": 88428,
+    "sync": 88551,
+    "whisper": 88580
+   },
+   {
+    "word": "manchmal",
+    "original": 89168,
+    "sync": 89476,
+    "whisper": 89440
+   },
+   {
+    "word": "wenn",
+    "original": 89899,
+    "sync": 90056,
+    "whisper": 90070
+   },
+   {
+    "word": "das",
+    "original": 90098,
+    "sync": 90206
+   },
+   {
+    "word": "grüne",
+    "original": 90373,
+    "sync": 90466,
+    "whisper": 90430
+   },
+   {
+    "word": "leuchten",
+    "original": 90796,
+    "sync": 90906,
+    "whisper": 90860
+   },
+   {
+    "word": "so",
+    "original": 91124,
+    "sync": 91296,
+    "whisper": 91260
+   },
+   {
+    "word": "still",
+    "original": 91428,
+    "sync": 91668,
+    "whisper": 91590
+   },
+   {
+    "word": "über",
+    "original": 91734,
+    "sync": 92036,
+    "whisper": 91930
+   },
+   {
+    "word": "die",
+    "original": 91919,
+    "sync": 92176,
+    "whisper": 92160
+   },
+   {
+    "word": "ruinen",
+    "original": 92273,
+    "sync": 92446,
+    "whisper": 92410
+   },
+   {
+    "word": "kriecht",
+    "original": 92741,
+    "sync": 92826
+   },
+   {
+    "word": "erinnere",
+    "original": 93762,
+    "sync": 93948
+   },
+   {
+    "word": "ich",
+    "original": 94073,
+    "sync": 94313,
+    "whisper": 94220
+   },
+   {
+    "word": "mich",
+    "original": 94301,
+    "sync": 94473,
+    "whisper": 94430
+   },
+   {
+    "word": "noch",
+    "original": 94551,
+    "sync": 94653,
+    "whisper": 94600
+   },
+   {
+    "word": "daran",
+    "original": 94879,
+    "sync": 94963,
+    "whisper": 94880
+   },
+   {
+    "word": "wie",
+    "original": 95495,
+    "sync": 95816,
+    "whisper": 95800
+   },
+   {
+    "word": "sich",
+    "original": 95737,
+    "sync": 95991,
+    "whisper": 95950
+   },
+   {
+    "word": "echter",
+    "original": 96056,
+    "sync": 96308,
+    "whisper": 96220
+   },
+   {
+    "word": "regen",
+    "original": 96398,
+    "sync": 96638,
+    "whisper": 96600
+   },
+   {
+    "word": "auf",
+    "original": 96703,
+    "sync": 96938,
+    "whisper": 96900
+   },
+   {
+    "word": "richtiger",
+    "original": 97042,
+    "sync": 97268,
+    "whisper": 97210
+   },
+   {
+    "word": "haut",
+    "original": 97436,
+    "sync": 97608,
+    "whisper": 97550
+   },
+   {
+    "word": "angefühlt",
+    "original": 97920,
+    "sync": 98018,
+    "whisper": 97950
+   },
+   {
+    "word": "hat",
+    "original": 98319,
+    "sync": 98378,
+    "whisper": 98340
+   },
+   {
+    "word": "bevor",
+    "original": 99226,
+    "sync": 99178,
+    "whisper": 99140
+   },
+   {
+    "word": "alles",
+    "original": 99594,
+    "sync": 99588,
+    "whisper": 99480
+   },
+   {
+    "word": "verbrannt",
+    "original": 99938,
+    "sync": 99973,
+    "whisper": 99880
+   },
+   {
+    "word": "ist",
+    "original": 100245,
+    "sync": 100368,
+    "whisper": 100270
+   },
+   {
+    "word": "und",
+    "original": 100959,
+    "sync": 100898,
+    "whisper": 100900
+   },
+   {
+    "word": "genau",
+    "original": 101192,
+    "sync": 101168,
+    "whisper": 101130
+   },
+   {
+    "word": "deshalb",
+    "original": 101570,
+    "sync": 101698,
+    "whisper": 101560
+   },
+   {
+    "word": "hasse",
+    "original": 101920,
+    "sync": 102108,
+    "whisper": 102010
+   },
+   {
+    "word": "ich",
+    "original": 102119,
+    "sync": 102303,
+    "whisper": 102280
+   },
+   {
+    "word": "diese",
+    "original": 102351,
+    "sync": 102498,
+    "whisper": 102460
+   },
+   {
+    "word": "verdammten",
+    "original": 102795,
+    "sync": 102948,
+    "whisper": 102880
+   },
+   {
+    "word": "schnösel",
+    "original": 103312,
+    "sync": 103483,
+    "whisper": 103390
+   },
+   {
+    "word": "aus",
+    "original": 103658,
+    "sync": 103778,
+    "whisper": 103710
+   },
+   {
+    "word": "dem",
+    "original": 103856,
+    "sync": 103928,
+    "whisper": 103900
+   },
+   {
+    "word": "bunker",
+    "original": 104156,
+    "sync": 104208,
+    "whisper": 104190
+   },
+   {
+    "word": "die",
+    "original": 104993,
+    "sync": 104990,
+    "whisper": 104960
+   },
+   {
+    "word": "uns",
+    "original": 105303,
+    "sync": 105153,
+    "whisper": 105120
+   },
+   {
+    "word": "hier",
+    "original": 105567,
+    "sync": 105293,
+    "whisper": 105270
+   },
+   {
+    "word": "draußen",
+    "original": 105971,
+    "sync": 105603,
+    "whisper": 105530
+   },
+   {
+    "word": "wie",
+    "original": 106300,
+    "sync": 106025,
+    "whisper": 105920
+   },
+   {
+    "word": "räudige",
+    "original": 106678,
+    "sync": 106758,
+    "whisper": 106540
+   },
+   {
+    "word": "hunde",
+    "original": 107145,
+    "sync": 107193,
+    "whisper": 107130
+   },
+   {
+    "word": "verrecken",
+    "original": 107674,
+    "sync": 107643,
+    "whisper": 107540
+   },
+   {
+    "word": "lassen",
+    "original": 108158,
+    "sync": 108093,
+    "whisper": 107980
+   },
+   {
+    "word": "während",
+    "original": 109137,
+    "sync": 109386,
+    "whisper": 109220
+   },
+   {
+    "word": "sie",
+    "original": 109457,
+    "sync": 109661,
+    "whisper": 109620
+   },
+   {
+    "word": "sich",
+    "original": 109701,
+    "sync": 109838,
+    "whisper": 109810
+   },
+   {
+    "word": "hinter",
+    "original": 109987,
+    "sync": 110056,
+    "whisper": 110030
+   },
+   {
+    "word": "ihren",
+    "original": 110340,
+    "sync": 110336,
+    "whisper": 110270
+   },
+   {
+    "word": "dicken",
+    "original": 110660,
+    "sync": 110626,
+    "whisper": 110550
+   },
+   {
+    "word": "mauern",
+    "original": 111027,
+    "sync": 110956,
+    "whisper": 110900
+   },
+   {
+    "word": "verstecken",
+    "original": 111528,
+    "sync": 111426,
+    "whisper": 111370
+   },
+   {
+    "word": "sei",
+    "original": 112513,
+    "sync": 112593,
+    "whisper": 112570
+   },
+   {
+    "word": "still",
+    "original": 112778,
+    "sync": 113020,
+    "whisper": 112960
+   },
+   {
+    "word": "hast",
+    "original": 113300,
+    "sync": 113603,
+    "whisper": 113600
+   },
+   {
+    "word": "du",
+    "original": 113457,
+    "sync": 113748,
+    "whisper": 113730
+   },
+   {
+    "word": "das",
+    "original": 113624,
+    "sync": 113873,
+    "whisper": 113870
+   },
+   {
+    "word": "kratzen",
+    "original": 113905,
+    "sync": 114153,
+    "whisper": 114120
+   },
+   {
+    "word": "da",
+    "original": 114150,
+    "sync": 114353,
+    "whisper": 114360
+   },
+   {
+    "word": "draußen",
+    "original": 114437,
+    "sync": 114638,
+    "whisper": 114580
+   },
+   {
+    "word": "vor",
+    "original": 114732,
+    "sync": 114933,
+    "whisper": 114850
+   },
+   {
+    "word": "der",
+    "original": 114923,
+    "sync": 115063,
+    "whisper": 115030
+   },
+   {
+    "word": "tür",
+    "original": 115131,
+    "sync": 115243,
+    "whisper": 115210
+   },
+   {
+    "word": "gehört",
+    "original": 115421,
+    "sync": 115553,
+    "whisper": 115490
+   },
+   {
+    "word": "wenn",
+    "original": 116330,
+    "sync": 116300,
+    "whisper": 116250
+   },
+   {
+    "word": "das",
+    "original": 116561,
+    "sync": 116617,
+    "whisper": 116560
+   },
+   {
+    "word": "wieder",
+    "original": 116840,
+    "sync": 116947,
+    "whisper": 116860
+   },
+   {
+    "word": "eine",
+    "original": 117202,
+    "sync": 117267,
+    "whisper": 117160
+   },
+   {
+    "word": "todeskrallenmeute",
+    "original": 117997,
+    "sync": 117957
+   },
+   {
+    "word": "ist",
+    "original": 118769,
+    "sync": 118677,
+    "whisper": 118620
+   },
+   {
+    "word": "sind",
+    "original": 119377,
+    "sync": 119422,
+    "whisper": 119360
+   },
+   {
+    "word": "wir",
+    "original": 119621,
+    "sync": 119637,
+    "whisper": 119580
+   },
+   {
+    "word": "beide",
+    "original": 119931,
+    "sync": 119952,
+    "whisper": 119860
+   },
+   {
+    "word": "geliefert",
+    "original": 120367,
+    "sync": 120422,
+    "whisper": 120310
+   },
+   {
+    "word": "glatthaut",
+    "original": 121615,
+    "sync": 121622
+   },
+   {
+    "word": "völlig",
+    "original": 122484,
+    "sync": 122522,
+    "whisper": 122450
+   },
+   {
+    "word": "geliefert",
+    "original": 123022,
+    "sync": 123052,
+    "whisper": 122940
+   }
+  ]
+ },
+ "thorsten": {
+  "original": {
+   "n": 265,
+   "median": 67,
+   "p90": 123,
+   "over150": 11,
+   "max": 222
+  },
+  "words": [
+   {
+    "word": "du",
+    "original": 34,
+    "whisper": 60
+   },
+   {
+    "word": "bist",
+    "original": 259,
+    "whisper": 190
+   },
+   {
+    "word": "also",
+    "original": 479,
+    "whisper": 400
+   },
+   {
+    "word": "wieder",
+    "original": 703,
+    "whisper": 620
+   },
+   {
+    "word": "da",
+    "original": 907,
+    "whisper": 820
+   },
+   {
+    "word": "glatthaut",
+    "original": 1539
+   },
+   {
+    "word": "stehst",
+    "original": 2180,
+    "whisper": 2190
+   },
+   {
+    "word": "einfach",
+    "original": 2556,
+    "whisper": 2440
+   },
+   {
+    "word": "so",
+    "original": 2734,
+    "whisper": 2680
+   },
+   {
+    "word": "vor",
+    "original": 2894,
+    "whisper": 2850
+   },
+   {
+    "word": "meiner",
+    "original": 3092,
+    "whisper": 3010
+   },
+   {
+    "word": "tür",
+    "original": 3372,
+    "whisper": 3220
+   },
+   {
+    "word": "als",
+    "original": 3726,
+    "whisper": 3760
+   },
+   {
+    "word": "hättest",
+    "original": 3918,
+    "whisper": 3920
+   },
+   {
+    "word": "du",
+    "original": 4094,
+    "whisper": 4090
+   },
+   {
+    "word": "den",
+    "original": 4254,
+    "whisper": 4200
+   },
+   {
+    "word": "ganzen",
+    "original": 4478,
+    "whisper": 4370
+   },
+   {
+    "word": "tag",
+    "original": 4720,
+    "whisper": 4610
+   },
+   {
+    "word": "zeit",
+    "original": 5004,
+    "phones": [
+     [
+      "t",
+      4874
+     ],
+     [
+      "s",
+      4918
+     ],
+     [
+      "a",
+      5034
+     ],
+     [
+      "ɪ",
+      5078
+     ],
+     [
+      "t",
+      5134
+     ]
+    ],
+    "whisper": 4890
+   },
+   {
+    "word": "na",
+    "original": 5465,
+    "whisper": 5470
+   },
+   {
+    "word": "schön",
+    "original": 5843,
+    "whisper": 5700
+   },
+   {
+    "word": "wenn",
+    "original": 6273,
+    "whisper": 6270
+   },
+   {
+    "word": "es",
+    "original": 6451,
+    "whisper": 6390
+   },
+   {
+    "word": "unbedingt",
+    "original": 6729,
+    "whisper": 6600
+   },
+   {
+    "word": "sein",
+    "original": 6979,
+    "whisper": 6880
+   },
+   {
+    "word": "muss",
+    "original": 7177,
+    "whisper": 7120
+   },
+   {
+    "word": "erzähle",
+    "original": 7661,
+    "whisper": 7640
+   },
+   {
+    "word": "ich",
+    "original": 7907
+   },
+   {
+    "word": "dir",
+    "original": 8035,
+    "whisper": 8010
+   },
+   {
+    "word": "eben",
+    "original": 8243,
+    "whisper": 8160
+   },
+   {
+    "word": "noch",
+    "original": 8403,
+    "whisper": 8340
+   },
+   {
+    "word": "was",
+    "original": 8547,
+    "whisper": 8500
+   },
+   {
+    "word": "über",
+    "original": 8739,
+    "whisper": 8670
+   },
+   {
+    "word": "die",
+    "original": 8867,
+    "whisper": 8820
+   },
+   {
+    "word": "alte",
+    "original": 9073,
+    "whisper": 8980
+   },
+   {
+    "word": "welt",
+    "original": 9319,
+    "whisper": 9200
+   },
+   {
+    "word": "auch",
+    "original": 9811,
+    "whisper": 9730
+   },
+   {
+    "word": "wenn",
+    "original": 9995,
+    "whisper": 9940
+   },
+   {
+    "word": "mir",
+    "original": 10155,
+    "whisper": 10120
+   },
+   {
+    "word": "der",
+    "original": 10303,
+    "whisper": 10250
+   },
+   {
+    "word": "staub",
+    "original": 10533,
+    "whisper": 10460
+   },
+   {
+    "word": "schon",
+    "original": 10779,
+    "whisper": 10710
+   },
+   {
+    "word": "wieder",
+    "original": 11003,
+    "whisper": 10910
+   },
+   {
+    "word": "die",
+    "original": 11163,
+    "whisper": 11110
+   },
+   {
+    "word": "kehle",
+    "original": 11357,
+    "whisper": 11310
+   },
+   {
+    "word": "zuklebt",
+    "original": 11759,
+    "whisper": 11680
+   },
+   {
+    "word": "moment",
+    "original": 12463,
+    "whisper": 12410
+   },
+   {
+    "word": "mal",
+    "original": 12897,
+    "whisper": 12750
+   },
+   {
+    "word": "warum",
+    "original": 13405,
+    "whisper": 13380
+   },
+   {
+    "word": "schaust",
+    "original": 13719,
+    "whisper": 13630
+   },
+   {
+    "word": "du",
+    "original": 13893,
+    "whisper": 13880
+   },
+   {
+    "word": "eigentlich",
+    "original": 14165,
+    "whisper": 14040
+   },
+   {
+    "word": "die",
+    "original": 14373,
+    "whisper": 14270
+   },
+   {
+    "word": "ganze",
+    "original": 14581,
+    "whisper": 14510
+   },
+   {
+    "word": "zeit",
+    "original": 14821,
+    "phones": [
+     [
+      "t",
+      14741
+     ],
+     [
+      "s",
+      14773
+     ],
+     [
+      "a",
+      14837
+     ],
+     [
+      "ɪ",
+      14869
+     ],
+     [
+      "t",
+      14901
+     ]
+    ],
+    "whisper": 14730
+   },
+   {
+    "word": "so",
+    "original": 14981,
+    "whisper": 14940
+   },
+   {
+    "word": "nervös",
+    "original": 15237,
+    "whisper": 15170
+   },
+   {
+    "word": "auf",
+    "original": 15477,
+    "whisper": 15420
+   },
+   {
+    "word": "meine",
+    "original": 15653,
+    "whisper": 15590
+   },
+   {
+    "word": "kiste",
+    "original": 15931,
+    "whisper": 15830
+   },
+   {
+    "word": "da",
+    "original": 16117
+   },
+   {
+    "word": "hinten",
+    "original": 16333
+   },
+   {
+    "word": "in",
+    "original": 16517,
+    "whisper": 16520
+   },
+   {
+    "word": "der",
+    "original": 16641,
+    "whisper": 16600
+   },
+   {
+    "word": "ecke",
+    "original": 16865,
+    "whisper": 16760
+   },
+   {
+    "word": "hat",
+    "original": 17302,
+    "whisper": 17310
+   },
+   {
+    "word": "dich",
+    "original": 17504
+   },
+   {
+    "word": "etwa",
+    "original": 17716,
+    "whisper": 17650
+   },
+   {
+    "word": "jemand",
+    "original": 17984,
+    "whisper": 17880
+   },
+   {
+    "word": "aus",
+    "original": 18248,
+    "whisper": 18120
+   },
+   {
+    "word": "bunkerstadt",
+    "original": 18606
+   },
+   {
+    "word": "geschickt",
+    "original": 19148,
+    "whisper": 19030
+   },
+   {
+    "word": "um",
+    "original": 19558,
+    "whisper": 19540
+   },
+   {
+    "word": "hier",
+    "original": 19722,
+    "whisper": 19680
+   },
+   {
+    "word": "rumzuschnüffeln",
+    "original": 20224,
+    "whisper": 20130
+   },
+   {
+    "word": "ach",
+    "original": 21081,
+    "whisper": 20990
+   },
+   {
+    "word": "schau",
+    "original": 21405,
+    "whisper": 21420
+   },
+   {
+    "word": "dich",
+    "original": 21561
+   },
+   {
+    "word": "doch",
+    "original": 21709,
+    "whisper": 21660
+   },
+   {
+    "word": "an",
+    "original": 22031,
+    "whisper": 21880
+   },
+   {
+    "word": "kleiner",
+    "original": 22621,
+    "whisper": 22600
+   },
+   {
+    "word": "du",
+    "original": 23039,
+    "whisper": 23110
+   },
+   {
+    "word": "würdest",
+    "original": 23273,
+    "whisper": 23250
+   },
+   {
+    "word": "nicht",
+    "original": 23513,
+    "whisper": 23450
+   },
+   {
+    "word": "mal",
+    "original": 23705,
+    "whisper": 23630
+   },
+   {
+    "word": "fünf",
+    "original": 23905
+   },
+   {
+    "word": "minuten",
+    "original": 24209,
+    "whisper": 24070
+   },
+   {
+    "word": "im",
+    "original": 24469,
+    "whisper": 24360
+   },
+   {
+    "word": "verstrahlten",
+    "original": 24779,
+    "whisper": 24720
+   },
+   {
+    "word": "schlick",
+    "original": 25129,
+    "whisper": 25080
+   },
+   {
+    "word": "überleben",
+    "original": 25479,
+    "whisper": 25400
+   },
+   {
+    "word": "ohne",
+    "original": 26018,
+    "whisper": 25960
+   },
+   {
+    "word": "nach",
+    "original": 26226,
+    "whisper": 26170
+   },
+   {
+    "word": "deiner",
+    "original": 26460,
+    "whisper": 26420
+   },
+   {
+    "word": "mami",
+    "original": 26750,
+    "whisper": 26700
+   },
+   {
+    "word": "und",
+    "original": 27144,
+    "whisper": 27020
+   },
+   {
+    "word": "einer",
+    "original": 27372,
+    "whisper": 27310
+   },
+   {
+    "word": "ladung",
+    "original": 27646,
+    "whisper": 27590
+   },
+   {
+    "word": "radaway",
+    "original": 28042
+   },
+   {
+    "word": "zu",
+    "original": 28308,
+    "whisper": 28280
+   },
+   {
+    "word": "wimmern",
+    "original": 28546
+   },
+   {
+    "word": "wobei",
+    "original": 29145,
+    "whisper": 28930
+   },
+   {
+    "word": "warte",
+    "original": 29677,
+    "whisper": 29690
+   },
+   {
+    "word": "mal",
+    "original": 30017,
+    "whisper": 29920
+   },
+   {
+    "word": "was",
+    "original": 30335,
+    "whisper": 30340
+   },
+   {
+    "word": "hast",
+    "original": 30497,
+    "whisper": 30480
+   },
+   {
+    "word": "du",
+    "original": 30625,
+    "whisper": 30640
+   },
+   {
+    "word": "da",
+    "original": 30753,
+    "whisper": 30730
+   },
+   {
+    "word": "eigentlich",
+    "original": 31025
+   },
+   {
+    "word": "an",
+    "original": 31233,
+    "whisper": 31230
+   },
+   {
+    "word": "deinem",
+    "original": 31409,
+    "whisper": 31380
+   },
+   {
+    "word": "gürtel",
+    "original": 31665,
+    "whisper": 31630
+   },
+   {
+    "word": "hängen",
+    "original": 31921,
+    "whisper": 31850
+   },
+   {
+    "word": "ist",
+    "original": 32390,
+    "whisper": 32390
+   },
+   {
+    "word": "das",
+    "original": 32623,
+    "whisper": 32570
+   },
+   {
+    "word": "etwa",
+    "original": 32921,
+    "whisper": 32840
+   },
+   {
+    "word": "ein",
+    "original": 33159,
+    "whisper": 33090
+   },
+   {
+    "word": "echter",
+    "original": 33417
+   },
+   {
+    "word": "vorkriegswasserchip",
+    "original": 34107
+   },
+   {
+    "word": "oder",
+    "original": 34991,
+    "whisper": 34790
+   },
+   {
+    "word": "irgendein",
+    "original": 35349,
+    "whisper": 35250
+   },
+   {
+    "word": "neues",
+    "original": 35681,
+    "whisper": 35610
+   },
+   {
+    "word": "spielzeug",
+    "original": 36133,
+    "whisper": 36030
+   },
+   {
+    "word": "aus",
+    "original": 36561,
+    "whisper": 36470
+   },
+   {
+    "word": "dem",
+    "original": 36705
+   },
+   {
+    "word": "süden",
+    "original": 36925,
+    "whisper": 36860
+   },
+   {
+    "word": "jetzt",
+    "original": 37431,
+    "whisper": 37400
+   },
+   {
+    "word": "fass",
+    "original": 37671
+   },
+   {
+    "word": "das",
+    "original": 37829,
+    "whisper": 37780
+   },
+   {
+    "word": "ding",
+    "original": 38007,
+    "whisper": 37960
+   },
+   {
+    "word": "bloß",
+    "original": 38215,
+    "whisper": 38180
+   },
+   {
+    "word": "nicht",
+    "original": 38423,
+    "whisper": 38390
+   },
+   {
+    "word": "mit",
+    "original": 38583,
+    "whisper": 38550
+   },
+   {
+    "word": "deinen",
+    "original": 38775,
+    "whisper": 38720
+   },
+   {
+    "word": "schmierigen",
+    "original": 39113,
+    "whisper": 39030
+   },
+   {
+    "word": "fingern",
+    "original": 39471
+   },
+   {
+    "word": "an",
+    "original": 39769,
+    "whisper": 39630
+   },
+   {
+    "word": "ich",
+    "original": 39994
+   },
+   {
+    "word": "hab",
+    "original": 40192
+   },
+   {
+    "word": "dir",
+    "original": 40384,
+    "whisper": 40350
+   },
+   {
+    "word": "doch",
+    "original": 40528,
+    "whisper": 40480
+   },
+   {
+    "word": "schon",
+    "original": 40688,
+    "whisper": 40620
+   },
+   {
+    "word": "hundertmal",
+    "original": 40992,
+    "whisper": 40900
+   },
+   {
+    "word": "gesagt",
+    "original": 41422,
+    "whisper": 41290
+   },
+   {
+    "word": "dass",
+    "original": 41816,
+    "whisper": 41830
+   },
+   {
+    "word": "die",
+    "original": 41988,
+    "whisper": 41960
+   },
+   {
+    "word": "kontakte",
+    "original": 42352,
+    "whisper": 42270
+   },
+   {
+    "word": "völlig",
+    "original": 42754,
+    "whisper": 42630
+   },
+   {
+    "word": "hinüber",
+    "original": 43042,
+    "whisper": 42940
+   },
+   {
+    "word": "sind",
+    "original": 43336,
+    "whisper": 43240
+   },
+   {
+    "word": "wenn",
+    "original": 43743,
+    "whisper": 43750
+   },
+   {
+    "word": "du",
+    "original": 43896,
+    "whisper": 43860
+   },
+   {
+    "word": "noch",
+    "original": 44040,
+    "whisper": 44000
+   },
+   {
+    "word": "einen",
+    "original": 44232,
+    "whisper": 44180
+   },
+   {
+    "word": "einzigen",
+    "original": 44528,
+    "whisper": 44440
+   },
+   {
+    "word": "schritt",
+    "original": 44804,
+    "whisper": 44720
+   },
+   {
+    "word": "näher",
+    "original": 45088,
+    "whisper": 45020
+   },
+   {
+    "word": "an",
+    "original": 45272,
+    "whisper": 45270
+   },
+   {
+    "word": "meinen",
+    "original": 45448,
+    "whisper": 45400
+   },
+   {
+    "word": "reaktorkern",
+    "original": 45830,
+    "whisper": 45760
+   },
+   {
+    "word": "machst",
+    "original": 46290,
+    "whisper": 46180
+   },
+   {
+    "word": "frischfleisch",
+    "original": 46997
+   },
+   {
+    "word": "dann",
+    "original": 47679,
+    "whisper": 47710
+   },
+   {
+    "word": "sorge",
+    "original": 47973,
+    "whisper": 47910
+   },
+   {
+    "word": "ich",
+    "original": 48237
+   },
+   {
+    "word": "persönlich",
+    "original": 48567,
+    "whisper": 48470
+   },
+   {
+    "word": "dafür",
+    "original": 49045,
+    "whisper": 48920
+   },
+   {
+    "word": "dass",
+    "original": 49533,
+    "whisper": 49530
+   },
+   {
+    "word": "deine",
+    "original": 49729
+   },
+   {
+    "word": "hübsche",
+    "original": 49973
+   },
+   {
+    "word": "haut",
+    "original": 50207,
+    "whisper": 50160
+   },
+   {
+    "word": "schneller",
+    "original": 50499,
+    "whisper": 50390
+   },
+   {
+    "word": "schmilzt",
+    "original": 50899,
+    "whisper": 50800
+   },
+   {
+    "word": "als",
+    "original": 51167,
+    "whisper": 51120
+   },
+   {
+    "word": "butter",
+    "original": 51435,
+    "whisper": 51330
+   },
+   {
+    "word": "in",
+    "original": 51633,
+    "whisper": 51580
+   },
+   {
+    "word": "der",
+    "original": 51747,
+    "whisper": 51720
+   },
+   {
+    "word": "ödlandsonne",
+    "original": 52157
+   },
+   {
+    "word": "haha",
+    "original": 52807
+   },
+   {
+    "word": "na",
+    "original": 53251,
+    "whisper": 53270
+   },
+   {
+    "word": "gut",
+    "original": 53547,
+    "whisper": 53470
+   },
+   {
+    "word": "war",
+    "original": 53921,
+    "whisper": 53940
+   },
+   {
+    "word": "nur",
+    "original": 54117,
+    "whisper": 54070
+   },
+   {
+    "word": "ein",
+    "original": 54277,
+    "whisper": 54210
+   },
+   {
+    "word": "kleiner",
+    "original": 54469,
+    "whisper": 54360
+   },
+   {
+    "word": "scherz",
+    "original": 54823,
+    "whisper": 54700
+   },
+   {
+    "word": "komm",
+    "original": 55247,
+    "whisper": 55120
+   },
+   {
+    "word": "her",
+    "original": 55463,
+    "whisper": 55410
+   },
+   {
+    "word": "setzen",
+    "original": 55935,
+    "whisper": 55860
+   },
+   {
+    "word": "wir",
+    "original": 56197,
+    "whisper": 56080
+   },
+   {
+    "word": "uns",
+    "original": 56341,
+    "whisper": 56270
+   },
+   {
+    "word": "ans",
+    "original": 56517,
+    "whisper": 56430
+   },
+   {
+    "word": "feuer",
+    "original": 56841,
+    "whisper": 56680
+   },
+   {
+    "word": "und",
+    "original": 57213,
+    "whisper": 57050
+   },
+   {
+    "word": "trinken",
+    "original": 57495,
+    "whisper": 57420
+   },
+   {
+    "word": "einen",
+    "original": 57797
+   },
+   {
+    "word": "ordentlichen",
+    "original": 58117
+   },
+   {
+    "word": "becher",
+    "original": 58407
+   },
+   {
+    "word": "röntgenrum",
+    "original": 58825,
+    "whisper": 58730
+   },
+   {
+    "word": "auf",
+    "original": 59323,
+    "whisper": 59150
+   },
+   {
+    "word": "die",
+    "original": 59560,
+    "whisper": 59590
+   },
+   {
+    "word": "guten",
+    "original": 59840,
+    "whisper": 59760
+   },
+   {
+    "word": "alten",
+    "original": 60152,
+    "whisper": 60010
+   },
+   {
+    "word": "zeiten",
+    "original": 60508,
+    "phones": [
+     [
+      "t",
+      60320
+     ],
+     [
+      "s",
+      60356
+     ],
+     [
+      "a",
+      60468
+     ],
+     [
+      "ɪ",
+      60524
+     ],
+     [
+      "t",
+      60580
+     ],
+     [
+      "ə",
+      60636
+     ],
+     [
+      "n",
+      60696
+     ]
+    ],
+    "whisper": 60330
+   },
+   {
+    "word": "was",
+    "original": 61043,
+    "whisper": 61040
+   },
+   {
+    "word": "zum",
+    "original": 61246,
+    "whisper": 61190
+   },
+   {
+    "word": "teufel",
+    "original": 61556,
+    "whisper": 61500
+   },
+   {
+    "word": "hast",
+    "original": 61986,
+    "whisper": 61990
+   },
+   {
+    "word": "du",
+    "original": 62114,
+    "whisper": 62100
+   },
+   {
+    "word": "das",
+    "original": 62258,
+    "whisper": 62220
+   },
+   {
+    "word": "gerade",
+    "original": 62474,
+    "whisper": 62400
+   },
+   {
+    "word": "gesehen",
+    "original": 62816,
+    "whisper": 62680
+   },
+   {
+    "word": "die",
+    "original": 63308,
+    "whisper": 63300
+   },
+   {
+    "word": "alte",
+    "original": 63616,
+    "whisper": 63490
+   },
+   {
+    "word": "anzeigetafel",
+    "original": 64298
+   },
+   {
+    "word": "ist",
+    "original": 64904,
+    "whisper": 64790
+   },
+   {
+    "word": "tatsächlich",
+    "original": 65306
+   },
+   {
+    "word": "wieder",
+    "original": 65698,
+    "whisper": 65590
+   },
+   {
+    "word": "angesprungen",
+    "original": 66200,
+    "whisper": 66030
+   },
+   {
+    "word": "nach",
+    "original": 66764,
+    "whisper": 66770
+   },
+   {
+    "word": "über",
+    "original": 66980,
+    "whisper": 66920
+   },
+   {
+    "word": "zweihundert",
+    "original": 67394
+   },
+   {
+    "word": "jahren",
+    "original": 67932,
+    "whisper": 67710
+   },
+   {
+    "word": "weißt",
+    "original": 68519,
+    "whisper": 68530
+   },
+   {
+    "word": "du",
+    "original": 68775,
+    "whisper": 68760
+   },
+   {
+    "word": "manchmal",
+    "original": 69359
+   },
+   {
+    "word": "wenn",
+    "original": 69789,
+    "whisper": 69800
+   },
+   {
+    "word": "das",
+    "original": 69943,
+    "whisper": 69900
+   },
+   {
+    "word": "grüne",
+    "original": 70177,
+    "whisper": 70110
+   },
+   {
+    "word": "leuchten",
+    "original": 70481
+   },
+   {
+    "word": "so",
+    "original": 70673,
+    "whisper": 70620
+   },
+   {
+    "word": "still",
+    "original": 70849,
+    "whisper": 70790
+   },
+   {
+    "word": "über",
+    "original": 71057,
+    "whisper": 70970
+   },
+   {
+    "word": "die",
+    "original": 71185,
+    "whisper": 71140
+   },
+   {
+    "word": "ruinen",
+    "original": 71425,
+    "whisper": 71330
+   },
+   {
+    "word": "kriecht",
+    "original": 71719
+   },
+   {
+    "word": "erinnere",
+    "original": 72201,
+    "whisper": 72190
+   },
+   {
+    "word": "ich",
+    "original": 72483
+   },
+   {
+    "word": "mich",
+    "original": 72595
+   },
+   {
+    "word": "noch",
+    "original": 72729,
+    "whisper": 72660
+   },
+   {
+    "word": "daran",
+    "original": 73051,
+    "whisper": 72940
+   },
+   {
+    "word": "wie",
+    "original": 73433,
+    "whisper": 73500
+   },
+   {
+    "word": "sich",
+    "original": 73645
+   },
+   {
+    "word": "echter",
+    "original": 73885
+   },
+   {
+    "word": "regen",
+    "original": 74145,
+    "whisper": 74120
+   },
+   {
+    "word": "auf",
+    "original": 74339,
+    "whisper": 74300
+   },
+   {
+    "word": "richtiger",
+    "original": 74571,
+    "whisper": 74540
+   },
+   {
+    "word": "haut",
+    "original": 74835,
+    "whisper": 74780
+   },
+   {
+    "word": "angefühlt",
+    "original": 75193,
+    "whisper": 75090
+   },
+   {
+    "word": "hat",
+    "original": 75519,
+    "whisper": 75450
+   },
+   {
+    "word": "bevor",
+    "original": 75934,
+    "whisper": 75850
+   },
+   {
+    "word": "alles",
+    "original": 76265,
+    "whisper": 76110
+   },
+   {
+    "word": "verbrannt",
+    "original": 76549,
+    "whisper": 76450
+   },
+   {
+    "word": "ist",
+    "original": 76855,
+    "whisper": 76760
+   },
+   {
+    "word": "und",
+    "original": 77295,
+    "whisper": 77310
+   },
+   {
+    "word": "genau",
+    "original": 77587,
+    "whisper": 77510
+   },
+   {
+    "word": "deshalb",
+    "original": 77983,
+    "whisper": 77840
+   },
+   {
+    "word": "hasse",
+    "original": 78319
+   },
+   {
+    "word": "ich",
+    "original": 78481,
+    "whisper": 78460
+   },
+   {
+    "word": "diese",
+    "original": 78667,
+    "whisper": 78620
+   },
+   {
+    "word": "verdammten",
+    "original": 79041,
+    "whisper": 78960
+   },
+   {
+    "word": "schnösel",
+    "original": 79475,
+    "whisper": 79380
+   },
+   {
+    "word": "aus",
+    "original": 79743,
+    "whisper": 79660
+   },
+   {
+    "word": "dem",
+    "original": 79887,
+    "whisper": 79830
+   },
+   {
+    "word": "bunker",
+    "original": 80107,
+    "whisper": 80070
+   },
+   {
+    "word": "die",
+    "original": 80397,
+    "whisper": 80400
+   },
+   {
+    "word": "uns",
+    "original": 80621,
+    "whisper": 80540
+   },
+   {
+    "word": "hier",
+    "original": 80783,
+    "whisper": 80720
+   },
+   {
+    "word": "draußen",
+    "original": 81027,
+    "whisper": 80940
+   },
+   {
+    "word": "wie",
+    "original": 81233,
+    "whisper": 81180
+   },
+   {
+    "word": "räudige",
+    "original": 81505
+   },
+   {
+    "word": "hunde",
+    "original": 81807,
+    "whisper": 81720
+   },
+   {
+    "word": "verrecken",
+    "original": 82105,
+    "whisper": 82010
+   },
+   {
+    "word": "lassen",
+    "original": 82463,
+    "whisper": 82340
+   },
+   {
+    "word": "während",
+    "original": 82957,
+    "whisper": 82930
+   },
+   {
+    "word": "sie",
+    "original": 83167,
+    "whisper": 83110
+   },
+   {
+    "word": "sich",
+    "original": 83311
+   },
+   {
+    "word": "hinter",
+    "original": 83495,
+    "whisper": 83420
+   },
+   {
+    "word": "ihren",
+    "original": 83747,
+    "whisper": 83650
+   },
+   {
+    "word": "dicken",
+    "original": 83967,
+    "whisper": 83890
+   },
+   {
+    "word": "mauern",
+    "original": 84191,
+    "whisper": 84140
+   },
+   {
+    "word": "verstecken",
+    "original": 84545,
+    "whisper": 84470
+   },
+   {
+    "word": "sei",
+    "original": 85113,
+    "whisper": 85100
+   },
+   {
+    "word": "still",
+    "original": 85465,
+    "whisper": 85390
+   },
+   {
+    "word": "hast",
+    "original": 85917,
+    "whisper": 85930
+   },
+   {
+    "word": "du",
+    "original": 86050,
+    "whisper": 86040
+   },
+   {
+    "word": "das",
+    "original": 86193,
+    "whisper": 86150
+   },
+   {
+    "word": "kratzen",
+    "original": 86437,
+    "whisper": 86370
+   },
+   {
+    "word": "da",
+    "original": 86658,
+    "whisper": 86610
+   },
+   {
+    "word": "draußen",
+    "original": 86905,
+    "whisper": 86820
+   },
+   {
+    "word": "vor",
+    "original": 87137,
+    "whisper": 87060
+   },
+   {
+    "word": "der",
+    "original": 87282,
+    "whisper": 87220
+   },
+   {
+    "word": "tür",
+    "original": 87441,
+    "whisper": 87360
+   },
+   {
+    "word": "gehört",
+    "original": 87709,
+    "whisper": 87590
+   },
+   {
+    "word": "wenn",
+    "original": 88206,
+    "whisper": 88160
+   },
+   {
+    "word": "das",
+    "original": 88422,
+    "whisper": 88350
+   },
+   {
+    "word": "wieder",
+    "original": 88638,
+    "whisper": 88560
+   },
+   {
+    "word": "eine",
+    "original": 88878,
+    "whisper": 88760
+   },
+   {
+    "word": "todeskrallenmeute",
+    "original": 89404
+   },
+   {
+    "word": "ist",
+    "original": 90046,
+    "whisper": 89940
+   },
+   {
+    "word": "sind",
+    "original": 90398,
+    "whisper": 90370
+   },
+   {
+    "word": "wir",
+    "original": 90574,
+    "whisper": 90520
+   },
+   {
+    "word": "beide",
+    "original": 90766,
+    "whisper": 90690
+   },
+   {
+    "word": "geliefert",
+    "original": 91088,
+    "whisper": 90980
+   },
+   {
+    "word": "glatthaut",
+    "original": 91805
+   },
+   {
+    "word": "völlig",
+    "original": 92477,
+    "whisper": 92430
+   },
+   {
+    "word": "geliefert",
+    "original": 92833,
+    "whisper": 92740
+   }
+  ]
+ }
+}

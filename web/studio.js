@@ -9,7 +9,9 @@ function configureVoices(){
  const voiceKey=probeMode?'trialVoice':'voice'
  const linkVoice=new URLSearchParams(location.search).get('stimme')
  let preferred=probeMode&&qwenVoices.some(v=>qwenId(v)==='qwen:'+linkVoice)?'qwen:'+linkVoice:readLocal(voiceKey,probeMode?'piper':'')
+ $('#wordSync').onchange=()=>prepareQwen()
  const describe=()=>{
+  $('#syncRow').hidden=studioMode||!voiceSelect.value.startsWith('qwen:')
   updateSubmit()
   const piper=voiceSelect.value==='piper'
   if(probeMode)$('#voiceStyle').closest('.probeRow').hidden=!piper
@@ -1081,11 +1083,12 @@ function showTiming(take){
  $('#source').textContent=take.lab?.B||take.lab?.gnm?take.label+' · Originalton':take.frames?take.found+' / '+take.frames.length+' Bilder erkannt · Originalton':
   take.aligned?take.voice.name+' · Text am Ton ausgerichtet':
   take.sections?.length&&take.sections.every(s=>s.timing==='piper')?'Thorsten · Lautzeiten aus Piper':
+  take.sections?.length&&!take.piper?take.voice.name+' · '+timingLabel(take.sections):
   take.voice?take.voice.name+' · Live · Zeitangaben geschätzt':'Serena · Deutsch · '+clock(media.duration)
  $('#motion').textContent=take.lab?.gnm?'GNM steuert Kiefer, Mundform, Brauen und Lider. Die Konturwahl ändert nur den Lippenspalt. Kopfpose neutral.':
  take.lab?'Die Kalibrierung steuert das Gesicht. Skelett zeigt Schädel, Hals, Kiefer und Zahnanker.':take.frames?'Kopf und Mimik aus dem Video. Bei Lücken bleibt die Kopfpose erhalten.':
  take.aligned?'Qwen3-TTS · Lokaler Tonabgleich. Mundformen aus Buchstaben.':
- take.piper?'Piper · Lautzeiten geschätzt':take.qwen?take.fallback||'Qwen3-TTS · Zeitmarken geschätzt. Springen ist bis zum geladenen Ton möglich.':
+ take.piper?'Piper · Lautzeiten aus Piper':take.sections?.length?'Qwen3-TTS · '+timingLabel(take.sections):take.qwen?take.fallback||'Qwen3-TTS · Zeitmarken geschätzt. Springen ist bis zum geladenen Ton möglich.':
  take.voice?'Beim Fortsetzen oder Ändern des Tempos setzt die Stimme am Wortanfang ein.':
  take.gestures?'Kiefer und Kopf folgen ähnlichen Bewegungen aus der Kalibrierung.':'Kopf und Brauen folgen einem synthetischen Rhythmus.'
  if(take.fallback)$('#source').textContent=take.voice.name+' · '+take.fallback

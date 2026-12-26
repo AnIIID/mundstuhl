@@ -47,6 +47,7 @@ export default async ({cdp,goto,eval:ev,sleep,click})=>{
 }
 
 async function streamEric(){
+ $('#wordSync').checked=false // Gegenprobe im Direktstream
  const text=('Morgen früh fahren wir gemeinsam mit dem Zug nach München. Beim Bäcker kaufen wir fünf frische Brötchen und einen Kaffee. ').repeat(5)+'Am Abend sind wir wieder da.'
  const original=window.fetch
  const parts=[]

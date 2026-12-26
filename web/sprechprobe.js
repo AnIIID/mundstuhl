@@ -19,53 +19,8 @@ const readTrial=request=>new Promise((resolve,reject)=>{
  request.onsuccess=()=>resolve(request.result)
  request.onerror=()=>reject(request.error)
 })
-// Wortweise am CTC-Ton ausrichten. IPA behalten, insbesondere die
-// unterschiedlichen Mundformen für sch, s und ch. Keine Zuordnung raten,
-// wenn eSpeak und der Tonabgleich verschiedene Wortzahlen liefern.
-function fitTrialMarks(sections,letters){
- const groups=[]
- for(const [t,c] of letters){
-  if(c==='|'){if(groups.length)groups.at(-1).end=true;continue}
-  if(!groups.length||groups.at(-1).end)groups.push({chars:[],times:[]})
-  const g=groups.at(-1)
-  g.chars.push(c)
-  g.times.push(t)
- }
- const words=sections.flatMap(s=>s.marks.filter(m=>m[1]==='|'))
- if(groups.length!==words.length)throw Error('Wortgrenzen weichen ab. Live-Zeiten bleiben erhalten.')
- let index=0
- return sections.map(s=>{
-  const marks=[]
-  for(let i=0;i<s.marks.length;){
-   const boundary=s.marks[i++]
-   if(boundary[1]!=='|')throw Error('Wortanfang fehlt.')
-   const phones=[]
-   while(i<s.marks.length&&s.marks[i][1]!=='|')phones.push(s.marks[i++])
-   const {chars,times}=groups[index++]
-   const spelling=chars.join('')
-   // Häufige deutsche Mehrbuchstabenlaute vor der Interpolation bündeln.
-   const anchors=[]
-   let j=0
-   for(const chunk of spelling.match(/sch|ch|ie|[aeiouäöü]h|([a-z])\1|./gu)){
-    const end=j+chunk.length
-    anchors.push(times.slice(j,end).reduce((a,b)=>a+b)/chunk.length-s.start)
-    j=end
-   }
-   if(!phones.length||anchors[0]<-.08||anchors.at(-1)>s.duration+.08)throw Error('Ton und Abschnittsgrenzen passen nicht zusammen.')
-   const safe=t=>+clamp(t,0,s.duration).toFixed(4)
-   marks.push([safe(Math.max(marks.at(-1)?.[0]??0,anchors[0]-.035)),'|'])
-   for(const [k,[,ipa,code]] of phones.entries()){
-    const x=phones.length===1?(anchors.length-1)/2:k*(anchors.length-1)/(phones.length-1)
-    const a=anchors[Math.floor(x)],b=anchors[Math.ceil(x)]
-    marks.push([safe(a+(b-a)*(x%1)),ipa,code])
-   }
-  }
-  return {...s,marks,timing:'ctc-ipa',cues:[[s.duration,'X']]}
- })
-}
 function offerFit(take){
- $('#fitTrial').hidden=take.piper||!take.sections?.length||!take.sections.every(s=>s.timing==='pairs')||
-  take.media.duration>90||!take.form?.spoken||take.form.spoken.length>500
+ $('#fitTrial').hidden=take.piper||!take.sections?.some(s=>s.timing==='pairs'&&s.part)
 }
 function prepareTrial(){
  $('#fitTrial').hidden=true
@@ -80,8 +35,8 @@ async function saveTrial(take){
  const {text,style}=take
  $('#spoken').textContent=spoken
  const voice=take.voice.name
- const aligned=take.sections[0]?.timing==='ctc-ipa'
- const label=voice+(aligned?' · Tonabgleich':'')+' · '+new Date().toLocaleString('de-DE')+' · '+text.slice(0,40)
+ const aligned=!take.piper?' · '+timingLabel(take.sections):''
+ const label=voice+aligned+' · '+new Date().toLocaleString('de-DE')+' · '+text.slice(0,40)
  const samples=await take.media.samples16k()
  const sections=take.sections.map(({part,marks,start,duration,timing})=>({part,marks,start,duration,timing}))
  const store=await trialStore('readwrite')
@@ -98,7 +53,7 @@ async function saveTrial(take){
  $('#voiceStyle option[value=neu]').disabled=false
  option.selected=true
  offerFit(take)
- $('#archiveHint').textContent=take.form?.fallback?'Einfache Sprechform · im Browser gespeichert.':voice+(aligned?' · Tonabgleich':'')+' · in diesem Browser gespeichert'
+ $('#archiveHint').textContent=take.form?.fallback?'Einfache Sprechform · im Browser gespeichert.':voice+aligned+' · in diesem Browser gespeichert'
 }
 function probeFrame(section,t,p){
  const {phones}=articulation.track(section.marks)
@@ -117,7 +72,7 @@ function setupProbes(){
  $('#zoom').click()
  const example=$('#example'),style=$('#voiceStyle'),hint=$('#archiveHint')
  // Eingabe, Stimme und Aktion auch auf kleinen Bildschirmen zusammenhalten.
- $('#speaker').after(style.closest('.probeRow'),$('#writing'),words,$('#directionPanel'),$('#sendRow'),$('#speechLab'))
+ $('#syncRow').after(style.closest('.probeRow'),$('#writing'),words,$('#directionPanel'),$('#sendRow'),$('#speechLab'))
  const group=document.createElement('optgroup')
  group.label='Projektaufnahmen'
  for(const [key,title] of Object.entries(examples))group.append(new Option(title,key))
@@ -260,7 +215,7 @@ function setupProbes(){
    $('#heard').hidden=!trial.transcripts
    $('#heardSmall').textContent=trial.transcripts?.asr??''
    $('#heardTurbo').textContent=trial.transcripts?.turbo??''
-   hint.textContent=(preset?'Projekt':'Browser')+' · '+take.voice.name+(sections[0]?.timing==='ctc-ipa'?' · Tonabgleich':comparison?'':piper?' · '+names[trial.style]:' · Zeiten geschätzt')+' · '+player.duration.toFixed(2).replace('.',',')+' s'
+   hint.textContent=(preset?'Projekt':'Browser')+' · '+take.voice.name+(!piper?' · '+timingLabel(sections):comparison?'':' · '+names[trial.style])+' · '+player.duration.toFixed(2).replace('.',',')+' s'
    if(autoplay)play.click()
    else if(first==='accent')accent(true)
    else if(first==='blink')freezeBlink()
@@ -275,24 +230,15 @@ function setupProbes(){
   try{
    const samples=await source.media.samples16k()
    if(active!==source||seq!==probeSequence)return
-   // Der Stream kann sein Ende melden, kurz bevor der GPU-Thread frei wird.
-   // Nur bei explizit abgewiesenem Auftrag warten. Fremde Arbeit läuft weiter.
-   const signal=AbortSignal.timeout(90000)
-   let marks
-   for(let i=0;;i++){
+   const sections=[]
+   for(const s of source.sections){
     if(active!==source||seq!==probeSequence)return
-    try{
-     marks=(await alignSamples(source.form.spoken,samples,signal)).marks
-     break
-    }catch(error){
-     if(error.status!==409)throw error
-     if(i>=5)throw Error('Studio bleibt belegt. Nach der Sprachausgabe erneut abgleichen.')
-     hint.textContent='Warte auf die lokale GPU …'
-     await new Promise(resolve=>setTimeout(resolve,[300,1000,2500,5000,8000][i]))
-    }
+    if(s.timing!=='pairs'||!s.part){sections.push(s);continue}
+    hint.textContent='Tonabgleich · Abschnitt '+(sections.length+1)+'/'+source.sections.length
+    const clip=samples.subarray(Math.round(s.start*16000),Math.round((s.start+s.duration)*16000))
+    sections.push(await alignSection(s,clip,AbortSignal.timeout(90000)))
    }
    if(active!==source||seq!==probeSequence)return
-   const sections=fitTrialMarks(source.sections,marks)
    const take={...source,sections}
    await saveTrial(take)
    if(active===source&&seq===probeSequence){

@@ -35,7 +35,7 @@ function prepareQwen(){
  const id=voiceSelect.value,hint=$('#voiceHint')
  if(!id.startsWith('qwen:'))return
  if(!studioMode)piperCall('',true).catch(()=>{})
- const ready=()=>'Qwen3-TTS · lokal bereit · '+(studioMode?'Neue Texte starten nach Tonabgleich':'Direktstream')
+ const ready=()=>'Qwen3-TTS · lokal bereit · '+(studioMode?'Neue Texte starten nach Tonabgleich':$('#wordSync').checked?'Tonabgleich je Abschnitt':'Direktstream')
  if(performance.now()<warmUntil){hint.textContent=ready();return}
  hint.textContent='Qwen3-TTS · Modell wird vorbereitet. Du kannst schon abschicken.'
  warming??=qwenRequest(id,'',AbortSignal.timeout(180000)).finally(()=>{warming=null})
@@ -195,6 +195,10 @@ function pcmPlayer(ctx,estimate){
    length+=buffer.duration
    return (buf.length-buffer.length)/hz
   },
+  publishTo(target){
+   target.section()
+   for(const {buffer} of blocks)target.addBuffer(buffer.getChannelData(0),buffer.sampleRate,true)
+  },
   async samples16k(){
    // Exakt dieselben Blöcke und derselbe gekürzte Vorlauf wie bei play().
    const offline=new OfflineAudioContext(1,Math.ceil(length*16000),16000)
@@ -263,8 +267,81 @@ async function alignQwen(take,signal){
  Object.assign(take,{marks,cues,aligned:true,fallback:null,gestures:null})
 }
 
+// CTC misst Schriftzeichen, eSpeak liefert die Lautfolge. Nur innerhalb
+// desselben Worts interpolieren. Ein Bindestrich kann zwei CTC-Wörter
+// trennen, die eSpeak als ein Kompositum spricht. Bei Binnenmajuskel
+// kommt auch der umgekehrte Fall vor.
+function fitSection(s,letters){
+ const groups=[]
+ for(const [t,c] of letters){
+  if(c==='|')continue
+  if(!Number.isFinite(t)||t<0||t>s.duration+.001)throw Error('Ungültige Lautzeit.')
+  groups.push([t,c])
+ }
+ const tokens=s.part?.match(/[a-zäöüß]+(?:-[a-zäöüß]+)*/gi)
+ const count=s.marks.filter(m=>m[1]==='|').length
+ const forms=tokens&&[tokens,tokens.flatMap(w=>w.split('-')),
+  tokens.flatMap(w=>w.split(/(?<=[a-zäöüß])(?=[A-ZÄÖÜ])/)),
+  tokens.flatMap(w=>w.split(/-|(?<=[a-zäöüß])(?=[A-ZÄÖÜ])/))]
+ const words=forms?.find(a=>a.length===count)
+ if(!words||!count)throw Error('Wortgrenzen weichen ab.')
+ const marks=[]
+ let offset=0,i=0
+ for(const raw of words){
+  if(s.marks[i++]?.[1]!=='|')throw Error('Wortanfang fehlt.')
+  const phones=[]
+  while(i<s.marks.length&&s.marks[i][1]!=='|')phones.push(s.marks[i++])
+  const word=raw.toLowerCase().replaceAll('ß','ss').replaceAll('-','')
+  const chars=groups.slice(offset,offset+word.length)
+  offset+=word.length
+  if(!phones.length||chars.map(m=>m[1]).join('')!==word)throw Error('Lautfolge passt nicht zum Text.')
+  const anchors=[]
+  let j=0
+  for(const chunk of word.match(/sch|ch|ie|[aeiouäöü]h|([a-z])\1|./gu)){
+   const end=j+chunk.length
+   const t=chars.slice(j,end).reduce((a,b)=>a+b[0],0)/chunk.length
+   // Im Anlaut /ts/ gehört der Z-Anker zum Zischen. Das kurze T
+   // davor darf den Doppellaut ei nicht nach hinten schieben.
+   if(j===0&&chunk==='z'&&phones[0][1]==='t'&&phones[1]?.[1]==='s'){
+    anchors.push(Math.max(0,marks.at(-1)?.[0]??0,t-.045))
+   }
+   anchors.push(t)
+   j=end
+  }
+  const push=(t,...rest)=>marks.push([+clamp(t,marks.at(-1)?.[0]??0,s.duration).toFixed(4),...rest])
+  push(anchors[0]-.035,'|')
+  for(const [k,[,ipa,code]] of phones.entries()){
+   const x=phones.length===1?(anchors.length-1)/2:k*(anchors.length-1)/(phones.length-1)
+   const a=anchors[Math.floor(x)],b=anchors[Math.ceil(x)]
+   push(a+(b-a)*(x%1),ipa,code)
+  }
+ }
+ if(offset!==groups.length)throw Error('Wortgrenzen weichen ab.')
+ return {...s,marks,timing:'ctc-ipa',cues:[[s.duration,'X']]}
+}
+
+async function alignSection(section,samples,signal){
+ // Der letzte PCM-Block kann vor Freigabe des Studio-Threads ankommen.
+ for(let i=0;;i++){
+  signal.throwIfAborted()
+  try{
+   const {marks}=await alignSamples(section.part,samples,signal)
+   signal.throwIfAborted()
+   return fitSection(section,marks)
+  }catch(error){
+   if(error.status!==409||i>=3)throw error
+   await new Promise(resolve=>setTimeout(resolve,[100,300,800][i]))
+  }
+ }
+}
+function timingLabel(sections){
+ const n=sections.filter(s=>s.timing==='ctc-ipa').length
+ const total=sections.filter(s=>s.timing!=='sch').length
+ return n===0?'Zeiten geschätzt':n===total?'Tonabgleich':n+'/'+total+' abgeglichen · Rest geschätzt'
+}
+
 // Zeiten der Synthese (Thorsten) oder deutsche Lautdauern aus dem
-// Paartraining. Qwen gibt nur PCM aus. Dort bleibt die Zuordnung geschätzt.
+// Paartraining. Qwen gibt nur PCM aus. Basis für den Direktstream und Rückfall.
 // rest: Qwen setzt nach Satzzeichen mitten im Abschnitt rund eine halbe
 // Sekunde ab (Median 0,48 s). Piper schreibt dort nur das Zeichen.
 function soundTrack(symbols,durations,trim=0,rest=0){
@@ -424,6 +501,7 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
   stream.signal.throwIfAborted()
   const spoken=form?.spoken??text
   const direct=audition||piper||!studioMode||spoken.length>500
+  const sync=!studioMode&&!piper&&$('#wordSync').checked
   const take={...liveTrack(spoken,{name:piper?'Piper · Thorsten':'Qwen · '+name}),text,form,originalText,scene,qwen:true,piper,sent,style}
   player=take.media=pcmPlayer(audioEngine,take.media.duration)
   if(!studioMode)take.sections=[]
@@ -444,6 +522,7 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
   const split=studioMode?speechParts:spokenParts
   const parts=direct?split(spoken,piper?(clear?130:75):110,piper?0:55):[spoken]
   const finished=[]
+  if(sync)$('#voiceHint').textContent=name+' · Ersten Abschnitt sprechen und abgleichen …'
   for(const [partIndex,part] of parts.entries()){
    stream.signal.throwIfAborted()
    const startTime=player.bufferedTime
@@ -469,7 +548,11 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
     stream.signal.throwIfAborted()
     if(symbols?.length)track=soundTrack(symbols,null,0,.45)
    }
-   const pauses=player.section(!!track.breaks?.length)
+   // Fertige Blöcke erst mit gültiger Mundspur an die laufende
+   // Audiouhr hängen. Auch bei Pufferleerlauf läuft kein Wort voraus.
+   const buffer=sync?pcmPlayer(audioEngine,0):player
+   const base=buffer.bufferedTime
+   const pauses=buffer.section(!!track.breaks?.length)
    let seen=0,estimateEnd=track.duration
    function adjust(end){
     const fitted=fitSpeechPauses(track,pauses,end)
@@ -489,19 +572,19 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
    function receive(msg){
     stream.signal.throwIfAborted()
     if(!piper)warmUntil=performance.now()+270000
-    const skip=player.append(msg)||0
-    if(player.bufferedTime===startTime)return
-    if(take.sections&&take.sections.at(-1)!==section){
+    const skip=buffer.append(msg)||0
+    if(buffer.bufferedTime===base)return
+    if(take.sections&&!section.timing){
      if(piper&&msg.symbols)track=soundTrack(msg.symbols,msg.durations,skip)
      section.marks=track.marks
      section.timing=track.measured?'piper':track.marks===rough.marks?'letters':'pairs'
-     take.sections.push(section)
+     if(!sync)take.sections.push(section)
     }
-    if(pauses&&pauses.length>seen){
+    if(!sync&&pauses&&pauses.length>seen){
      seen=pauses.length
      adjust()
     }
-    if(direct)start()
+    if(direct&&!sync)start()
    }
    if(piper){
     // Die deutsche eSpeak-Stimme liest „Megabyte“ sonst als „Megabüte“.
@@ -520,11 +603,11 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
     }
    }else await qwenRequest(id,part,stream.signal,receive)
    stream.signal.throwIfAborted()
-   if(player.bufferedTime<=startTime)throw Error('Stimme hat keinen Ton geliefert.')
-   const length=player.bufferedTime-startTime
+   if(buffer.bufferedTime<=base)throw Error('Stimme hat keinen Ton geliefert.')
+   const length=buffer.bufferedTime-base
    // Jede Passage beginnt am tatsächlichen Ende der vorherigen.
    // Bereits gezeigte Lautzentren bei der Korrektur stehen lassen.
-   const end=player.speechEnd>startTime?player.speechEnd-startTime:length
+   const end=buffer.speechEnd>base?buffer.speechEnd-base:length
    const elapsed=Math.max(0,player.currentTime-startTime)
    if(!track.measured&&!adjust(end)&&elapsed<estimateEnd){
     const scale=(end-elapsed)/(estimateEnd-elapsed)
@@ -532,6 +615,22 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
     section.cues=[[length,'X']]
    }
    section.duration=length
+   if(sync){
+    let fitted=section
+    if(section.timing==='pairs'){
+     try{
+      fitted=await alignSection(section,await buffer.samples16k(),stream.signal)
+     }catch(error){
+      stream.signal.throwIfAborted()
+      console.warn('Tonabgleich Abschnitt '+(partIndex+1),error.message)
+     }
+    }
+    stream.signal.throwIfAborted()
+    take.sections.push(fitted)
+    buffer.publishTo(player)
+    start()
+    $('#voiceHint').textContent=name+' · '+timingLabel(take.sections)+' · '+(partIndex+1)+'/'+parts.length
+   }
    for(const [time,c] of rough.marks)finished.push([startTime+time*end/(rough.media.duration-.22),c])
   }
   player.seal()
