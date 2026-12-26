@@ -1,3 +1,38 @@
+// Vier gedämpfte Biegemoden. Die Antwort auf jede Bewegung des Ansatzes
+// klingt in einer Sekunde ab. Diskrete Sprungantwort statt Zustand pro Frame.
+function hairMotion(t,pose,air){
+ const dt=.04,history=[]
+ for(let i=0;i<=25;i++){
+  const p=pose(Math.max(0,t-i*dt)),{dx,dy}=torsoPose(p)
+  // Kleine Winkel um das Halsgelenk. Der Brustkorb verschiebt beide Seiten.
+  history.push([dx+104*p.yaw+455*p.roll,dy+104*p.pitch,p.roll,p.yaw,p.pitch])
+ }
+ // Unregelmäßige Böen, mit Laufzeit von der beleuchteten zur dunklen Seite.
+ function breeze(time){
+  const n=Math.floor(time),f=time-n
+  const noise=i=>Math.sin(72.19*i+2.17)*Math.cos(5.31*i+.4)
+  return noise(n)+(noise(n+1)-noise(n))*f*f*(3-2*f)
+ }
+ return [8.6,7.3,12,16].map((rate,k)=>{
+  const side=[-1,1,-1,0][k],scale=[1,1,.65,.38][k]
+  let x=0,y=0,z=0
+  for(let i=1;i<history.length;i++){
+   const a=history[i],b=history[i-1],s=rate*dt*(i-.5)
+   const w=Math.exp(-.68*s)*(Math.cos(.73*s)+.93*Math.sin(.73*s))
+   x+=w*(a[0]-b[0])
+   y+=w*(a[1]-b[1]+side*218*(a[2]-b[2]))
+   z+=w*(316*(a[4]-b[4])-side*218*(a[3]-b[3]))
+  }
+  const time=t-.17*side
+  const wind=air?5*breeze(time*1.35)+1.4*breeze(time*3.1+k*.16):0
+  // Unter Schwerkraft hängen lange Strähnen bei gehaltenem Schiefstand
+  // wieder mehr nach unten. Den Ausschlag an den Ohren begrenzen.
+  const cap=12*scale
+  return {x:cap*Math.tanh((1.28*x+136*scale*history[0][2]+wind)/12),
+   y:scale*5*Math.tanh((.68*y-.26*wind)/5),z:scale*7*Math.tanh((z+.5*wind)/7)}
+ })
+}
+
 // Arbeitsraum des Ghouls in Porträtpixeln. Drehungen in Radiant.
 // Die Tiefen sind ein Relief für kleine Drehungen vor einer festen Kamera.
 async function createHead(canvas,overlay){
@@ -627,6 +662,22 @@ async function createHead(canvas,overlay){
   return {isNora,w,h,k,ox,oy,vertices,indices:new Uint16Array(indices),cols,xs,ys,cut}
  }
  const models=[grid(false),grid(true)]
+ // Bindung im Ruhemodell. Seitliche Büschel, Stirnlocke und Deckhaar
+ // getrennt gewichten. Abstand zu Ohren, Schläfen, Metallrand und Kragen.
+ const locks=[]
+ for(const point of models[0].vertices){
+  const {u:x,v:y,left}=point,d=Math.abs(x-557)
+  if(y<55||y>575||d>365)continue
+  const behind=smooth((y-335)/55)
+  const edge=smooth((d-152-95*behind)/38)
+  const ends=smooth((d-132-96*behind)/68)*smooth((y-99)/223)
+  const guard=smooth((365-d)/54)*smooth((574-y)/66)
+  const loose=guard*edge*ends*(.85+.15*Math.sin(.084*d+.031*y))
+  const bang=left?smooth((x-336)/36)*smooth((435-x-.44*(y-290))/36)*
+   smooth((y-117)/175)*smooth((399-y)/57):0
+  const crest=smooth((y-55)/26)*smooth((172-y)/68)*smooth((260-d)/130)
+  if(loose+bang+crest)locks.push({point,side:left?0:1,loose,bang,crest})
+ }
  const skin=createGhoulSkin(models[0])
  for(const m of models)m.surface=cheekSurface(m)
  const buffer=gl.createBuffer()
@@ -1035,6 +1086,14 @@ async function createHead(canvas,overlay){
    const drive=amount*(1-v.jaw)
    v.tx+=drive*a[2]/k
    v.ty+=drive*a[3]/k
+  }
+  if(p.hair&&!stack.length){
+   for(const {point:v,side,loose,bang,crest} of locks){
+    const a=p.hair[side],b=p.hair[2],c=p.hair[3]
+    v.tx+=a.x*loose+b.x*bang+c.x*crest
+    v.ty+=a.y*loose+b.y*bang+c.y*crest
+    v.tz+=(a.z*loose+b.z*bang+c.z*crest)*curve/100
+   }
   }
   render.strain=layers.strain||p.v2?.map?m.surface.measure(curve,m.warp):null
   for(const v of m.vertices)project(v)

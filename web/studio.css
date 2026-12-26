@@ -450,7 +450,7 @@ header button{white-space:nowrap}
 #ripple{min-width:55px;flex:1}
 #rippleLevel{font:var(--mono);min-width:6ch;text-align:right}
 .conversation form{overflow:auto}
-#expression,#mood{color:white}
+#expression,#mood,#hairMode{color:white}
 #moodInfo{min-height:26px;font-size:13px}
 #actingLabel{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #moodInfo button,#sceneText{color:var(--lime);padding:4px 6px;font-size:13px;background:var(--fill)}
@@ -481,7 +481,7 @@ header button{white-space:nowrap}
 .probes #sendRow small{display:none}
 .probes #generate{width:100%}
 @media(max-width:700px){
- .conversation:not(.probes) #expressionRow{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px}
+ .conversation:not(.probes) #expressionRow{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 8px}
  .conversation:not(.probes) #expressionRow label:has(select){display:grid;grid-template-columns:minmax(0,1fr);gap:2px;font-size:12px}
  .conversation:not(.probes) #expressionRow select{width:100%;font-size:13px;padding:5px}
  .conversation:not(.probes) #moodInfo{display:none}

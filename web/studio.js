@@ -185,7 +185,10 @@ function configureView(){
  $('#bigger').onclick=()=>magnify(view.zoom*1.3)
  zoom.onclick=()=>{
   if(view.zoom!==1)return home()
-  if(probeMode)return magnify(2.35,0,-.26*Math.min(portrait.clientHeight,portrait.clientWidth*1.25))
+  if(probeMode){
+   const hair=new URLSearchParams(location.search).get('stelle')==='haar'
+   return magnify(hair?1.86:2.35,0,-(hair?.46:.26)*Math.min(portrait.clientHeight,portrait.clientWidth*1.25))
+  }
   magnify(isNora?1.38:1.7,0,portrait.clientHeight*(isNora?.07:-.19))
  }
  stage.addEventListener('wheel',e=>{
@@ -354,6 +357,8 @@ function configure(){
 // Augen und Kopf teilen ein seltenes Blickziel. Zeit in Sekunden seit
 // Aufnahmebeginn, auch beim Spulen und über Abschnittsgrenzen hinweg.
 const expression=$('#expression')
+const hairMode=$('#hairMode')
+hairMode.onchange=()=>paint()
 const ripple=$('#ripple'),mood=$('#mood'),actingLabel=$('#actingLabel')
 for(const [id,profile] of Object.entries(actingProfiles))mood.add(new Option(profile.name,id))
 function updateFaceControls(){
@@ -388,6 +393,22 @@ function quietFace(t,eyeTime,eyes,text){
  const blink=quietBlink(eyeTime*1000,eyes,seed)
  return {blink,lookX:gaze*.14,lookY:0,yaw:.023*follow,roll:-.009*follow,
   pitch:.006*Math.abs(follow)-.004*emphasis,brow:.81*emphasis}
+}
+// Nur die Kopfbewegung erneut abtasten, ohne Ton oder Player zu bewegen.
+// Die Abtastung endet am angezeigten Bild, auch bei einem Sprung rückwärts.
+function hairPose(t){
+ let f={}
+ const quiet=expression.value!=='old'
+ if(quiet){
+  f=quietFace(t,t,eyeProfiles[0],active.text)
+  if(expression.value==='ghoul')act(f,t,t,active,mood.value,eyeProfiles[0])
+ }else if(active.gestures)sampleHead(f,active.gestures,t)
+ else{
+  const section=active.sections?.findLast(s=>s.start<=t)
+  f=speechPose(section??active,section?t-section.start:t,t)
+ }
+ return {yaw:f.yaw*settings.yaw,pitch:f.pitch*settings.pitch,roll:f.roll*settings.roll,
+  torso:(quiet?.28:1)*settings.torso,bodyTime:t}
 }
 // Kein Wort-Trigger. Unregelmäßige Abstände, bei 25 Hz mindestens
 // ein ganz geschlossenes Bild. Der zweite Schlag ist selten und optional.
@@ -550,6 +571,9 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  p.torso=neutral||isNora||sample?0:quiet?.28:1
  for(const [key] of controls)if(!sample||key!=='gap')p[key]*=settings[key]
  p.bodyTime=t
+ if(!studioMode&&avatarIndex===0&&!preview&&!neutral&&!humanActive&&!meshActive&&hairMode.value!=='fixed'){
+  p.hair=hairMotion(t,hairPose,hairMode.value==='air')
+ }
  p.regulate=$('#regulateSkin').checked
  p.limitStretch=$('#limitStretch').checked
  p.legacyTeeth=probeMode&&$('#legacyTeeth').checked
