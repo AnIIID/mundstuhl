@@ -628,7 +628,8 @@ function paint(t=media?.currentTime||0,eyeTime=arguments.length===0&&idleClock!=
  p.bodyTime=alive?eyeTime:t
  if(alive)p.knit*=settings.brow
  if(!studioMode&&avatarIndex===0&&!preview&&!neutral&&!humanActive&&!meshActive&&hairMode.value!=='fixed'){
-  p.hair=hairMotion(eyeTime,u=>hairPose(u,t),hairMode.value==='air')
+  p.fineHair=hairMode.value==='fine'
+  p.hair=hairMotion(eyeTime,u=>hairPose(u,t),hairMode.value==='air',p.fineHair)
  }
  p.regulate=$('#regulateSkin').checked
  p.limitStretch=$('#limitStretch').checked

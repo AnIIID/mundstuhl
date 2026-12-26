@@ -1,6 +1,6 @@
 // Vier gedämpfte Biegemoden. Die Antwort auf jede Bewegung des Ansatzes
 // klingt in einer Sekunde ab. Diskrete Sprungantwort statt Zustand pro Frame.
-function hairMotion(t,pose,air){
+function hairMotion(t,pose,air,fine=false){
  const dt=.04,history=[]
  for(let i=0;i<=25;i++){
   const p=pose(Math.max(0,t-i*dt)),{dx,dy}=torsoPose(p)
@@ -13,8 +13,10 @@ function hairMotion(t,pose,air){
   const noise=i=>Math.sin(72.19*i+2.17)*Math.cos(5.31*i+.4)
   return noise(n)+(noise(n+1)-noise(n))*f*f*(3-2*f)
  }
- return [8.6,7.3,12,16].map((rate,k)=>{
-  const side=[-1,1,-1,0][k],scale=[1,1,.65,.38][k]
+ // Längere Spitzen am Nacken und kurze Schläfenhaare reagieren zeitversetzt.
+ const rates=fine?[10,9,13,17,6.1,6.8,14,12]:[8.6,7.3,12,16]
+ return rates.map((rate,k)=>{
+  const side=[-1,1,-1,0,-1,1,-1,1][k],scale=[1,1,.65,.38,.94,.94,.59,.56][k]
   let x=0,y=0,z=0
   for(let i=1;i<history.length;i++){
    const a=history[i],b=history[i-1],s=rate*dt*(i-.5)
@@ -27,7 +29,7 @@ function hairMotion(t,pose,air){
   const wind=air?5*breeze(time*1.35)+1.4*breeze(time*3.1+k*.16):0
   // Unter Schwerkraft hängen lange Strähnen bei gehaltenem Schiefstand
   // wieder mehr nach unten. Den Ausschlag an den Ohren begrenzen.
-  const cap=12*scale
+  const cap=(fine?7.2:12)*scale
   return {x:cap*Math.tanh((1.28*x+136*scale*history[0][2]+wind)/12),
    y:scale*5*Math.tanh((.68*y-.26*wind)/5),z:scale*7*Math.tanh((z+.5*wind)/7)}
  })
@@ -35,7 +37,7 @@ function hairMotion(t,pose,air){
 
 // Lose Härchen vor der Kontur. Jede Kurve ist am Kopfnetz verwurzelt.
 // Die Tangenten der Segmente drehen sich, ihre räumliche Länge bleibt fest.
-function makeFlyaways(gl){
+function makeFlyaways(gl,fine=false){
  // Kubische Leitkurven, von der Wurzel zur Spitze, in Porträtpixeln.
  const guides=[
   [0,349,224,297,267,255,339,249,401],
@@ -53,21 +55,54 @@ function makeFlyaways(gl){
   [3,536,106,492,41,401,87,391,166],
   [3,613,124,645,43,703,106,733,137]
  ]
- const segments=20,strands=[]
+ // Kurze Gegenbögen am Ohr, auslaufende Nackenlocken und feine
+ // Deckhaare. Erste Punkte auf der Haarseite, nie auf der Ohrmuschel.
+ if(fine)guides.push(
+  [4,317,437,292,488,353,485,318,533],
+  [4,323,485,350,527,308,534,354,560],
+  [4,365,520,332,540,393,543,345,579],
+  [4,306,380,274,446,334,442,307,498],
+  [4,376,507,392,536,354,544,378,566],
+  [5,765,502,826,523,762,551,789,582],
+  [5,795,432,824,468,782,500,827,544],
+  [5,794,391,857,461,764,526,805,559],
+  [5,745,508,770,529,742,541,730,563],
+  [5,789,471,786,520,831,509,799,571],
+  [6,389,200,336,216,361,272,279,309],
+  [6,343,280,280,330,359,339,314,391],
+  [6,376,286,395,324,317,338,369,394],
+  [7,712,239,786,315,750,361,803,402],
+  [7,724,194,769,307,846,299,840,364],
+  [7,707,254,765,316,723,337,756,379],
+  [2,505,175,429,183,455,317,393,360],
+  [2,548,159,457,147,447,238,445,269],
+  [3,602,135,557,32,494,132,456,92],
+  [3,624,125,663,56,692,155,739,142])
+ let seed=127
+ const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+ const segments=fine?32:20,strands=[]
  for(const [i,[mode,x,y,a,b,c,d,e,f]] of guides.entries()){
-  for(let j=0;j<3;j++){
-   const offset=(j-1)*7,steps=[]
-   let px=x,py=y,pz=0
+  const count=fine?3+i%4:3
+  for(let j=0;j<count;j++){
+   const offset=fine?(rnd()-.5)*17:(j-1)*7,steps=[]
+   const rootX=x+(fine?rnd()*9-4.5:0),rootY=y+(fine?rnd()*10-5:0)
+   const length=fine?(j===0?1:.64+.38*rnd()):1-.09*((j+i)%3)
+   const phase=rnd()*6.28,turn=5+9*rnd(),wave=fine?1.6+rnd()*3.8:0
+   let px=rootX,py=rootY,pz=0
    for(let n=1;n<=segments;n++){
-    const t=n/segments*(1-.09*((j+i)%3)),u=1-t
+    const t=n/segments*length,u=1-t
     const bez=(p,q,r,s)=>u*u*u*p+3*u*t*(u*q+t*r)+t*t*t*s
-    const nx=bez(x,a+offset,c-offset,e+offset*(1+Math.cos(i+j)))
-    const ny=bez(y,b-offset,d+offset,f+offset*1.6)
+    const nx=bez(rootX,a+offset,c-offset,e+offset*(1+Math.cos(i+j)))+wave*t*Math.sin(phase+t*turn)
+    const ny=bez(rootY,b-offset,d+offset,f+offset*1.6)+wave*t*Math.cos(phase+t*turn)
     const nz=bez(0,20+offset,4,22-offset)
     steps.push([nx-px,ny-py,nz-pz])
     px=nx;py=ny;pz=nz
    }
-   strands.push({mode,x,y,steps,flex:(.8+.28*j)*(i%2?.78:1),light:[.27,.85,.39][j]*(mode===1?.54:1)})
+   const lit=[0,4,6].includes(mode)
+   if(fine)strands.push({mode,x:rootX,y:rootY,steps,flex:.58+.78*rnd(),
+    light:(.21+.53*rnd())*(lit?1:.60),tone:(lit?.69:.05)+rnd()*.28,
+    radius:.64+.51*rnd(),phase})
+   else strands.push({mode,x,y,steps,flex:(.8+.28*j)*(i%2?.78:1),light:[.27,.85,.39][j]*(mode===1?.54:1)})
   }
  }
  const vao=gl.createVertexArray(),buffer=gl.createBuffer()
@@ -97,18 +132,27 @@ function makeFlyaways(gl){
    for(let n=0;n<=segments;n++){
     const t=n/segments
     const [dx,dy,dz]=s.steps[Math.max(0,n-1)]
-    const a=p.roll-t*bend,b=p.pitch+t*twist
+    // Der Ansatz folgt dem Netz. Entlang der Faser wird die
+    // langsamere Biegung der Spitzen zunehmend wirksam.
+    const tip=fine&&s.mode<2?p.hair[4+s.mode]:drift
+    const arc=fine?t*(.58+.42*t)*(1+.17*Math.sin(s.phase+5*t)):t
+    const delay=fine?.014*s.flex*t*t*(tip.x-drift.x):0
+    const a=p.roll-arc*bend-delay,b=p.pitch+arc*twist
     const u=dx*Math.cos(p.yaw)+dz*Math.sin(p.yaw)
     const v=dy*Math.cos(b)+(dz*Math.cos(p.yaw)-dx*Math.sin(p.yaw))*Math.sin(b)
     const tx=u*Math.cos(a)-v*Math.sin(a),ty=u*Math.sin(a)+v*Math.cos(a)
     if(n){x+=tx;y+=ty}
-    const r=(1.34-.55*t)/Math.max(.01,Math.hypot(tx,ty))
+    // Unter einem Pixel die Deckung verringern, nicht das Dreiecksband
+    // weiter verengen. Sonst zerfällt die Spitze in flackernde Punkte.
+    const radius=fine?1.32+.54*s.radius-.22*t:1.34-.55*t
+    const coverage=fine?s.radius*(1-.48*t)*(.84+.16*Math.cos(12*t+s.phase))/radius:1
+    const r=radius/Math.max(.01,Math.hypot(tx,ty))
     for(let side=-1;side<=1;side+=2){
      data[k++]=(x-side*ty*r)/1122
      data[k++]=(y+side*tx*r)/1402
      data[k++]=side
-     data[k++]=s.light*(1-t*t)
-     data[k++]=s.mode===1?0:s.mode===0?1:.6
+     data[k++]=s.light*(1-t*t)*coverage
+     data[k++]=fine?s.tone:s.mode===1?0:s.mode===0?1:.6
      data[k++]=-2
     }
    }
@@ -775,9 +819,18 @@ async function createHead(canvas,overlay){
  const models=[grid(false),grid(true)]
  // Bindung im Ruhemodell. Seitliche Büschel, Stirnlocke und Deckhaar
  // getrennt gewichten. Abstand zu Ohren, Schläfen, Metallrand und Kragen.
- const locks=[]
+ const locks=[],nape=[]
  for(const point of models[0].vertices){
   const {u:x,v:y,left}=point,d=Math.abs(x-557)
+  // Unter dem Ohr verläuft die Haargrenze wieder nach innen.
+  // Sanfter Übergang vor dem Jackenkragen, der Ohrknorpel bleibt frei.
+  if(y>425&&y<590&&d>145&&d<315){
+   const below=smooth((y-(left?510:492))/33)
+   const outside=smooth((d-(left?242:235))/32)*smooth((y-425)/46)
+   const edge=smooth((d-(left?166:161))/32)*smooth((315-d)/55)
+   const w=Math.max(below,outside)*edge*smooth((590-y)/32)
+   if(w)nape.push({point,mode:left?4:5,w})
+  }
   if(y<55||y>575||d>365)continue
   const behind=smooth((y-319)/53)
   const edge=smooth((d-152-(left?102:105)*behind)/38)
@@ -791,7 +844,7 @@ async function createHead(canvas,overlay){
  }
  const skin=createGhoulSkin(models[0])
  for(const m of models)m.surface=cheekSurface(m)
- const flyaways=makeFlyaways(gl)
+ const flyaways=makeFlyaways(gl),fineStrands=makeFlyaways(gl,true)
  const buffer=gl.createBuffer()
  gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer())
@@ -1214,10 +1267,25 @@ async function createHead(canvas,overlay){
   if(p.hair&&!stack.length){
    for(const {point:v,side,loose,bang,crest} of locks){
     const a=p.hair[side],b=p.hair[2],c=p.hair[3]
+    if(p.fineHair){
+     const short=p.hair[6+side]
+     const fringe=loose*.56*smooth((454-v.v)/160)
+     const flow=loose*smooth((512-v.v)/90)-fringe
+     v.tx+=a.x*flow+short.x*fringe+b.x*bang+c.x*crest
+     v.ty+=a.y*flow+short.y*fringe+b.y*bang+c.y*crest
+     v.tz+=(a.z*flow+short.z*fringe+b.z*bang+c.z*crest)*curve/100
+     continue
+    }
     v.tx+=a.x*loose+b.x*bang+c.x*crest
     v.ty+=a.y*loose+b.y*bang+c.y*crest
     v.tz+=(a.z*loose+b.z*bang+c.z*crest)*curve/100
    }
+  }
+  if(p.fineHair&&!stack.length)for(const {point:v,mode,w} of nape){
+   const a=p.hair[mode]
+   v.tx+=a.x*w
+   v.ty+=a.y*w
+   v.tz+=a.z*w*curve/100
   }
   render.strain=layers.strain||p.v2?.map?m.surface.measure(curve,m.warp):null
   for(const v of m.vertices)project(v)
@@ -1278,7 +1346,7 @@ async function createHead(canvas,overlay){
   gl.uniform1f(aperture,opening)
   gl.uniform1f(purse,rounding)
   gl.drawElements(gl.TRIANGLES,m.indices.length,gl.UNSIGNED_SHORT,0)
-  if(p.hair&&!stack.length&&!depth)flyaways(p,xy=>projected(m,xy),buffer)
+  if(p.hair&&!stack.length&&!depth)(p.fineHair?fineStrands:flyaways)(p,xy=>projected(m,xy),buffer)
   pen.clearRect(0,0,w,h)
   render.targets=[]
   render.radiusGrip=null
