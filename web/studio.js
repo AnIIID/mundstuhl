@@ -354,7 +354,16 @@ function configure(){
 // Augen und Kopf teilen ein seltenes Blickziel. Zeit in Sekunden seit
 // Aufnahmebeginn, auch beim Spulen und über Abschnittsgrenzen hinweg.
 const expression=$('#expression')
-expression.onchange=()=>paint()
+const ripple=$('#ripple')
+function updateFaceControls(){
+ const enabled=expression.value==='ghoul'
+ $('#rippleRow').hidden=!enabled
+ ripple.disabled=!['gewebe','druck'].includes(artMode)
+ $('#rippleLevel').value=ripple.disabled?'E / F':ripple.value+' %'
+ progress(ripple)
+ paint()
+}
+ripple.oninput=expression.onchange=updateFaceControls
 const expressionSeed=text=>(text?.length||0)*13+(text?.charCodeAt(0)||0)
 function quietFace(t,eyeTime,eyes,text){
  const smooth=x=>{x=clamp(x);return x*x*x*(10+x*(6*x-15))}
@@ -453,6 +462,12 @@ function driveLips(section,local,p,t){
    p.angle*=Math.max(p.labiodental,k*k*(3-2*k))
    gain=Math.max(p.labiodental,gain)
    p.flank*=gain
+   if(expression.value==='ghoul'&&+ripple.value&&!studioMode&&!p.v2){
+    // Ende glätten, auch wenn mitten in einem Laut geschnitten wurde.
+    const fade=clamp(((section.duration??Infinity)-local)/.15)
+    const level=gain*fade*fade*(3-2*fade)*settings.cheek*ripple.value/100
+    p.ripple=p.wave.map(x=>Math.tanh(x*1.35)*level)
+   }
   }
   p.purse=artMode==='kontur'||artMode==='kontakt'||elastic
   if(contact)p.labiodental*=gain
@@ -1115,6 +1130,7 @@ async function init(){
   if(!vault.disabled)selectAvatar(false,true)
  }
  $('#expressionRow').hidden=studioMode||avatarIndex!==0
+ updateFaceControls()
  if(studioMode){
   const first=register({...paarTest[0],lab:schaedel.sentences[0]},'Guten Morgen')
   register({...paarTest[1],lab:schaedel.sentences[1]},'Wir probieren')

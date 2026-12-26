@@ -600,7 +600,19 @@ async function createHead(canvas,overlay){
     +42*bell(dx/42,(sy-482)/29)+23*bell(dx/72,(sy-572)/42)+35*bell(dx/79,(sy-642)/43)
    const z=71+dome+detail+auricle*(14-22*bell(ex/.53,ey/.7))
    const torso=isNora?null:torsoWeights(u,sy,mask)
-   vertices.push({u,v:sy,torso,jaw,glide,mouth,brow,strain:0,localY:v-574,side,mask,z,edge,auricle,left,s: x/w,t:(sy*k+oy)/h,oral})
+   // In Ruhekoordinaten gewichten. Der Bereich der Naht, Augenhöhlen
+   // und Ohren bleibt frei. Die Haut über dem Kinn darf am Knochen gleiten.
+   const axM=Math.abs(u-562)
+   let pads=null
+   if(!isNora&&axM<193&&v>422&&v<729){
+    const mask=smooth((v-422)/38)*smooth((193-axM)/43)*smooth((729-v)/50)*
+     smooth((Math.hypot(axM/83,(v-574)/33)-1)/.42)
+    pads={low:mask*bell((axM-108)/56,(v-548)/58),
+     high:mask*bell((axM-110)/58,(v-482)/48),
+     nose:mask*bell((axM-36)/22,(v-499)/28),
+     chin:mask*bell(axM/68,(v-650)/48)}
+   }
+   vertices.push({u,v:sy,torso,jaw,glide,mouth,brow,pads,strain:0,localY:v-574,side,mask,z,edge,auricle,left,s: x/w,t:(sy*k+oy)/h,oral})
   }
   function quad(i,n){indices.push(i,i+1,i+n,i+1,i+n+1,i+n)}
   ys.forEach((y,j)=>xs.forEach((x,i)=>{
@@ -986,6 +998,16 @@ async function createHead(canvas,overlay){
    v.tx=x+v.mouth*(v.tx-x)
    v.ty=v.ry+v.mouth*(v.ty-v.ry)
    v.tz=z+v.mouth*(v.tz-z)
+  }
+  if(p.ripple)for(const v of m.vertices){
+   if(!v.pads)continue
+   const {low,high,nose,chin}=v.pads
+   const [a,b,c]=p.ripple
+   const lateral=v.left?-1:1
+   const tug=low*a+.72*high*b
+   v.tx+=lateral*(2.5*tug+1.5*nose*b)
+   v.ty+=3.8*tug-1.6*nose*b-3.2*chin*c
+   v.tz+=(3*tug+1.8*chin*c)*curve/100
   }
   if(p.v2){
    if(!p.editing&&p.v2.mode!=='rig'){

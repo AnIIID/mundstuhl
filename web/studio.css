@@ -446,7 +446,10 @@ header button{white-space:nowrap}
 .conversation.probes #viewTools{left:12px}
 .conversation.probes #viewTools button:not(#skeleton){display:none}
 #expressionRow select{min-width:0;padding:9px 12px;font-size:14px}
-#expressionRow{font-size:14px;color:var(--muted)}
+#expressionRow{display:grid;gap:8px;font-size:14px;color:var(--muted)}
+#ripple{min-width:55px;flex:1}
+#rippleLevel{font:var(--mono);min-width:6ch;text-align:right}
+.conversation form{overflow:auto}
 #expression{color:white}
 #speechLab{display:grid;gap:11px}
 #speechLab .row{justify-content:space-between}

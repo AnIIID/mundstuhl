@@ -79,7 +79,7 @@ function setupProbes(){
   pressed($('#contact'),mode==='kontakt')
   pressed($('#elastic'),mode==='gewebe')
   pressed($('#pressure'),mode==='druck')
-  paint()
+  updateFaceControls()
  }
  $('#classic').onclick=()=>switchArt('alt')
  $('#anticipate').onclick=()=>switchArt('vorlauf')

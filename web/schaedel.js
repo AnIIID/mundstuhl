@@ -763,7 +763,28 @@ const articulation=(()=>{
    tension+=(target-tension)*(target>tension?.28:.074)
    return glide(tension)
   })
-  return {paths,n,model,count:model?.clips.length,soft,marks:section.marks}
+  // Zwei getrennte Anregungen für E/F. Eine Änderung der Öffnung zieht
+  // die Haut mit, statische Posen erzeugen keine dauernde Schwingung.
+  // Leicht unterkritisch gedämpfte Kette, symplektischer Schritt bei 200 Hz.
+  function resonator(w){
+   let x=0,v=0
+   return target=>{
+    v+=(w*w*(target-x)-1.32*w*v)/hz
+    x+=v/hz
+    return x
+   }
+  }
+  function propagate(input){
+   const rest=spring(0,20),near=resonator(66),far=resonator(45),chin=resonator(53)
+   return input.map(value=>{
+    const impulse=value-rest(value)
+    const a=near(impulse)
+    return [a,far(a),chin(impulse)]
+   })
+  }
+  const motion=propagate(aperture.map((g,i)=>g/22+paths.angle[i]*2-.22*paths.round[i]))
+  const breath=propagate(paths.bulge)
+  return {paths,motion,breath,n,model,count:model?.clips.length,soft,marks:section.marks}
  }
  function elastic(section,t,p,model,soft,pressure){
   let curve=elasticCurves.get(section)
@@ -774,6 +795,9 @@ const articulation=(()=>{
   }
   const pos=clamp(t*hz,0,curve.n-1),i=Math.floor(pos),j=Math.min(i+1,curve.n-1)
   for(const [key,a] of Object.entries(curve.paths))p[key]=a[i]+(a[j]-a[i])*(pos-i)
+  const wave=k=>curve.motion[k].map((x,d)=>x+(pressure?curve.breath[k][d]:0))
+  const a=wave(i),b=wave(j)
+  p.wave=a.map((x,d)=>x+(b[d]-x)*(pos-i))
   if(!pressure)p.bulge=p.pressure=0
   // Erst wenn die Naht freigegeben wird, unterstützt der Restdruck
   // die Öffnung. Der Zahnkontakt bei F/W behält Vorrang.
