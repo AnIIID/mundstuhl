@@ -10,7 +10,7 @@ folder = root / 'ergebnis/vergleich'
 sch = '--sch' in sys.argv
 files = sorted(folder.glob('ghul-sch-*.wav' if sch else 'ghul-*.wav'))
 if not sch:
-    files = [p for p in files if not p.stem.startswith('ghul-sch-')]
+    files = [p for p in files if not p.stem.startswith(('ghul-sch-', 'ghul-glatthaut-'))]
 prefix = 'ghul-sch-' if sch else 'ghul-'
 mode = sys.argv[1]
 if mode == 'einbetten':

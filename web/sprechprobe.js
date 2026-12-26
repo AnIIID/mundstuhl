@@ -19,6 +19,39 @@ const readTrial=request=>new Promise((resolve,reject)=>{
  request.onsuccess=()=>resolve(request.result)
  request.onerror=()=>reject(request.error)
 })
+// Wortauswahl benutzt genau die Marken der wiedergegebenen Aufnahme.
+function showSpoken(take){
+ const box=$('#spoken')
+ box.replaceChildren()
+ const sections=take.sections
+ if(!sections?.every(s=>s.part)){
+  box.textContent=take.form?.spoken??take.text
+  return
+ }
+ for(const s of sections){
+  if(box.childNodes.length)box.append(' ')
+  const tokens=sectionWords(s)
+  if(!tokens){box.append(s.part);continue}
+  const starts=s.marks.filter(m=>m[1]==='|')
+  let pos=0
+  for(const [j,token] of tokens.entries()){
+   const index=s.part.indexOf(token,pos)
+   const stamp=s.start+starts[j][0]
+   const b=document.createElement('button')
+   b.type='button'
+   b.textContent=token
+   b.title=clock(stamp)+' · mit kurzem Vorlauf abspielen'
+   b.onclick=()=>{
+    if(media!==take.media)return
+    jump(Math.max(0,stamp-.5))
+    play.click()
+   }
+   box.append(s.part.slice(pos,index),b)
+   pos=index+token.length
+  }
+  box.append(s.part.slice(pos))
+ }
+}
 function offerFit(take){
  $('#fitTrial').hidden=take.piper||!take.sections?.some(s=>s.timing==='pairs'&&s.part)
 }
@@ -33,7 +66,7 @@ async function saveTrial(take){
  const seq=probeSequence
  const spoken=take.form?.spoken??take.text
  const {text,style}=take
- $('#spoken').textContent=spoken
+ showSpoken(take)
  const voice=take.voice.name
  const aligned=!take.piper?' · '+timingLabel(take.sections):''
  const label=voice+aligned+' · '+new Date().toLocaleString('de-DE')+' · '+text.slice(0,40)
@@ -211,7 +244,7 @@ function setupProbes(){
    if(keepDraft)words.value=draft
    words.dispatchEvent(Object.assign(new Event('input'),{loadedTrial:!keepDraft}))
    $('#stop').hidden=true
-   $('#spoken').textContent=spoken
+   showSpoken(active)
    $('#heard').hidden=!trial.transcripts
    $('#heardSmall').textContent=trial.transcripts?.asr??''
    $('#heardTurbo').textContent=trial.transcripts?.turbo??''
@@ -231,14 +264,22 @@ function setupProbes(){
    const samples=await source.media.samples16k()
    if(active!==source||seq!==probeSequence)return
    const sections=[]
+   let improved=0
    for(const s of source.sections){
     if(active!==source||seq!==probeSequence)return
     if(s.timing!=='pairs'||!s.part){sections.push(s);continue}
     hint.textContent='Tonabgleich · Abschnitt '+(sections.length+1)+'/'+source.sections.length
     const clip=samples.subarray(Math.round(s.start*16000),Math.round((s.start+s.duration)*16000))
-    sections.push(await alignSection(s,clip,AbortSignal.timeout(90000)))
+    try{
+     sections.push(await alignSection(s,clip,AbortSignal.timeout(90000)))
+     improved++
+    }catch(error){
+     if(error.status===409||error.name==='TimeoutError')throw error
+     sections.push(s)
+    }
    }
    if(active!==source||seq!==probeSequence)return
+   if(!improved)throw Error('Keine neuen Wortzeiten. Original bleibt erhalten.')
    const take={...source,sections}
    await saveTrial(take)
    if(active===source&&seq===probeSequence){
@@ -274,6 +315,7 @@ function setupProbes(){
  if(sample==='nah')example.value='frage'
  if(first)example.value=first==='accent'?'frage':first==='F'?'umlaut':'kontakt'
  load(false,first).then(()=>{
+  if(sample==='zeit')script("Du bist also wieder da, Glatthaut. Stehst einfach so vor meiner Tür, als hättest du den ganzen Tag Zeit. Na schön, wenn es unbedingt sein muss, erzähle ich dir eben noch was über die alte Welt, auch wenn mir der Staub schon wieder die Kehle zuklebt. Moment mal, warum schaust du eigentlich die ganze Zeit so nervös auf meine Kiste da hinten in der Ecke?")
   if(sample==='kontext'){
    $('#directionBox').open=true
    script("Du hast die einzige Kopie unserer Arbeit gelöscht. Das hast du ja großartig gemacht!\n\nDu hast das Kind aus dem Fluss gezogen und ihm das Leben gerettet. Das hast du ja großartig gemacht!")

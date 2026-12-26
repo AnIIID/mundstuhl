@@ -754,6 +754,19 @@ function driveLips(section,local,p,t){
  if(p.v2)p.angle*=gain
  p.gap*=gain
  if(p.tissue)p.tissue.gap*=gain
+ // Qwen kann vor dem ersten Wort hörbar ausatmen. Hier gibt es
+ // noch keine Zielphoneme. Vor dem Anlaut vollständig ausblenden.
+ if(section?.timing==='ctc-ipa'&&avatarIndex===0&&artMode==='druck'){
+  const first=section.marks[1]?.[0]
+  if(first>.5&&local<first-.2){
+   const breath=media.breathAt(t).amplitude*clamp((first-local-.2)/.14)*clamp(local/.12)
+   p.gap=5.6*breath
+   p.flank=p.gap*.82
+   p.round=.27*breath
+   p.angle=.046*breath
+   if(p.tissue)p.tissue.gap=p.gap
+  }
+ }
 }
 // Der Ghul zieht das Kinn zur linken Bildseite und hält dort den
 // Mundwinkel höher. Der Lippenspalt und die Zahnkontakte bleiben vorgegeben.

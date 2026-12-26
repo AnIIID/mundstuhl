@@ -6,7 +6,7 @@
 <title>Mundstuhl · Ghul</title>
 <script type="importmap">{"imports":{"three":"/_tools/humanoit/node_modules/three/build/three.module.js","three/addons/":"/_tools/humanoit/node_modules/three/examples/jsm/"}}</script>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='8'%20fill='%23c0f582'/%3E%3Cpath%20fill='%23141716'%20d='M2%2014Q12%205%2016%2010Q20%205%2030%2014C24%2030%208%2030%202%2014Z'/%3E%3Cpath%20fill='%23fffbee'%20d='M7%2013L13%2012L11%2020ZM19%2012L25%2013L21%2020Z'/%3E%3Cpath%20fill='%23ff7868'%20d='M10%2022Q16%2017%2022%2022Q16%2026%2010%2022'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="studio.css?v=40">
+<link rel="stylesheet" href="studio.css?v=41">
 </head>
 <body>
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -364,7 +364,7 @@
     </div>
     <label class="toothChoice"><input type="checkbox" id="legacyTeeth">Alte Zahnverformung zum Vergleich</label>
     <div class="probeRow"><output id="phoneme">Gleicher Ton für A bis F</output><button type="button" id="restart">↶ Von vorn</button></div>
-    <details id="spokenBox"><summary>Sprechform und Hörprobe</summary><p id="spoken"></p>
+    <details id="spokenBox"><summary>Sprechform · Wort anklicken zum Anhören</summary><p id="spoken"></p>
      <div id="heard" hidden>
       <b>Whisper Small</b><p id="heardSmall"></p>
       <b>Whisper Turbo</b><p id="heardTurbo"></p>
@@ -527,8 +527,8 @@ document.write('<script src="../daten/'+(studioMode?'lautabgleich':'lautpaare')+
 <script src="spur.js?v=21"></script>
 <script src="live.js?v=9"></script>
 <script src="../daten/lautzeiten.js"></script>
-<script src="qwen.js?v=31"></script>
-<script>if(probeMode)document.write('<script src="sprechprobe.js?v=17"><\/script>')</script>
-<script src="studio.js?v=53"></script>
+<script src="qwen.js?v=33"></script>
+<script>if(probeMode)document.write('<script src="sprechprobe.js?v=18"><\/script>')</script>
+<script src="studio.js?v=54"></script>
 </body>
 </html>

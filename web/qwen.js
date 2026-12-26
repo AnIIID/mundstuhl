@@ -48,7 +48,7 @@ function prepareQwen(){
 // Aus der aufgenommenen Energie eine ruhige Bewegung ableiten. Zeitbasis
 // bleibt die Audiouhr, auch beim Zurückspulen und an PCM-Blockgrenzen.
 function breathTrack(){
- const levels=[.68],flows=[0]
+ const levels=[.68],flows=[0],envelope=[0]
  let energy=0,dt=0,quiet=0,level=levels[0],flow=0
  function append(data,hz){
   for(const sample of data){
@@ -56,6 +56,9 @@ function breathTrack(){
    dt+=1/hz
    if(dt<.01-1e-8)continue
    const sound=energy/dt>.0035**2
+   // Gedämpfter Pegel für hörbaren Vorlauf ohne zugeordnetes Wort.
+   const amplitude=clamp((Math.sqrt(energy/dt)-.005)/.056)
+   envelope.push(envelope.at(-1)*.86+amplitude*.14)
    quiet=sound?0:quiet+.01
    // Kurze Verschlüsse und Wortabstände lösen keinen Atemzug aus.
    const intake=quiet>.14&&quiet<.86
@@ -72,7 +75,7 @@ function breathTrack(){
   const u=Math.min(levels.length-1,Math.max(0,t*100))
   const i=Math.floor(u),j=Math.ceil(u)
   const value=a=>a[i]+(a[j]-a[i])*(u-i)
-  return {level:value(levels),air:Math.min(1,value(flows))}
+  return {level:value(levels),amplitude:value(envelope),air:Math.min(1,value(flows))}
  }
  return {append,at}
 }
@@ -271,6 +274,14 @@ async function alignQwen(take,signal){
 // desselben Worts interpolieren. Ein Bindestrich kann zwei CTC-Wörter
 // trennen, die eSpeak als ein Kompositum spricht. Bei Binnenmajuskel
 // kommt auch der umgekehrte Fall vor.
+function sectionWords(s){
+ const tokens=s.part?.match(/[a-zäöüß]+(?:-[a-zäöüß]+)*/gi)
+ const count=s.marks.filter(m=>m[1]==='|').length
+ const forms=tokens&&[tokens,tokens.flatMap(w=>w.split('-')),
+  tokens.flatMap(w=>w.split(/(?<=[a-zäöüß])(?=[A-ZÄÖÜ])/)),
+  tokens.flatMap(w=>w.split(/-|(?<=[a-zäöüß])(?=[A-ZÄÖÜ])/))]
+ return forms?.find(a=>a.length===count)
+}
 function fitSection(s,letters){
  const groups=[]
  for(const [t,c] of letters){
@@ -278,13 +289,8 @@ function fitSection(s,letters){
   if(!Number.isFinite(t)||t<0||t>s.duration+.001)throw Error('Ungültige Lautzeit.')
   groups.push([t,c])
  }
- const tokens=s.part?.match(/[a-zäöüß]+(?:-[a-zäöüß]+)*/gi)
- const count=s.marks.filter(m=>m[1]==='|').length
- const forms=tokens&&[tokens,tokens.flatMap(w=>w.split('-')),
-  tokens.flatMap(w=>w.split(/(?<=[a-zäöüß])(?=[A-ZÄÖÜ])/)),
-  tokens.flatMap(w=>w.split(/-|(?<=[a-zäöüß])(?=[A-ZÄÖÜ])/))]
- const words=forms?.find(a=>a.length===count)
- if(!words||!count)throw Error('Wortgrenzen weichen ab.')
+ const words=sectionWords(s)
+ if(!words?.length)throw Error('Wortgrenzen weichen ab.')
  const marks=[]
  let offset=0,i=0
  for(const raw of words){
