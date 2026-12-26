@@ -33,6 +33,98 @@ function hairMotion(t,pose,air){
  })
 }
 
+// Lose Härchen vor der Kontur. Jede Kurve ist am Kopfnetz verwurzelt.
+// Die Tangenten der Segmente drehen sich, ihre räumliche Länge bleibt fest.
+function makeFlyaways(gl){
+ // Kubische Leitkurven, von der Wurzel zur Spitze, in Porträtpixeln.
+ const guides=[
+  [0,349,224,297,267,255,339,249,401],
+  [0,352,249,272,310,302,395,257,452],
+  [0,383,165,325,159,260,235,284,286],
+  [0,349,276,299,364,228,396,303,490],
+  [0,364,209,279,307,244,227,290,206],
+  [1,738,214,770,279,840,258,852,372],
+  [1,759,276,860,342,871,431,803,473],
+  [1,729,198,791,192,761,318,866,337],
+  [1,754,287,829,369,793,390,823,492],
+  [1,768,330,828,388,780,537,828,551],
+  [2,488,153,424,202,450,295,400,364],
+  [2,464,187,411,249,429,266,387,349],
+  [3,536,106,492,41,401,87,391,166],
+  [3,613,124,645,43,703,106,733,137]
+ ]
+ const segments=20,strands=[]
+ for(const [i,[mode,x,y,a,b,c,d,e,f]] of guides.entries()){
+  for(let j=0;j<3;j++){
+   const offset=(j-1)*7,steps=[]
+   let px=x,py=y,pz=0
+   for(let n=1;n<=segments;n++){
+    const t=n/segments*(1-.09*((j+i)%3)),u=1-t
+    const bez=(p,q,r,s)=>u*u*u*p+3*u*t*(u*q+t*r)+t*t*t*s
+    const nx=bez(x,a+offset,c-offset,e+offset*(1+Math.cos(i+j)))
+    const ny=bez(y,b-offset,d+offset,f+offset*1.6)
+    const nz=bez(0,20+offset,4,22-offset)
+    steps.push([nx-px,ny-py,nz-pz])
+    px=nx;py=ny;pz=nz
+   }
+   strands.push({mode,x,y,steps,flex:(.8+.28*j)*(i%2?.78:1),light:[.27,.85,.39][j]*(mode===1?.54:1)})
+  }
+ }
+ const vao=gl.createVertexArray(),buffer=gl.createBuffer()
+ const data=new Float32Array(strands.length*(segments+1)*2*6)
+ gl.bindVertexArray(vao)
+ gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
+ for(let i=0;i<3;i++){
+  gl.enableVertexAttribArray(i)
+  gl.vertexAttribPointer(i,2,gl.FLOAT,false,24,i*8)
+ }
+ const indices=[]
+ for(let i=0;i<strands.length;i++)for(let j=0;j<segments;j++){
+  const k=2*(i*(segments+1)+j)
+  indices.push(k,k+1,k+2,k+1,k+3,k+2)
+ }
+ gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer())
+ gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(indices),gl.STATIC_DRAW)
+ gl.bindVertexArray(null)
+ return (p,anchor,previous)=>{
+  let k=0
+  for(const s of strands){
+   let [x,y]=anchor([s.x,s.y])
+   const drift=p.hair[s.mode]
+   // Freie Spitzen weichen weiter aus als das kompakte Deckhaar.
+   const bend=s.flex*(s.mode===3?-.021*drift.y-.017*drift.x:.014*drift.x)
+   const twist=s.flex*.014*drift.z
+   for(let n=0;n<=segments;n++){
+    const t=n/segments
+    const [dx,dy,dz]=s.steps[Math.max(0,n-1)]
+    const a=p.roll-t*bend,b=p.pitch+t*twist
+    const u=dx*Math.cos(p.yaw)+dz*Math.sin(p.yaw)
+    const v=dy*Math.cos(b)+(dz*Math.cos(p.yaw)-dx*Math.sin(p.yaw))*Math.sin(b)
+    const tx=u*Math.cos(a)-v*Math.sin(a),ty=u*Math.sin(a)+v*Math.cos(a)
+    if(n){x+=tx;y+=ty}
+    const r=(1.34-.55*t)/Math.max(.01,Math.hypot(tx,ty))
+    for(let side=-1;side<=1;side+=2){
+     data[k++]=(x-side*ty*r)/1122
+     data[k++]=(y+side*tx*r)/1402
+     data[k++]=side
+     data[k++]=s.light*(1-t*t)
+     data[k++]=s.mode===1?0:s.mode===0?1:.6
+     data[k++]=-2
+    }
+   }
+  }
+  gl.bindVertexArray(vao)
+  gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
+  gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW)
+  gl.enable(gl.BLEND)
+  gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
+  gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0)
+  gl.disable(gl.BLEND)
+  gl.bindVertexArray(null)
+  gl.bindBuffer(gl.ARRAY_BUFFER,previous)
+ }
+}
+
 // Arbeitsraum des Ghouls in Porträtpixeln. Drehungen in Radiant.
 // Die Tiefen sind ein Relief für kleine Drehungen vor einer festen Kamera.
 async function createHead(canvas,overlay){
@@ -306,6 +398,12 @@ async function createHead(canvas,overlay){
   return vec4(teeth*(.25+.75*shade)*(1.-.38*purse),1.);
  }
  void main(){
+  if(oral.y< -1.5){
+   if(gl_FragCoord.y>1354.)discard;
+   vec3 tint=mix(vec3(.64,.39,.22),vec3(1.,.61,.21),oral.x);
+   color=vec4(tint,uv.y*(1.-smoothstep(.0,1.,abs(uv.x))));
+   return;
+  }
   if(oral.y>=0.&&fixedTeeth){
    color=mouth();
    return;
@@ -675,11 +773,12 @@ async function createHead(canvas,overlay){
   const loose=guard*edge*ends*(.85+.15*Math.sin(.084*d+.031*y))
   const bang=left?smooth((x-336)/36)*smooth((435-x-.44*(y-290))/36)*
    smooth((y-117)/175)*smooth((399-y)/57):0
-  const crest=smooth((y-55)/26)*smooth((172-y)/68)*smooth((260-d)/130)
+  const crest=smooth((y-55)/26)*smooth((157-y)/64)*smooth((260-d)/130)
   if(loose+bang+crest)locks.push({point,side:left?0:1,loose,bang,crest})
  }
  const skin=createGhoulSkin(models[0])
  for(const m of models)m.surface=cheekSurface(m)
+ const flyaways=makeFlyaways(gl)
  const buffer=gl.createBuffer()
  gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer())
@@ -1154,6 +1253,7 @@ async function createHead(canvas,overlay){
   gl.uniform1f(aperture,opening)
   gl.uniform1f(purse,rounding)
   gl.drawElements(gl.TRIANGLES,m.indices.length,gl.UNSIGNED_SHORT,0)
+  if(p.hair&&!stack.length&&!depth)flyaways(p,xy=>projected(m,xy),buffer)
   pen.clearRect(0,0,w,h)
   render.targets=[]
   render.radiusGrip=null

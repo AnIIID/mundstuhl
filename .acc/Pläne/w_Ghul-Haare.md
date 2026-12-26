@@ -1,6 +1,6 @@
 # Ghul mit beweglichen Haaren
 
 - [x] Haaransatz und Kopfbewegung prüfen.
-- [ ] Strähnen mit eigenem Nachlauf animieren und Vergleich schaltbar machen.
+- [x] Strähnen mit eigenem Nachlauf animieren und Vergleich schaltbar machen.
 - [ ] Bewegung und Gesicht im Browser vergleichen.
 - [ ] Versuch und Prüfergebnisse in Mundstuhl sichern.
