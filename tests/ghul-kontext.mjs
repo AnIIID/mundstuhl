@@ -22,6 +22,8 @@ export default async ({cdp,goto,sleep,eval:ev})=>{
  if(process.env.MUNDSTUHL_KONTEXT_VIDEO==='1')report.frames=await movie(run,pair,'ghul-kontext',2)
  report.more=await run(extraScenes)
  assert.deepEqual(report.more.neutral,[null,null])
+ assert.deepEqual(report.more.danger,['fear','fear'])
+ assert.ok(!report.more.rescue&&report.more.trapped)
  assert.ok(report.more.loss.every(mode=>mode==='sad')&&report.more.negation[0]!=='sad'&&report.more.before)
  report.edge=await run(edgeCases)
  assert.ok(report.edge.fallback&&report.edge.stale)
@@ -31,7 +33,7 @@ export default async ({cdp,goto,sleep,eval:ev})=>{
   Object.assign(report,{contacts,lids,repeat,clock,error})
   assert.ok(repeat&&clock&&!error&&lids.every(l=>l.closed===0&&l.almost===0&&l.open===l.reopened))
   assert.ok(contacts.files===30&&contacts.closed===167&&contacts.touch===126&&contacts.hits>=86&&contacts.matched===113)
-  writeFileSync('docs/ghul-kontext.json',JSON.stringify(report,null,1)+'\n')
+  writeFileSync('docs/'+(report.frames?'ghul-kontext':'ghul-kontext-pruefung')+'.json',JSON.stringify(report,null,1)+'\n')
  }
  return report
 }
@@ -69,6 +71,8 @@ async function extraScenes(){
  return {before,neutral:await check('Sie sucht sieben Schuhe. Schöne Schiffe schwimmen im See.'),
   loss:await check('Unser Hund ist heute Nacht gestorben. Sein Körbchen ist leer.'),
   negation:await check('Ich bin nicht traurig. Ich bin erleichtert.'),
+  rescue:await continuesSituation('Das Wasser steigt.','Aber das Boot hat uns erreicht.'),
+  trapped:await continuesSituation('Das Wasser steigt.','Wir sitzen hier fest.'),
   danger:await check('Das Wasser steigt. Die Tür geht nicht mehr auf.')}
 }
 async function edgeCases(){

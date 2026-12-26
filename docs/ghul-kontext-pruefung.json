@@ -1,0 +1,114 @@
+{
+ "raw": "Du hast die einzige Kopie unserer Arbeit gelöscht. Das hast du ja großartig gemacht!\n\nDu hast das Kind aus dem Fluss gezogen und ihm das Leben gerettet. Das hast du ja großartig gemacht!",
+ "scene": [
+  "sad",
+  "mock",
+  "joy",
+  "joy"
+ ],
+ "ms": 1549,
+ "explicit": true,
+ "rules": [
+  null,
+  "joy",
+  null,
+  "joy"
+ ],
+ "restore": true,
+ "during": true,
+ "cues": [
+  {
+   "mode": "sad",
+   "from": 0,
+   "word": "Du",
+   "at": 0,
+   "peak": 0.19,
+   "short": false,
+   "until": 2.57775
+  },
+  {
+   "mode": "mock",
+   "from": 2.57775,
+   "word": "Das",
+   "at": 2.57775,
+   "peak": 2.76775,
+   "short": false,
+   "until": 4.295875
+  },
+  {
+   "mode": "joy",
+   "from": 4.295875,
+   "word": "Du",
+   "at": 4.295875,
+   "peak": 4.485875,
+   "short": false,
+   "until": 7.4745
+  },
+  {
+   "mode": "joy",
+   "from": 7.4745,
+   "word": "großartig",
+   "at": 8.09,
+   "peak": 8.28,
+   "short": false,
+   "until": 9.058
+  }
+ ],
+ "labels": [
+  "Spöttisch · „Das“",
+  "Spöttisch · „Das“",
+  "Spöttisch · „Das“"
+ ],
+ "more": {
+  "before": true,
+  "neutral": [
+   null,
+   null
+  ],
+  "loss": [
+   "sad",
+   "sad"
+  ],
+  "negation": [
+   null,
+   "joy"
+  ],
+  "rescue": false,
+  "trapped": true,
+  "danger": [
+   "fear",
+   "fear"
+  ]
+ },
+ "edge": {
+  "fallback": true,
+  "stale": true
+ },
+ "contacts": {
+  "files": 30,
+  "closed": 167,
+  "touch": 126,
+  "matched": 113,
+  "hits": 86,
+  "shifted": 14
+ },
+ "lids": [
+  {
+   "open": 905,
+   "half": 479,
+   "almost": 0,
+   "closed": 0,
+   "reopened": 905
+  },
+  {
+   "open": 1010,
+   "half": 522,
+   "almost": 0,
+   "closed": 0,
+   "reopened": 1010
+  }
+ ],
+ "repeat": true,
+ "clock": true,
+ "error": 0
+}
