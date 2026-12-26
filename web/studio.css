@@ -524,6 +524,8 @@ header button{white-space:nowrap}
 #dramaRow{margin:2px 0 7px;color:var(--muted)}
 #dramaLevel{color:var(--lime)}
 #directionBox summary{cursor:pointer;color:var(--muted);padding:3px 0}
+#sceneStatus{display:inline;color:var(--muted);font-size:12px}
+#useContext{accent-color:var(--lime)}
 #directionBox summary span{color:white;font-weight:600}
 #detected{margin-left:10px;color:var(--lime);font-size:13px}
 #directionHint{display:block;line-height:1.4;margin:6px 0;color:var(--muted);font-size:13px}

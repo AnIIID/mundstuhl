@@ -405,7 +405,7 @@ async function isolatedSch(signal){
  const samples=Float32Array.from(new Int16Array(await res.arrayBuffer(),44),x=>x/32768)
  return {samples,rate:16000}
 }
-async function speakQwen(text,id,audition=false,sent=null,originalText=text,style='klar'){
+async function speakQwen(text,id,audition=false,sent=null,originalText=text,style='klar',scene){
  const piper=id==='piper'
  const name=piper?'Thorsten':qwenVoices.find(v=>qwenId(v)===id)
  audioEngine??=new AudioContext()
@@ -424,7 +424,7 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
   stream.signal.throwIfAborted()
   const spoken=form?.spoken??text
   const direct=audition||piper||!studioMode||spoken.length>500
-  const take={...liveTrack(spoken,{name:piper?'Piper · Thorsten':'Qwen · '+name}),text,form,originalText,qwen:true,piper,sent,style}
+  const take={...liveTrack(spoken,{name:piper?'Piper · Thorsten':'Qwen · '+name}),text,form,originalText,scene,qwen:true,piper,sent,style}
   player=take.media=pcmPlayer(audioEngine,take.media.duration)
   if(!studioMode)take.sections=[]
   function start(){

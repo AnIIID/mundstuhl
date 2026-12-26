@@ -430,7 +430,7 @@ async function createHead(canvas,overlay){
   float width=abs(panel.x-561.);
   float frame=smoothstep(29.,92.,min(pixel.x,1122.-pixel.x))*(1.-smoothstep(1220.,1340.,h));
   float cloth=frame*smoothstep(546.+.60*max(0.,d-190.),610.+.60*max(0.,d-190.),h)
-   *smoothstep(95.,163.,d+.38*max(0.,h-850.));
+   *smoothstep(24.,85.,d)*smoothstep(95.,163.,d+.38*max(0.,h-850.));
   float arm=smoothstep(365.,432.,width+.29*(h-936.));
   vec2 sleeve=unturn(panel,root+vec2(side*125.,32.),a.w+.42*a.z);
   float hem=(side<0.?803.:866.)-.21*(width-260.);

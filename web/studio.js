@@ -40,6 +40,7 @@ function configureVoices(){
   describe()
  }
  voiceSelect.onchange=()=>{
+  if(waitingScene)stopAnalysis()
   preferred=voiceSelect.value
   saveLocal(voiceKey,preferred)
   describe()
@@ -77,7 +78,7 @@ let avatarIndex=0
 function selectAvatar(value,vault=false,female=false){
  const next=value?1:vault?2:female?3:0
  const changed=avatarIndex!==next
- if(changed){endLidTest();configureRig.end()}
+ if(changed){stopAnalysis();endLidTest();configureRig.end()}
  if(next!==0&&humanActive)$('#humanToggle').click()
  $('#humanToggle').disabled=next!==0
  if(next!==0&&skinV2Active)$('#layoutReset').click()
@@ -375,6 +376,49 @@ speechBreath.onchange=()=>paint()
 const drama=$('#drama')
 const ripple=$('#ripple'),mood=$('#mood'),actingLabel=$('#actingLabel')
 for(const [id,profile] of Object.entries(actingProfiles))mood.add(new Option(profile.name,id))
+const useContext=$('#useContext')
+let analysisJob=null,sceneTimer,submission=0,waitingScene=false
+const sceneEnabled=()=>!studioMode&&avatarIndex===0&&ghoulActing()&&mood.value==='auto'&&useContext.checked
+function stopAnalysis(){
+ clearTimeout(sceneTimer)
+ if(waitingScene){
+  waitingScene=false
+  $('#stop').hidden=true
+  notice('Bereit')
+ }
+ analysisJob?.controller.abort()
+ analysisJob=null
+ submission++
+}
+function analyzeDraft(raw){
+ if(!sceneEnabled())return
+ if(analysisJob?.raw===raw)return analysisJob.ready
+ const {lines}=directionScript(raw)
+ if(!lines.some(l=>!l.explicit))return
+ const job={raw,controller:new AbortController()}
+ analysisJob=job
+ job.ready=readScene(lines,AbortSignal.any([job.controller.signal,AbortSignal.timeout(22000)]))
+ .then(scene=>{
+  if(analysisJob!==job)return
+  job.scene=scene
+  return scene
+ }).catch(()=>{job.failed=true}).finally(()=>{
+  if(analysisJob===job&&words.value.trim()===raw)refreshDirections()
+ })
+ refreshDirections()
+ return job.ready
+}
+function queueScene(){
+ stopAnalysis()
+ refreshDirections()
+ const raw=words.value.trim()
+ if(sceneEnabled()&&raw&&!sceneFor(raw))sceneTimer=setTimeout(()=>analyzeDraft(raw),720)
+}
+function sceneFor(raw){
+ if(!useContext.checked)return
+ if(analysisJob?.raw===raw&&analysisJob.scene)return analysisJob.scene
+ if(raw===(active?.originalText??active?.text))return active?.scene
+}
 function configureDirections(){
  const grip=$('#textGrip')
  function height(px){
@@ -400,7 +444,15 @@ function configureDirections(){
   e.preventDefault()
   height(words.offsetHeight+(e.key==='ArrowDown'?28:-28))
  }
- words.addEventListener('input',refreshDirections)
+ words.addEventListener('input',e=>{
+  if(e.loadedTrial){stopAnalysis();refreshDirections()}
+  else queueScene()
+ })
+ useContext.onchange=()=>{
+  if(active){actingCache.delete(active);active.ignoreScene=!useContext.checked}
+  queueScene()
+  paint()
+ }
  $('#directionBox').ontoggle=refreshDirections
  $('#leather').onchange=()=>paint()
 }
@@ -412,12 +464,22 @@ function refreshDirections(){
  box.hidden=avatarIndex!==0
  $('#dramaRow').hidden=box.hidden||!ghoulActing()||mood.value==='off'
  if(box.hidden)return
- const {lines,text}=directionScript(words.value)
+ const raw=words.value.trim()
+ const scene=sceneFor(raw)
+ const job=analysisJob?.raw===raw?analysisJob:null
+ const {lines,text}=directionScript(words.value,scene)
+ $('#sceneStatus').textContent=!sceneEnabled()||!lines.some(l=>!l.explicit)?'':scene?'· Kontext':job?.failed?'· Ersatzregeln':job?'· liest …':'· Regeln'
+ $('#sceneStatus').title=job?.failed?'Lokales Qwen nicht erreichbar oder Zeitlimit erreicht. Auswertung über deutsche Textregeln.':'Eine Leerzeile trennt Szenen.'
  // Bis zum nächsten Aufnehmen darf eine neue Regie denselben Ton nutzen.
  // Die gespeicherte Fassung und ein abweichender Entwurf bleiben getrennt.
  if(active?.text){
   const draft=text===active.text.trim()&&words.value!==(active.originalText??active.text)?words.value:undefined
-  if(active.directionDraft!==draft){
+  const draftScene=draft==null?undefined:scene
+  if(active.directionDraft!==draft||active.draftScene!==draftScene||!!active.ignoreScene!==!useContext.checked||
+    (scene&&draft==null&&text===active.text.trim()&&active.scene!==scene)){
+   active.ignoreScene=!useContext.checked
+   if(scene&&draft==null&&text===active.text.trim())active.scene=scene
+   active.draftScene=draftScene
    active.directionDraft=draft
    actingCache.delete(active)
    paint()
@@ -430,7 +492,7 @@ function refreshDirections(){
  if(!box.open)return
  $('#directionHint').textContent=!ghoulActing()?'Für die Satzregie „Ghul · Wachsam“ wählen.':
   mood.value!=='auto'?'Die globale Mimik übersteuert die Satzregie. Wähle „Automatisch · Text“.':
-  'Wähle die Mimik pro Satz. Anweisungen wie [wütend] bleiben stumm. Bei gleichem Text wirkt die Wahl sofort.'
+  'Eine Leerzeile trennt Szenen. Deine Wahl pro Satz und stumme Anweisungen wie [wütend] haben Vorrang.'
  const list=$('#directions')
  list.replaceChildren()
  for(const [i,row] of lines.entries()){
@@ -473,7 +535,8 @@ function showDrama(){
 }
 drama.oninput=()=>{showDrama();paint()}
 showDrama()
-mood.onchange=ripple.oninput=expression.onchange=updateFaceControls
+ripple.oninput=updateFaceControls
+mood.onchange=expression.onchange=()=>{updateFaceControls();queueScene()}
 const expressionSeed=text=>(text?.length||0)*13+(text?.charCodeAt(0)||0)
 function quietFace(t,eyeTime,eyes,text){
  const smooth=x=>{x=clamp(x);return x*x*x*(10+x*(6*x-15))}
@@ -924,6 +987,7 @@ function playing(on){
  if(on)timer=requestAnimationFrame(tick)
 }
 $('#stop').onclick=()=>{
+ stopAnalysis()
  cancelStream()
  media?.pause()
  if(media?.duration)jump(0)
@@ -1169,10 +1233,28 @@ $('form').onsubmit=e=>{
  }
  deliver(text,originalText,sent)
 }
-function deliver(text,originalText,sent){
+async function deliver(text,originalText,sent){
+ const ticket=++submission
+ const selectedVoice=voiceSelect.value
+ let scene=sceneFor(originalText)
+ if(sceneEnabled()&&!scene){
+  clearTimeout(sceneTimer)
+  const pending=analyzeDraft(originalText)
+  if(pending){
+   cancelStream()
+   media?.pause()
+   $('#stop').hidden=false
+   waitingScene=true
+   notice('Qwen liest die Szene …')
+   scene=await pending
+   if(ticket!==submission)return
+   waitingScene=false
+   if(selectedVoice!==voiceSelect.value)return
+  }
+ }
  if(voiceSelect.value==='piper'||voiceSelect.value.startsWith('qwen:')){
   if(probeMode)prepareTrial()
-  speakQwen(text,voiceSelect.value,!studioMode||voiceSelect.value==='piper',sent,originalText,probeMode&&voiceSelect.value==='piper'?$('#voiceStyle').value:'klar').catch(e=>notice(e.message,true))
+  speakQwen(text,voiceSelect.value,!studioMode||voiceSelect.value==='piper',sent,originalText,probeMode&&voiceSelect.value==='piper'?$('#voiceStyle').value:'klar',scene).catch(e=>notice(e.message,true))
   return
  }
  const voice=localVoices().find(v=>v.voiceURI===voiceSelect.value)
@@ -1181,6 +1263,7 @@ function deliver(text,originalText,sent){
   const form=germanSpeech(text,Infinity,true)
   const take=liveTrack(form?.spoken??text,voice)
   Object.assign(take,{text,form})
+  take.scene=scene
   take.originalText=originalText
   take.sent=sent
   cancelStream()

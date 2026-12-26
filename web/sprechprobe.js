@@ -90,7 +90,7 @@ async function saveTrial(take){
   store.transaction.oncomplete=resolve
   store.transaction.onabort=()=>reject(store.transaction.error)
  })
- store.add({samples,sections,text,originalText:take.originalText,style,spoken,voice,piper:take.piper},key)
+ store.add({samples,sections,text,originalText:take.originalText,scene:take.scene,style,spoken,voice,piper:take.piper},key)
  await complete
  const option=new Option(label,key)
  $('#ownTrials').prepend(option)
@@ -250,11 +250,11 @@ function setupProbes(){
    for(const s of sections)s.cues=[[s.duration,'X']]
    const piper=trial.piper??true
    const take=liveTrack(spoken,{name:trial.voice||'Piper · Thorsten'})
-   activate({...take,media:player,form:{spoken},text,originalText:trial.originalText,sections,piper,qwen:true,style:trial.style})
+   activate({...take,media:player,form:{spoken},text,originalText:trial.originalText,scene:trial.scene,sections,piper,qwen:true,style:trial.style})
    offerFit(active)
    loaded={key,player,variant:style.value}
    if(keepDraft)words.value=draft
-   words.dispatchEvent(new Event('input'))
+   words.dispatchEvent(Object.assign(new Event('input'),{loadedTrial:!keepDraft}))
    $('#stop').hidden=true
    $('#spoken').textContent=spoken
    $('#heard').hidden=!trial.transcripts
@@ -328,6 +328,10 @@ function setupProbes(){
  if(sample==='nah')example.value='frage'
  if(first)example.value=first==='accent'?'frage':first==='F'?'umlaut':'kontakt'
  load(false,first).then(()=>{
+  if(sample==='kontext'){
+   $('#directionBox').open=true
+   script("Du hast die einzige Kopie unserer Arbeit gelöscht. Das hast du ja großartig gemacht!\n\nDu hast das Kind aus dem Fluss gezogen und ihm das Leben gerettet. Das hast du ja großartig gemacht!")
+  }
   if(sample==='reaktionen'&&words.value===(active?.originalText??active?.text))$('#replyText').click()
  })
 }
