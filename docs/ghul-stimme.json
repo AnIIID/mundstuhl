@@ -1,0 +1,112 @@
+{
+ "voices": 9,
+ "archive": [
+  [
+   "sch-klar",
+   3.0406875,
+   0.8268750000000002
+  ],
+  [
+   "sch-betont",
+   3.0406875,
+   0.8268750000000002
+  ],
+  [
+   "sch-eric",
+   4.4011875,
+   0.8472
+  ],
+  [
+   "sch-ryan",
+   3.6019375,
+   0.9172
+  ],
+  [
+   "sch-einzeln",
+   0.39,
+   0.053
+  ]
+ ],
+ "off": true,
+ "deterministic": true,
+ "ryan": [
+  [
+   0,
+   0.68
+  ],
+  [
+   1.48,
+   -0.064
+  ],
+  [
+   1.7,
+   -0.006
+  ],
+  [
+   3.2,
+   -0.448
+  ],
+  [
+   3.6,
+   0.535
+  ]
+ ],
+ "silentShort": true,
+ "resume": true,
+ "exhale": true,
+ "levels": [
+  [
+   0,
+   0.68
+  ],
+  [
+   1,
+   0.101
+  ],
+  [
+   1.1,
+   0.077
+  ],
+  [
+   2.1,
+   -0.282
+  ],
+  [
+   2.6,
+   0.632
+  ],
+  [
+   3.6,
+   0.08
+  ]
+ ],
+ "live": [
+  {
+   "text": "Schau mal, die Schuhe stehen schon im Schrank.",
+   "voice": "Qwen · Ryan",
+   "duration": 2.8909375,
+   "timing": "pairs",
+   "sound": "|ʃaʊ|mɑl|di|ʃuə|ʃteən|ʃon|ɪm|ʃraŋk"
+  },
+  {
+   "text": "SCH",
+   "voice": "SCH · Einzellaut",
+   "duration": 0.39,
+   "timing": "sch",
+   "sound": "|ʃʃʃ"
+  },
+  {
+   "text": "Schule, Fisch und Tisch.",
+   "voice": "Piper · Thorsten",
+   "duration": 1.6808125,
+   "timing": "piper",
+   "sound": "|ʃulə|fɪʃ|ʊnt|tɪʃ"
+  }
+ ],
+ "replay": {
+  "name": "Qwen · Ryan",
+  "duration": 2.8909375,
+  "playing": true,
+  "piper": false
+ }
+}
