@@ -232,7 +232,7 @@ async function createHead(canvas,overlay){
  uniform vec4 shoulderL,shoulderR;
  uniform bool leather;
  uniform int plateCount;
- uniform bool nora,vault;
+ uniform bool nora,vault,ghoulEyes;
  // Augen und Lippen des Vault Boy im gemeinsamen Rig ausrichten.
  // Am Metallrahmen bleibt die Abbildung unverändert.
  const vec2 vaultSize=vec2(1199.,1312.);
@@ -310,10 +310,49 @@ async function createHead(canvas,overlay){
   return mix(mapped,vec3(.47,.98,.59),.46*smoothstep(.25,.95,deformation.y));
  }
 
+ // Nur für das eingebaute Porträt. Die Abtastorte im Foto sind fest,
+ // auch wenn im Rig Öffnung, Größe oder Sitz der Augen geändert werden.
+ vec3 ghoulEye(vec2 size,bool left,vec2 xy,vec2 local,float z){
+  vec2 source=left?vec2(475.8,393.):vec2(646.5,393.);
+  float r=length(local);
+  // Das Original enthält am Oberlid bereits einen Schlagschatten und
+  // im Zentrum Glanzlichter. Nur den freien unteren Irisring verwenden.
+  vec2 radial=local/max(.001,r);
+  vec2 ring=vec2(radial.x,abs(radial.y))*clamp(41.*r,5.8,14.);
+  ring.y=max(ring.y,1.8);
+  vec3 iris=texture(face,(source+ring)/size).rgb;
+  vec2 tangent=normalize(vec2(-ring.y,ring.x))*1.45;
+  vec3 mean=.5*(texture(face,(source+ring+tangent)/size).rgb+
+                texture(face,(source+ring-tangent)/size).rgb);
+  iris+=clamp(.85*(iris-mean),vec3(-.055),vec3(.055));
+  iris*=.84+.16*smoothstep(-.32,.16,local.y);
+  iris*=1.-.29*smoothstep(.278,.352,r);
+  iris=mix(vec3(.073,.037,.019),iris,smoothstep(.093,.131,r));
+
+  // Das Weiß aus den seitlichen Bereichen des Fotos fortsetzen. Keine
+  // ortsfeste Kopie der Iris im frei werdenden Teil des Auges stehen lassen.
+  // Grundton aus beiden Augenwinkeln. Die feine Zeichnung läuft auf
+  // der Kugel in Originalgröße mit, damit Flecken nicht zu Streifen werden.
+  vec3 a=texture(face,(source+vec2(-20.,6.))/size).rgb;
+  vec3 b=texture(face,(source+vec2(19.,6.))/size).rgb;
+  vec2 tile=abs(mod(42.*local,vec2(18.,16.))-vec2(9.,8.));
+  vec3 grain=texture(face,(source+vec2(17.,1.)+tile)/size).rgb;
+  vec3 white=mix(a,b,smoothstep(-.57,.57,xy.x));
+  white+=clamp(grain-b,vec3(-.12),vec3(.12))*.28;
+  white*=.54+.49*z-.22*smoothstep(.19,.42,xy.y);
+  float edge=smoothstep(.338,.387,r);
+  vec3 globe=mix(iris,white,edge);
+  // Ein Reflex auf der Hornhaut. Seine Bewegung folgt dem Blick
+  // schwächer als die Pupille, das Lid verdeckt beides gemeinsam.
+  vec2 light=(xy-.64*sin(gaze))*42.-vec2(3.35,-2.45);
+  vec2 glint=light/vec2(1.67,1.13);
+  globe+=vec3(1.,.96,.87)*exp(-dot(glint,glint));
+  return globe;
+ }
  // Orthographischer Strahl auf die vordere Hälfte einer Kugel in der
  // Augenhöhle. Die inverse Rotation liefert die Stelle auf der Iris.
  // Lidhaut, Augenwinkel und Schatten bleiben am Schädel.
- vec3 eyeball(vec2 q,vec2 size,vec2 center,vec2 scale,vec3 original){
+ vec3 eyeball(vec2 q,vec2 size,vec2 center,vec2 scale,vec3 original,bool left){
   float radius=scale.x*1.08;
   vec2 origin=center+vec2(0.,-.19*scale.y);
   vec2 xy=(q-origin)/radius;
@@ -321,6 +360,11 @@ async function createHead(canvas,overlay){
   vec2 s=sin(gaze),c=cos(gaze);
   float d=xy.y*s.y+z*c.y;
   vec3 local=vec3(xy.x*c.x-d*s.x,xy.y*c.y-z*s.y,xy.x*s.x+d*c.x);
+  if(ghoulEyes){
+   vec3 globe=ghoulEye(size,left,xy,local.xy,z);
+   float corner=smoothstep(.445,.77,abs(xy.x))*smoothstep(.355,.445,length(local.xy));
+   return mix(globe,original,corner);
+  }
   float r=length(local.xy);
   // Die Fotovorlage zeigt nur einen Ausschnitt der Iris. Den verdeckten
   // Rand radial aus dem sichtbaren Ring ergänzen, ohne Lidtextur mitzudrehen.
@@ -400,8 +444,9 @@ async function createHead(canvas,overlay){
     -(.21+.21*shut)*exp(-distanceToLid*distanceToLid*.45);
   vec3 layer=cover;
   if(visible>0.){
-   vec3 ball=eyeball(q,size,center,scale,original.rgb);
+   vec3 ball=eyeball(q,size,center,scale,original.rgb,left);
    float shadow=.62+.38*smoothstep(-edge,.4,p.y-lid);
+   if(ghoulEyes)shadow*=.72+.28*smoothstep(0.,.85,p.y-lid);
    layer=mix(cover,ball*shadow,visible);
   }
   float blend=smoothstep(rest-1.,rest-.18,p.y)*(1.-smoothstep(bottom+.12,bottom+.64,p.y));
@@ -640,6 +685,7 @@ async function createHead(canvas,overlay){
  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
  gl.useProgram(program)
  const aperture=gl.getUniformLocation(program,'gap')
+ const ghoulEyes=gl.getUniformLocation(program,'ghoulEyes')
  const purse=gl.getUniformLocation(program,'purse')
  const image=new Image()
  image.src='../quelle/ghoul-lederjacke.png'
@@ -1038,6 +1084,7 @@ async function createHead(canvas,overlay){
   const {roll,yaw,pitch,gap,width,tilt,brow,chin,cheek,corner,round}=p
   const stack=isNora||p.vault||p.female?[]:plates
   const portraitBase=p.vault?vaultTexture:p.female?womanTexture:ghoulTexture
+  gl.uniform1i(ghoulEyes,!isNora&&!stack.length&&portraitBase===ghoulTexture)
   gl.uniform1i(uniforms.vault,!!p.vault)
   const expressive=p.knit!=null&&!isNora
   gl.uniform2f(uniforms.apertureDelta,Math.min(7,p.accent?.open||0),Math.min(5,p.accent?.cheek||0))
