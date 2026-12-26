@@ -38,7 +38,7 @@ function prepareQwen(){
  const ready=()=>'Qwen3-TTS · lokal bereit · '+(studioMode?'Neue Texte starten nach Tonabgleich':'Direktstream')
  if(performance.now()<warmUntil){hint.textContent=ready();return}
  hint.textContent='Qwen3-TTS · Modell wird vorbereitet. Du kannst schon abschicken.'
- warming??=qwenRequest(id,'',AbortSignal.timeout(60000)).finally(()=>{warming=null})
+ warming??=qwenRequest(id,'',AbortSignal.timeout(180000)).finally(()=>{warming=null})
  warming.then(()=>{
   warmUntil=performance.now()+270000
   if(voiceSelect.value===id)hint.textContent=ready()
@@ -318,10 +318,11 @@ let speechLibrary
 async function liveSpeech(text){
  // nrmlz lässt bei negativen Dezimalzahlen teils nur einen Bindestrich
  // zurück. Vor dem Zerlegen schützen, aber Bereiche wie 3-5 erhalten.
- const signed=text.replace(/\b(minus\s+)[-−](?=\d)/giu,'$1')
+ // Einzelnes SCH als Laut vor der Abkürzungsauflösung schützen.
+ const signed=text.replace(/(?<![\p{L}\d])sch+(?![\p{L}\d])/giu,'sch').replace(/\b(minus\s+)[-−](?=\d)/giu,'$1')
   .replace(/(^|[\s(:=])[-−](?=\d)/gu,'$1minus ')
  const plain=germanSpeech(signed,Infinity)
- if(!/[\d€%°−@]|[A-ZÄÖÜ]{2,}|(?:www\.|https?:\/\/)/u.test(text))return plain
+ if(!/[\d€%°−@]|[A-ZÄÖÜ]{2,}|(?:www\.|https?:\/\/)/u.test(signed))return plain
  try{
   speechLibrary??=import('./nrmlz.js').then(async lib=>{await lib.default();return lib})
   const lib=await speechLibrary
@@ -332,6 +333,44 @@ async function liveSpeech(text){
  return plain&&{...plain,fallback:true}
 }
 
+// Rauschanteile am gemessenen Piper-Zeitpunkt hervorheben. Ein weiches
+// Fenster begrenzt die Anhebung auf maximal 4 dB. Vokale bleiben in Ruhe.
+function emphasizeSch(samples,hz,marks){
+ const hop=Math.round(.005*hz),w=Math.ceil(samples.length/hop)
+ const gains=new Float32Array(w+1)
+ for(const [t,c] of marks){
+  if(c!=='ʃ')continue
+  const center=t*hz/hop
+  for(let k=Math.max(0,Math.floor(center)-24);k<=Math.min(w,center+18);k++){
+   let rms=0,rough=0
+   for(let j=Math.max(1,(k-1)*hop);j<Math.min(samples.length,(k+1)*hop);j++){
+    rms+=samples[j]**2
+    rough+=(samples[j]-samples[j-1])**2
+   }
+   const noise=clamp((rough/(rms+1e-6)-.16)/.48)
+   const edge=clamp(Math.min(k-center+24,center+18-k)/8)
+   gains[k]=Math.max(gains[k],.58*noise*edge)
+  }
+ }
+ for(let j=0;j<samples.length;j++){
+  const k=Math.floor(j/hop)
+  const gain=gains[k]+(gains[k+1]-gains[k])*(j/hop-k)
+  if(gain)samples[j]=clamp(samples[j]*(1+gain),-1,1)
+ }
+}
+// Der stimmlose Einzellaut stammt für beide Stimmen aus der archivierten
+// Thorsten-Probe. Ein eigenes Segment verhindert das Buchstabieren.
+const schOnly=/^sch[.,;:!?-]*$/i
+function spokenParts(text,limit,min){
+ return text.split(/(?<!\S)(sch[.,;:!?-]*)(?!\S)/i).flatMap((part,i)=>
+  i%2?[part]:speechParts(part.trim(),limit,min))
+}
+async function isolatedSch(signal){
+ const res=await fetch('/ergebnis/vergleich/ghul-sch-einzeln.wav',{signal})
+ if(!res.ok)throw Error('SCH-Probe fehlt. Mundstuhl-Studio aktualisieren.')
+ const samples=Float32Array.from(new Int16Array(await res.arrayBuffer(),44),x=>x/32768)
+ return {samples,rate:16000}
+}
 async function speakQwen(text,id,audition=false,sent=null,originalText=text,style='klar'){
  const piper=id==='piper'
  const name=piper?'Thorsten':qwenVoices.find(v=>qwenId(v)===id)
@@ -366,9 +405,9 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
    }
    seek.max=player.duration
   }
-  if(!piper&&warming)await warming
+  if(!piper&&warming&&!schOnly.test(spoken))await warming
   stream.signal.throwIfAborted()
-  const parts=direct?speechParts(spoken,piper?(clear?130:75):110,piper?0:55):[spoken]
+  const parts=direct?spokenParts(spoken,piper?(clear?130:75):110,piper?0:55):[spoken]
   const finished=[]
   for(const [partIndex,part] of parts.entries()){
    stream.signal.throwIfAborted()
@@ -376,6 +415,20 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
    const rough=liveTrack(part,take.voice)
    let track={marks:rough.marks,duration:rough.media.duration-.22}
    const section={part,start:startTime,marks:track.marks,cues:rough.cues}
+   if(!studioMode&&schOnly.test(part)){
+    const msg=await isolatedSch(stream.signal)
+    stream.signal.throwIfAborted()
+    player.section()
+    player.addBuffer(msg.samples,msg.rate,true)
+    const duration=msg.samples.length/msg.rate
+    section.marks=[[0,'|'],[.075,'ʃ','S'],[.155,'ʃ','S'],[.235,'ʃ','S']]
+    Object.assign(section,{timing:'sch',duration,cues:[[duration,'X']]})
+    take.sections.push(section)
+    finished.push([startTime,'|'],[startTime+.155,'ʃ','S'])
+    if(parts.length===1){take.voice={name:'SCH · Einzellaut'};take.piper=true}
+    start()
+    continue
+   }
    if(!studioMode&&!piper){
     const symbols=await sectionPhones(part,stream.signal).catch(()=>null)
     stream.signal.throwIfAborted()
@@ -418,7 +471,11 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
    if(piper){
     // Die deutsche eSpeak-Stimme liest „Megabyte“ sonst als „Megabüte“.
     const input=clear?part.replace(/\b(kilo|mega|giga|tera)byte(s?)\b/gi,'$1bait$2'):part
-    receive(await piperCall(input,false,clear,style==='hoch'))
+    const msg=await piperCall(input,false,clear,style==='hoch')
+    if(clear&&msg.durations.length&&msg.symbols.includes('ʃ')){
+     emphasizeSch(msg.samples,msg.rate,soundTrack(msg.symbols,msg.durations,0).marks)
+    }
+    receive(msg)
     // Kurze Antworten sollen nicht mit dem nächsten Satz verschmelzen.
     // Die Pause zählt zur Medienzeit und verschiebt alle folgenden Anker.
     if(clear&&partIndex<parts.length-1&&/[.!?]$/.test(part)){
@@ -470,7 +527,7 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
   if(player?.bufferedTime)player.seal()
   if(!stream.signal.aborted){
    $('#stop').hidden=true
-   notice(style==='hoch'&&!player?.bufferedTime?'High konnte nicht starten. Wähle Deutlich oder prüfe das lokale High-Modell. '+e.message:e.message,true)
+   notice(piper&&style==='hoch'&&!player?.bufferedTime?'High konnte nicht starten. Wähle Deutlich oder prüfe das lokale High-Modell. '+e.message:e.message,true)
   }
  }finally{
   if(streamRequest===stream)streamRequest=null

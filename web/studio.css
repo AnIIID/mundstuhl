@@ -441,7 +441,11 @@ header button{white-space:nowrap}
 
 /* Sprechproben teilen sich Bühne und Player mit der Konversation. */
 .probes form{overflow:auto;gap:12px;padding:clamp(14px,1.6vw,26px)}
-.probes #speaker{display:none}
+.probes #speaker{grid-template-columns:auto minmax(0,1fr);align-items:center;color:var(--muted);font-size:14px}
+.probes #liveAvatar{display:none}
+.probes #voice{padding:8px;background:var(--fill)}
+.probes #voiceHint{font-size:12px;line-height:1.3}
+.probes #probeJump{flex-wrap:wrap}
 .conversation.probes #magnify,.conversation.probes #viewTools{display:flex}
 .conversation.probes #viewTools{left:12px}
 .conversation.probes #viewTools button:not(#skeleton){display:none}

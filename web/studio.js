@@ -6,10 +6,13 @@ const seek=$('#seek'), words=$('#words'), play=$('#play'), statusNode=$('#status
 const sliders={}, layers={},settings={}
 const voiceSelect=$('#voice')
 function configureVoices(){
- let preferred=probeMode?'piper':readLocal('voice','')
+ const voiceKey=probeMode?'trialVoice':'voice'
+ const linkVoice=new URLSearchParams(location.search).get('stimme')
+ let preferred=probeMode&&qwenVoices.some(v=>qwenId(v)==='qwen:'+linkVoice)?'qwen:'+linkVoice:readLocal(voiceKey,probeMode?'piper':'')
  const describe=()=>{
   updateSubmit()
   const piper=voiceSelect.value==='piper'
+  if(probeMode)$('#voiceStyle').closest('.probeRow').hidden=!piper
   $('#effects').hidden=!piper&&!voiceSelect.value.startsWith('qwen:')
   if(piper){
    $('#audition').hidden=true
@@ -25,20 +28,20 @@ function configureVoices(){
   const voices=localVoices()
   voiceSelect.replaceChildren()
   voiceSelect.add(new Option('Piper · Thorsten','piper'))
-  if(!voices.length)voiceSelect.add(new Option('Keine Live-Stimme',''))
-  for(const v of voices)voiceSelect.add(new Option('Live · '+v.name.split(' - ')[0],v.voiceURI))
+  if(!probeMode&&!voices.length)voiceSelect.add(new Option('Keine Live-Stimme',''))
+  if(!probeMode)for(const v of voices)voiceSelect.add(new Option('Live · '+v.name.split(' - ')[0],v.voiceURI))
   const group=document.createElement('optgroup')
   group.label='Qwen3-TTS · 0,6B · lokal'
   for(const name of qwenVoices)group.append(new Option('Qwen · '+name,qwenId(name)))
   voiceSelect.append(group)
   if([...voiceSelect.options].some(o=>o.value===preferred)&&preferred)voiceSelect.value=preferred
-  else if(preferred&&!voices.length)voiceSelect.value=''
+  else if(!probeMode&&preferred&&!voices.length)voiceSelect.value=''
   else if(studioMode)voiceSelect.value=voices[0]?.voiceURI||'piper'
   describe()
  }
  voiceSelect.onchange=()=>{
   preferred=voiceSelect.value
-  saveLocal('voice',preferred)
+  saveLocal(voiceKey,preferred)
   describe()
  }
  $('#audition').onclick=()=>speakQwen('Hallo André. So klingt meine Stimme. Wie gefällt sie dir?',voiceSelect.value,true).catch(e=>notice(e.message,true))
@@ -817,7 +820,8 @@ function activate(take){
   paint()
   if(take.sent!=null){
    const elapsed=Math.round(performance.now()-take.sent)
-   if(take.piper)$('#voiceHint').textContent='Thorsten · Start nach '+elapsed+' ms'
+   if(take.voice.name==='SCH · Einzellaut')$('#voiceHint').textContent='SCH · stimmlose Einzelprobe'
+   else if(take.piper)$('#voiceHint').textContent='Thorsten · Start nach '+elapsed+' ms'
    else if(!studioMode&&take.qwen)$('#voiceHint').textContent=take.voice.name+' · Start nach '+elapsed+' ms'
    if(skinLabActive)$('#speechLive').textContent=(take.piper?'Piper':take.qwen?'Qwen-Stream':'Browserstimme')+' · Start bis zum ersten Bild '+elapsed+' ms · '+(take.aligned?'Ton abgeglichen':'Lautzeiten geschätzt')
    take.sent=null
@@ -1008,7 +1012,7 @@ $('form').onsubmit=e=>{
 function deliver(text,originalText,sent){
  if(voiceSelect.value==='piper'||voiceSelect.value.startsWith('qwen:')){
   if(probeMode)prepareTrial()
-  speakQwen(text,voiceSelect.value,!studioMode||voiceSelect.value==='piper',sent,originalText,probeMode?$('#voiceStyle').value:'klar').catch(e=>notice(e.message,true))
+  speakQwen(text,voiceSelect.value,!studioMode||voiceSelect.value==='piper',sent,originalText,probeMode&&voiceSelect.value==='piper'?$('#voiceStyle').value:'klar').catch(e=>notice(e.message,true))
   return
  }
  const voice=localVoices().find(v=>v.voiceURI===voiceSelect.value)

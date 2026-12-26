@@ -12,22 +12,29 @@ const cases=[
  ['kuerzel','Abkürzungen','Dr. Meyer prüft z. B. die KI und lädt eine PDF-Datei mit 25 MB.'],
  ['alltag','Freier Satz','Bevor du gehst, mach bitte das Fenster zu. Draußen wird es langsam kühl.']
 ]
+const schCases=[
+ ['sch-eric','Qwen · Eric','qwen:eric'],['sch-ryan','Qwen · Ryan','qwen:ryan'],['sch-klar','Piper · Thorsten','piper']
+]
 export default async ({cdp,goto,sleep,eval:ev} )=>{
  const style=process.env.MUNDSTUHL_STIL||'klar'
- assert.ok(['original','neu','klar','hoch'].includes(style))
+ assert.ok(['original','neu','klar','hoch'].includes(style)&&(!process.env.MUNDSTUHL_SCH||style==='klar'))
  const folder='ergebnis/vergleich/'
  const results=[]
  await cdp('Page.addScriptToEvaluateOnNewDocument',{source:"Object.defineProperty(window,'localStorage',{value:sessionStorage})"})
  await goto(new URL('/web/ghoul.html?live=1',process.env.MUNDSTUHL_URL||'http://127.0.0.1:8775/').href)
  for(let i=0;i<150&&!await ev('!!active');i++)await sleep(60)
- for(const [id,title,text] of cases){
-  const file='ghul-'+id+(style==='original'?'':'-'+style)
+ const sch=process.env.MUNDSTUHL_SCH==='1'
+ const set=sch?schCases.map(([id,title,voice])=>[id,title,cases[1][2],voice]):cases
+ for(const [id,title,text,voice='piper'] of set){
+  const file='ghul-'+id+(sch||style==='original'?'':'-'+style)
   if(style==='neu'&&!['zahlen','einheiten','kuerzel'].includes(id))continue
   if(existsSync(folder+file+'.json'))continue
-  const {result,exceptionDetails}=await cdp('Runtime.evaluate',{expression:'('+capture.toString()+')('+JSON.stringify(text)+','+JSON.stringify(style)+')',userGesture:true,awaitPromise:true,returnByValue:true})
+  if(sch&&voice==='piper')throw Error('Die unveränderte Piper-Basis ist eine eingefrorene Referenz.')
+  const {result,exceptionDetails}=await cdp('Runtime.evaluate',{expression:'('+capture.toString()+')('+JSON.stringify(text)+','+JSON.stringify(style)+','+JSON.stringify(voice)+')',userGesture:true,awaitPromise:true,returnByValue:true})
   assert.ok(!exceptionDetails,exceptionDetails?.exception?.description)
   const {data,...info}=result.value
-  assert.ok(info.sections.every(s=>s.timing==='piper'))
+  assert.ok(info.sections.every(s=>s.timing===(voice==='piper'?'piper':'pairs')))
+  if(sch)Object.assign(info,{voice:title,piper:voice==='piper'})
   const pcm=Buffer.from(data,'base64')
   const header=Buffer.alloc(44)
   header.write('RIFF');header.writeUInt32LE(36+pcm.length,4);header.write('WAVEfmt ',8)
@@ -40,13 +47,13 @@ export default async ({cdp,goto,sleep,eval:ev} )=>{
  }
  return results
 }
-async function capture(text,style){
+async function capture(text,style,voice){
  window.originalStart??=AudioBufferSourceNode.prototype.start
  AudioBufferSourceNode.prototype.start=window.silentStart??=function(...args){
   if(this.context instanceof AudioContext)this.disconnect()
   return window.originalStart.apply(this,args)
  }
- await speakQwen(text,'piper',true,null,text,style)
+ await speakQwen(text,voice,true,null,text,style)
  if(active.text!==text||!media.completed)throw Error(statusNode.textContent)
  media.pause()
  const samples=await media.samples16k()

@@ -1,0 +1,36 @@
+{
+ "id": "sch-einzeln",
+ "title": "SCH · Einzellaut",
+ "voice": "SCH · Einzellaut",
+ "piper": true,
+ "text": "SCH",
+ "spoken": "sch",
+ "sections": [
+  {
+   "start": 0,
+   "duration": 0.39,
+   "timing": "sch",
+   "marks": [
+    [
+     0,
+     "|"
+    ],
+    [
+     0.075,
+     "ʃ",
+     "S"
+    ],
+    [
+     0.155,
+     "ʃ",
+     "S"
+    ],
+    [
+     0.235,
+     "ʃ",
+     "S"
+    ]
+   ]
+  }
+ ]
+}

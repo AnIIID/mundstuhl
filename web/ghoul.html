@@ -6,7 +6,7 @@
 <title>Mundstuhl · Ghul</title>
 <script type="importmap">{"imports":{"three":"/_tools/humanoit/node_modules/three/build/three.module.js","three/addons/":"/_tools/humanoit/node_modules/three/examples/jsm/"}}</script>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='8'%20fill='%23c0f582'/%3E%3Cpath%20fill='%23141716'%20d='M2%2014Q12%205%2016%2010Q20%205%2030%2014C24%2030%208%2030%202%2014Z'/%3E%3Cpath%20fill='%23fffbee'%20d='M7%2013L13%2012L11%2020ZM19%2012L25%2013L21%2020Z'/%3E%3Cpath%20fill='%23ff7868'%20d='M10%2022Q16%2017%2022%2022Q16%2026%2010%2022'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="studio.css?v=35">
+<link rel="stylesheet" href="studio.css?v=36">
 </head>
 <body>
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -327,7 +327,7 @@
      <button type="button" id="listen">▶ Anhören</button>
     </div>
     <div class="probeRow">
-     <label for="voiceStyle">Aussprache</label>
+     <label for="voiceStyle">Piper</label>
      <select id="voiceStyle">
       <option value="original">Original</option>
       <option value="neu">Nur Sprechform</option>
@@ -346,6 +346,7 @@
     <div id="probeJump" role="group" aria-label="Standbild beim nächsten passenden Laut">
      <span>Standbild</span>
      <button type="button" id="blinkFrame" title="Zum nächsten vollständigen Lidschluss">Lid</button>
+     <button type="button" data-phones="ʃ">SCH</button>
      <button type="button" data-phones="F">F / W</button>
      <button type="button" data-phones="A">A</button>
      <button type="button" data-phones="M">M</button>
@@ -501,8 +502,8 @@ document.write('<script src="../daten/'+(studioMode?'lautabgleich':'lautpaare')+
 <script src="spur.js?v=21"></script>
 <script src="live.js?v=5"></script>
 <script src="../daten/lautzeiten.js"></script>
-<script src="qwen.js?v=27"></script>
-<script>if(probeMode)document.write('<script src="sprechprobe.js?v=7"><\/script>')</script>
-<script src="studio.js?v=46"></script>
+<script src="qwen.js?v=28"></script>
+<script>if(probeMode)document.write('<script src="sprechprobe.js?v=8"><\/script>')</script>
+<script src="studio.js?v=47"></script>
 </body>
 </html>

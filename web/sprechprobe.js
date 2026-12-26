@@ -3,6 +3,8 @@
 const examples={rundung:'Sie und Schuh',kontakt:'Lippenschluss',frage:'Frage und Pause',
  karte:'Die Karte',umlaut:'Ü, Ö und F',zahlen:'Termin und Preis',einheiten:'Messwerte',
  kuerzel:'Abkürzungen',alltag:'Freier Satz'}
+const schTrials={'sch-klar':'SCH · Piper bisher','sch-betont':'SCH · Piper betont',
+ 'sch-eric':'SCH · Qwen Eric','sch-ryan':'SCH · Qwen Ryan','sch-einzeln':'SCH · Einzellaut'}
 let probeSequence=0,trialDatabase
 function trialStore(mode){
  trialDatabase??=new Promise((resolve,reject)=>{
@@ -28,7 +30,8 @@ async function saveTrial(take){
  const spoken=take.form?.spoken??take.text
  const {text,style}=take
  $('#spoken').textContent=spoken
- const label=new Date().toLocaleString('de-DE')+' · '+text.slice(0,40)
+ const voice=take.voice.name
+ const label=voice+' · '+new Date().toLocaleString('de-DE')+' · '+text.slice(0,40)
  const samples=await take.media.samples16k()
  const sections=take.sections.map(({part,marks,start,duration,timing})=>({part,marks,start,duration,timing}))
  const store=await trialStore('readwrite')
@@ -37,14 +40,14 @@ async function saveTrial(take){
   store.transaction.oncomplete=resolve
   store.transaction.onabort=()=>reject(store.transaction.error)
  })
- store.add({samples,sections,text,style,spoken},key)
+ store.add({samples,sections,text,style,spoken,voice,piper:take.piper},key)
  await complete
  const option=new Option(label,key)
  $('#ownTrials').prepend(option)
  if(seq!==probeSequence)return
  $('#voiceStyle option[value=neu]').disabled=false
  option.selected=true
- $('#archiveHint').textContent=take.form?.fallback?'Einfache Sprechform · im Browser gespeichert.':'Gespeichert in diesem Browser · eigene Aufnahmen'
+ $('#archiveHint').textContent=take.form?.fallback?'Einfache Sprechform · im Browser gespeichert.':voice+' · in diesem Browser gespeichert'
 }
 function probeFrame(section,t,p){
  const {phones}=articulation.track(section.marks)
@@ -56,12 +59,16 @@ function probeFrame(section,t,p){
 function setupProbes(){
  document.body.classList.add('probes')
  $('#speechLab').hidden=false
- voiceSelect.disabled=true
+ const label=document.createElement('label')
+ label.htmlFor='voice'
+ label.textContent='Neu sprechen mit'
+ $('#speaker').prepend(label)
  $('#zoom').click()
  const example=$('#example'),style=$('#voiceStyle'),hint=$('#archiveHint')
  const group=document.createElement('optgroup')
  group.label='Projektaufnahmen'
  for(const [key,title] of Object.entries(examples))group.append(new Option(title,key))
+ for(const [key,title] of Object.entries(schTrials))group.append(new Option(title,key))
  const own=document.createElement('optgroup')
  own.label='Eigene Aufnahmen'
  own.id='ownTrials'
@@ -90,7 +97,7 @@ function setupProbes(){
  $('#legacyTeeth').onchange=()=>paint()
  function freeze(codes,first=false){
   const times=(active?.sections||[]).flatMap(s=>articulation.track(s.marks).phones
-   .filter(ph=>codes.includes(ph.code)).map(ph=>s.start+Math.max(0,ph.at)))
+   .filter(ph=>codes==='ʃ'?ph.ipa==='ʃ':codes.includes(ph.code)).map(ph=>s.start+Math.max(0,ph.at)))
   if(!times.length){
    hint.textContent='Kein passender Laut in dieser Aufnahme.'
    return
@@ -148,14 +155,15 @@ function setupProbes(){
   cancelStream()
   media.pause()
   const key=example.value
-  const preset=Object.hasOwn(examples,key)
+  const comparison=Object.hasOwn(schTrials,key)
+  const preset=comparison||Object.hasOwn(examples,key)
   const middle=['zahlen','einheiten','kuerzel'].includes(key)
-  style.querySelector('[value=neu]').disabled=preset&&!middle
-  if(preset&&!middle&&style.value==='neu')style.value='klar'
+  style.querySelector('[value=neu]').disabled=preset&&!comparison&&!middle
+  if(preset&&!comparison&&!middle&&style.value==='neu')style.value='klar'
   const variant=style.value
   const draft=words.value
   const keepDraft=autoplay&&draft!==active?.text
-  const url='/ergebnis/vergleich/ghul-'+key+(variant==='original'?'':'-'+variant)
+  const url='/ergebnis/vergleich/ghul-'+key+(comparison||variant==='original'?'':'-'+variant)
   hint.textContent='Aufnahme laden …'
   try{
    audioEngine??=new AudioContext()
@@ -169,19 +177,20 @@ function setupProbes(){
     // Die Projektproben sind Mono-PCM mit festem 44-Byte-WAV-Kopf.
     const pcm=new Int16Array(await wav.arrayBuffer(),44)
     trial.samples=Float32Array.from(pcm,x=>x/32768)
-    trial.style=variant
+    trial.style=trial.style||variant
    }else trial=await readTrial((await trialStore('readonly')).get(key))
    if(seq!==probeSequence)return
    const {sections,text,spoken,samples}=trial
-   style.value=trial.style
+   if(!comparison&&trial.piper!==false)style.value=trial.style
    const player=pcmPlayer(audioEngine,samples.length/16000)
    // Der gekürzte Vorlauf ist bereits Bestandteil der gespeicherten Marken.
    player.addBuffer(samples,16000,true)
    player.seal()
    for(const s of sections)s.cues=[[s.duration,'X']]
-   const take=liveTrack(spoken,{name:'Piper · Thorsten'})
-   activate({...take,media:player,form:{spoken},text,sections,piper:true,qwen:true,style:trial.style})
-   loaded={key,player,variant}
+   const piper=trial.piper??true
+   const take=liveTrack(spoken,{name:trial.voice||'Piper · Thorsten'})
+   activate({...take,media:player,form:{spoken},text,sections,piper,qwen:true,style:trial.style})
+   loaded={key,player,variant:style.value}
    if(keepDraft)words.value=draft
    words.dispatchEvent(new Event('input'))
    $('#stop').hidden=true
@@ -189,7 +198,7 @@ function setupProbes(){
    $('#heard').hidden=!trial.transcripts
    $('#heardSmall').textContent=trial.transcripts?.asr??''
    $('#heardTurbo').textContent=trial.transcripts?.turbo??''
-   hint.textContent=(preset?'Projekt':'Browser')+' · '+names[trial.style]+' · '+player.duration.toFixed(2).replace('.',',')+' s'
+   hint.textContent=(preset?'Projekt':'Browser')+' · '+take.voice.name+(comparison?'':piper?' · '+names[trial.style]:' · Zeiten geschätzt')+' · '+player.duration.toFixed(2).replace('.',',')+' s'
    if(autoplay)play.click()
    else if(first==='accent')accent(true)
    else if(first==='blink')freezeBlink()
@@ -211,6 +220,7 @@ function setupProbes(){
  const sample=new URLSearchParams(location.search).get('stelle')
  const first=new Map([['haar','accent'],['mimik','accent'],['blick','blink'],['skelett','A'],['biss','A'],['zahn','F'],['offen','A'],['druck','P']]).get(sample)
  if(sample==='skelett'&&!layers.rig)$('#skeleton').click()
+ if(sample==='sch')example.value='sch-ryan'
  if(sample==='nah')example.value='frage'
  if(first)example.value=first==='accent'?'frage':first==='F'?'umlaut':'kontakt'
  load(false,first)

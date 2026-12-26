@@ -7,12 +7,18 @@ import numpy as np
 
 root = Path(__file__).resolve().parents[1]
 folder = root / 'ergebnis/vergleich'
-files = sorted(folder.glob('ghul-*.wav'))
+sch = '--sch' in sys.argv
+files = sorted(folder.glob('ghul-sch-*.wav' if sch else 'ghul-*.wav'))
+if not sch:
+    files = [p for p in files if not p.stem.startswith('ghul-sch-')]
+prefix = 'ghul-sch-' if sch else 'ghul-'
 mode = sys.argv[1]
 if mode == 'einbetten':
-    transcripts = {name: json.loads((root / 'docs' / ('ghul-'+name+'.json')).read_text('utf8'))
+    transcripts = {name: json.loads((root / 'docs' / (prefix+name+'.json')).read_text('utf8'))
                    for name in ('asr', 'turbo')}
     for wav in files:
+        if sch and wav.stem.endswith('-einzeln'):
+            continue
         path = wav.with_suffix('.json')
         meta = json.loads(path.read_text('utf8'))
         meta['transcripts'] = {name: report[wav.stem] for name, report in transcripts.items()}
@@ -40,6 +46,8 @@ else:
 
 report = {}
 for path in files:
+    if sch and path.stem.endswith('-einzeln'):
+        continue  # Einzelnes Rauschen ist kein Whisper-Wort.
     meta = json.loads(path.with_suffix('.json').read_text('utf8'))
     with wave.open(str(path)) as wav:
         assert (wav.getframerate(), wav.getnchannels(), wav.getsampwidth()) == (16000, 1, 2)
@@ -75,4 +83,4 @@ for path in files:
         result = ' '.join(s.text.strip() for s in segments)
     print(path.stem, result, flush=True)
     report[path.stem] = result
-(root / 'docs' / ('ghul-'+mode+'.json')).write_text(json.dumps(report, ensure_ascii=False, indent=1)+'\n', 'utf8')
+(root / 'docs' / (prefix+mode+'.json')).write_text(json.dumps(report, ensure_ascii=False, indent=1)+'\n', 'utf8')

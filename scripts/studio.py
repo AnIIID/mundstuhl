@@ -46,6 +46,8 @@ assets.add("/web/sprechprobe.js")
 for sample in ("kontakt", "rundung", "frage", "umlaut", "karte", "zahlen", "einheiten", "kuerzel", "alltag"):
     for style in ("", "-neu", "-klar", "-hoch"):
         assets.update("/ergebnis/vergleich/ghul-" + sample + style + ext for ext in (".json", ".wav"))
+for sample in ("eric", "ryan", "klar", "betont", "einzeln"):
+    assets.update("/ergebnis/vergleich/ghul-sch-" + sample + ext for ext in (".json", ".wav"))
 # Only these public extracts are served. Private laboratory runs stay local.
 assets.update("/_tools/riglabor/ghoul/" + filename for filename in (
     "motion.json", "Diego0.wav", "Diego1.wav", "Diego2.wav", "Gereon0.wav", "Carolin0.wav"))
