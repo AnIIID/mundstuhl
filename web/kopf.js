@@ -44,10 +44,10 @@ function makeFlyaways(gl){
   [0,349,276,299,364,228,396,303,490],
   [0,364,209,279,307,244,227,290,206],
   [1,738,214,770,279,840,258,852,372],
-  [1,759,276,860,342,871,431,803,473],
+  [1,759,276,860,342,871,431,827,473],
   [1,729,198,791,192,761,318,866,337],
-  [1,754,287,829,369,793,390,823,492],
-  [1,768,330,828,388,780,537,828,551],
+  [1,757,287,858,369,820,390,846,492],
+  [1,771,330,862,388,810,537,828,551],
   [2,488,153,424,202,450,295,400,364],
   [2,464,187,411,249,429,266,387,349],
   [3,536,106,492,41,401,87,391,166],
@@ -766,14 +766,14 @@ async function createHead(canvas,overlay){
  for(const point of models[0].vertices){
   const {u:x,v:y,left}=point,d=Math.abs(x-557)
   if(y<55||y>575||d>365)continue
-  const behind=smooth((y-335)/55)
-  const edge=smooth((d-152-95*behind)/38)
+  const behind=smooth((y-319)/53)
+  const edge=smooth((d-152-(left?102:105)*behind)/38)
   const ends=smooth((d-132-96*behind)/68)*smooth((y-99)/223)
   const guard=smooth((365-d)/54)*smooth((574-y)/66)
-  const loose=guard*edge*ends*(.85+.15*Math.sin(.084*d+.031*y))
   const bang=left?smooth((x-336)/36)*smooth((435-x-.44*(y-290))/36)*
-   smooth((y-117)/175)*smooth((399-y)/57):0
-  const crest=smooth((y-55)/26)*smooth((157-y)/64)*smooth((260-d)/130)
+   smooth((y-117)/175)*smooth((374-y)/55):0
+  const loose=guard*edge*ends*(.85+.15*Math.sin(.084*d+.031*y))*(1-bang)
+  const crest=smooth((y-55)/26)*smooth((123-y)/38)*smooth((260-d)/130)
   if(loose+bang+crest)locks.push({point,side:left?0:1,loose,bang,crest})
  }
  const skin=createGhoulSkin(models[0])

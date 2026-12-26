@@ -165,7 +165,7 @@ async function compare(){
 }
 
 // Optionaler A/B-Export. Beide Bilder entstehen aus demselben Tonpuffer.
-async function movie(run){
+export async function movie(run,render=renderPair,name='ghul-mimik-szene'){
  const {samples,frames}=await run(async()=>{
   const pcm=Int16Array.from(await media.samples16k(),x=>Math.round(clamp(x,-1,1)*32767))
   const bytes=new Uint8Array(pcm.buffer)
@@ -178,12 +178,12 @@ async function movie(run){
  try{
   const enc=spawn('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','s16le','-ar','16000','-ac','1','-i',audio,
    '-f','image2pipe','-framerate','25','-vcodec','mjpeg','-i','pipe:0','-c:v','libx264','-crf','15','-pix_fmt','yuv420p',
-   '-c:a','aac','-b:a','96k','-movflags','+faststart','ergebnis/vergleich/ghul-mimik-szene.mp4'],
+   '-c:a','aac','-b:a','96k','-movflags','+faststart','ergebnis/vergleich/'+name+'.mp4'],
    {windowsHide:true,stdio:['pipe','ignore','inherit']})
   const done=once(enc,'close')
   try{
    for(let i=0;i<frames;i+=4){
-    const batch=await run(renderPair,i+','+Math.min(i+4,frames))
+    const batch=await run(render,i+','+Math.min(i+4,frames))
     for(const frame of batch)if(!enc.stdin.write(Buffer.from(frame.split(',')[1],'base64')))await once(enc.stdin,'drain')
    }
   }finally{enc.stdin.end()}
