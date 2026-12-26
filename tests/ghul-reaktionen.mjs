@@ -17,14 +17,15 @@ export default async ({cdp,goto,sleep,eval:ev})=>{
   for(let i=0;i<180&&!await ev('!!active?.sections?.length');i++)await sleep(60)
  }
  await load('reaktionen')
- const {sheet,...report}=await run(reactions)
+ const voice=process.env.MUNDSTUHL_REAKTION_QWEN==='1'?'qwen:ryan':'piper'
+ const {sheet,...report}=await run(reactions,JSON.stringify(voice))
  writeFileSync('ergebnis/vergleich/'+name+'.png',Buffer.from(sheet.split(',')[1],'base64'))
  assert.deepEqual(report.cues.map(c=>c.mode),report.expected)
  assert.deepEqual(report.modes,['reluctant','doubt','reluctant','joy','angry','reluctant',null,null,null,null])
  assert.ok(report.early>report.late+4&&report.late<0)
  assert.ok(report.atZero&&report.same)
  if(process.env.MUNDSTUHL_REAKTION_VIDEO==='1')report.frames=await movie(run,pair,name)
- report.single=await run(single)
+ report.single=await run(single,JSON.stringify(voice))
  assert.ok(report.single.every(s=>s.peak>0&&s.peak<s.duration&&s.mode===s.label))
  await load('mimik')
  const {forced}=await run(compare,'true')
@@ -34,7 +35,7 @@ export default async ({cdp,goto,sleep,eval:ev})=>{
  return report
 }
 
-async function reactions(){
+async function reactions(voice){
  const text=words.value
  if(!text.startsWith('Na gut.'))throw Error('Beispieltext fehlt')
  const modes=directionScript('Na gut … Na gut? Na gut, das ist wunderbar! [wütend] Na gut! [widerwillig] Ja. [ruhig] Na gut! Das war gut. Na, guten Morgen. Ich bin nicht froh.').lines.map(r=>r.mode)
@@ -57,7 +58,7 @@ async function reactions(){
  const same=media===player&&media.currentTime===0
  mood.value='auto';mood.onchange()
  saveTrial=async()=>{}
- await speakQwen(text,'piper',true,null,text,'klar')
+ await speakQwen(text,voice,true,null,text,'klar')
  jump(0)
  if(!media.completed||active.text!==text)throw Error(statusNode.textContent)
  const cues=actingCues(active)
@@ -66,15 +67,15 @@ async function reactions(){
  for(const [i,c] of cues.entries())draw(i+1,actingProfiles[c.mode]?.name+'   /   '+c.word,c.peak)
  const edited=directionScript('Na gut [fröhlich] dann machen wir das.')
  if(edited.lines[1]?.mode!=='joy'||edited.text!=='Na gut dann machen wir das.')throw Error('Regie nach Na gut')
- return {sheet:sheet.toDataURL(),text,modes,atZero,same,expected,cues,early,late}
+ return {sheet:sheet.toDataURL(),voice:active.voice.name,text,modes,atZero,same,expected,cues,early,late}
 }
 
-async function single(){
+async function single(voice){
  const rows=[]
  for(const [text,mode] of [['Na gut.','reluctant'],['Na gut?','doubt'],['Na gut, dann freue ich mich.','reluctant']]){
   words.value=text
   words.dispatchEvent(new Event('input'))
-  await speakQwen(text,'piper',true,null,text,'klar')
+  await speakQwen(text,voice,true,null,text,'klar')
   jump(0)
   const cues=actingCues(active),{peak}=cues[0]
   $('#accentFrame').click()

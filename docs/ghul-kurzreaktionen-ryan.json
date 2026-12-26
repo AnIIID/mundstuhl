@@ -1,0 +1,193 @@
+{
+ "voice": "Qwen · Ryan",
+ "text": "Na gut. Ach ja? Na toll. Erzähl mal! Och nö. Ich warne dich! Na endlich! Wie bitte? Oh nein. Es reicht! Bloß nicht!",
+ "modes": [
+  "reluctant",
+  "doubt",
+  "reluctant",
+  "joy",
+  "angry",
+  "reluctant",
+  null,
+  null,
+  null,
+  null
+ ],
+ "atZero": true,
+ "same": true,
+ "expected": [
+  "reluctant",
+  "doubt",
+  "mock",
+  "curious",
+  "tired",
+  "threat",
+  "joy",
+  "shock",
+  "sad",
+  "angry",
+  "fear"
+ ],
+ "cues": [
+  {
+   "mode": "reluctant",
+   "word": "Na gut.",
+   "at": 0,
+   "peak": 0.33356800000000003,
+   "short": true
+  },
+  {
+   "mode": "doubt",
+   "word": "Ach ja?",
+   "at": 0.977504,
+   "peak": 1.167504,
+   "short": true
+  },
+  {
+   "mode": "mock",
+   "word": "Na toll.",
+   "at": 1.94832,
+   "peak": 2.13832,
+   "short": true
+  },
+  {
+   "mode": "curious",
+   "word": "Erzähl mal!",
+   "at": 2.9520409141972688,
+   "peak": 3.1420409141972687,
+   "short": true
+  },
+  {
+   "mode": "tired",
+   "word": "Och nö.",
+   "at": 3.877833333333295,
+   "peak": 4.067833333333295,
+   "short": true
+  },
+  {
+   "mode": "threat",
+   "word": "warne",
+   "at": 4.967325670175008,
+   "peak": 5.157325670175008,
+   "short": true
+  },
+  {
+   "mode": "joy",
+   "word": "Na endlich!",
+   "at": 5.9878333333333345,
+   "peak": 6.177833333333335,
+   "short": true
+  },
+  {
+   "mode": "shock",
+   "word": "Wie bitte?",
+   "at": 7.041329090013172,
+   "peak": 7.231329090013173,
+   "short": true
+  },
+  {
+   "mode": "sad",
+   "word": "Oh nein.",
+   "at": 7.937543962390229,
+   "peak": 8.127543962390229,
+   "short": true
+  },
+  {
+   "mode": "angry",
+   "word": "Es reicht!",
+   "at": 8.786846613604407,
+   "peak": 8.976846613604406,
+   "short": true
+  },
+  {
+   "mode": "fear",
+   "word": "Bloß nicht!",
+   "at": 9.62289630262357,
+   "peak": 9.81289630262357,
+   "short": true
+  }
+ ],
+ "early": -0.1308958066097734,
+ "late": -12,
+ "frames": 266,
+ "single": [
+  {
+   "text": "Na gut.",
+   "mode": "reluctant",
+   "label": "reluctant",
+   "peak": 0.33356800000000003,
+   "duration": 1.0394999999999999
+  },
+  {
+   "text": "Na gut?",
+   "mode": "doubt",
+   "label": "doubt",
+   "peak": 0.19,
+   "duration": 0.966125
+  },
+  {
+   "text": "Na gut, dann freue ich mich.",
+   "mode": "reluctant",
+   "label": "reluctant",
+   "peak": 0.33356800000000003,
+   "duration": 1.992625
+  }
+ ],
+ "forced": {
+  "reluctant": {
+   "closed": 15,
+   "touch": 7,
+   "missed": 0
+  },
+  "doubt": {
+   "closed": 15,
+   "touch": 7,
+   "missed": 0
+  },
+  "mock": {
+   "closed": 15,
+   "touch": 7,
+   "missed": 0
+  },
+  "curious": {
+   "closed": 15,
+   "touch": 7,
+   "missed": 0
+  },
+  "tired": {
+   "closed": 15,
+   "touch": 7,
+   "missed": 0
+  },
+  "threat": {
+   "closed": 15,
+   "touch": 7,
+   "missed": 0
+  },
+  "joy": {
+   "closed": 15,
+   "touch": 7,
+   "missed": 0
+  },
+  "shock": {
+   "closed": 15,
+   "touch": 7,
+   "missed": 0
+  },
+  "sad": {
+   "closed": 15,
+   "touch": 7,
+   "missed": 0
+  },
+  "angry": {
+   "closed": 15,
+   "touch": 7,
+   "missed": 0
+  },
+  "fear": {
+   "closed": 15,
+   "touch": 7,
+   "missed": 0
+  }
+ }
+}
