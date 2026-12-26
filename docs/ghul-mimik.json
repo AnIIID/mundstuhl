@@ -1,0 +1,105 @@
+{
+ "switch": true,
+ "seek": true,
+ "motion": {
+  "eye": 0,
+  "low": 2.738,
+  "high": 2.17,
+  "nose": 1.19,
+  "chin": 1.851,
+  "lip": 0
+ },
+ "lagMs": 30,
+ "rest": 0.043,
+ "forced": {
+  "doubt": {
+   "closed": 15,
+   "touch": 7,
+   "missed": 0
+  },
+  "mock": {
+   "closed": 15,
+   "touch": 7,
+   "missed": 0
+  },
+  "curious": {
+   "closed": 15,
+   "touch": 7,
+   "missed": 0
+  },
+  "tired": {
+   "closed": 15,
+   "touch": 7,
+   "missed": 0
+  },
+  "threat": {
+   "closed": 15,
+   "touch": 7,
+   "missed": 0
+  }
+ },
+ "text": "Du willst wirklich da reingehen? Na klar, ein genialer Plan. Erzähl mir mehr. Schon wieder diese Geschichte. Ich warne dich. Bleib stehen!",
+ "cues": [
+  {
+   "mode": "doubt",
+   "word": "wirklich",
+   "peak": 0.61
+  },
+  {
+   "mode": "mock",
+   "word": "Na",
+   "peak": 1.74
+  },
+  {
+   "mode": "curious",
+   "word": "Erzähl",
+   "peak": 3.423
+  },
+  {
+   "mode": "tired",
+   "word": "Schon",
+   "peak": 4.502
+  },
+  {
+   "mode": "threat",
+   "word": "warne",
+   "peak": 6.145
+  },
+  {
+   "mode": "threat",
+   "word": "Bleib",
+   "peak": 6.939
+  }
+ ],
+ "maxSpeed": 6.331,
+ "maxTilt": 1.833,
+ "slowBlink": true,
+ "frames": 189,
+ "contacts": {
+  "files": 30,
+  "closed": 167,
+  "touch": 126,
+  "matched": 113,
+  "hits": 86,
+  "shifted": 14
+ },
+ "lids": [
+  {
+   "open": 899,
+   "half": 494,
+   "almost": 0,
+   "closed": 0,
+   "reopened": 899
+  },
+  {
+   "open": 1010,
+   "half": 538,
+   "almost": 0,
+   "closed": 0,
+   "reopened": 1010
+  }
+ ],
+ "repeat": true,
+ "clock": true,
+ "error": 0
+}

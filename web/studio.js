@@ -361,7 +361,7 @@ function updateFaceControls(){
  $('#moodRow').hidden=!enabled
  $('#moodInfo').hidden=!enabled||mood.value==='off'
  $('#accentFrame').hidden=!probeMode
- $('#rippleRow').hidden=!enabled
+ $('#rippleRow').hidden=!enabled||!!(active?.text&&!active.sections)
  ripple.disabled=!['gewebe','druck'].includes(artMode)
  $('#rippleLevel').value=ripple.disabled?'E / F':ripple.value+' %'
  progress(ripple)
@@ -744,6 +744,7 @@ function activate(take){
  media.currentTime=0
  seek.max=media.duration
  $('#preview').replaceChildren(...(take.frames?[media]:[]))
+ $('#rippleRow').hidden=expression.value!=='ghoul'||!!(take.text&&!take.sections)
  for(const b of $('#takes').children)pressed(b,b===take.button)
  score=buildScore(take)
  words.value=take.originalText??take.text??''

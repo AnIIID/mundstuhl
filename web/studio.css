@@ -456,6 +456,11 @@ header button{white-space:nowrap}
 #moodInfo button,#sceneText{color:var(--lime);padding:4px 6px;font-size:13px;background:var(--fill)}
 #speechLab .row{flex-wrap:wrap}
 #speechLab{display:grid;gap:11px}
+@media(min-width:701px) and (max-height:940px){
+ .probes form{gap:9px;padding-block:12px}
+ .probes #speechLab{gap:7px}
+ .probes #expressionRow{gap:5px}
+}
 #speechLab .row{justify-content:space-between}
 #speechLab h1{font-size:20px}
 #speechLab .row span,#spokenBox,#archiveHint{font-size:13px;color:var(--muted)}

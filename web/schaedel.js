@@ -775,11 +775,14 @@ const articulation=(()=>{
    }
   }
   function propagate(input){
-   const rest=spring(0,20),near=resonator(66),far=resonator(45),chin=resonator(53)
-   return input.map(value=>{
+   const rest=spring(0,20),near=resonator(66),far=resonator(37),chin=resonator(53)
+   const cheek=[]
+   return input.map((value,i)=>{
     const impulse=value-rest(value)
     const a=near(impulse)
-    return [a,far(a),chin(impulse)]
+    // Die Welle braucht zusätzlich 20 ms bis zur oberen Wange.
+    cheek.push(a)
+    return [a,far(cheek[i-4]??0),chin(impulse)]
    })
   }
   const motion=propagate(aperture.map((g,i)=>g/22+paths.angle[i]*2-.22*paths.round[i]))

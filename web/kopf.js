@@ -997,7 +997,9 @@ async function createHead(canvas,overlay){
    if(p.smirk&&v.pads){
     const x=Math.abs(v.u-562)
     const lift=p.smirk*(v.left?1:.24)*smooth(x/64)
-    v.ty-=lift*(bell((x-76)/35,v.localY/38)+.58*v.pads.low+.38*v.pads.high)
+    const corner=bell((x-68)/39,v.localY/42)
+    v.tx+=(v.left?-1:1)*.52*lift*corner
+    v.ty-=lift*(corner+.56*v.pads.low+.38*v.pads.high)
    }
    if(isNora||v.jaw===1||v.mouth===1||v.localY< -154||Math.abs(v.u-562)>235)continue
    const spread=v.auricle*(v.left?earLeft:earRight)/100

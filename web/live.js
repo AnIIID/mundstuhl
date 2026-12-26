@@ -4,7 +4,7 @@
 // Alte Projektproben rekonstruieren dieselbe Teilung aus der Sprechform.
 const actingProfiles={
  doubt:{name:'Misstrauisch',left:2.9,right:-1.6,lid:.24,tilt:-.021,nod:.006,focus:.95,curl:.16,lift:-.6},
- mock:{name:'Spöttisch',left:3.5,right:.3,lid:.13,tilt:.025,nod:-.006,focus:.65,curl:.88,lift:4.6},
+ mock:{name:'Spöttisch',left:3.5,right:.3,lid:.13,tilt:.025,nod:-.006,focus:.65,curl:.88,lift:8.5},
  curious:{name:'Interessiert',left:2.1,right:1.55,lid:0,tilt:-.032,nod:-.009,focus:.76,curl:0,lift:1.4},
  tired:{name:'Genervt',left:-1.1,right:-.7,lid:.30,tilt:.012,nod:.013,focus:.44,curl:0,lift:-2.3},
  threat:{name:'Bedrohlich',left:-2.3,right:-2,lid:.21,tilt:0,nod:.016,focus:1,curl:.32,lift:-1.5}
@@ -14,7 +14,7 @@ function interpretLine(line){
  const rules=[
   ['threat',/\b(?:vorsicht|drohe|achtung|stopp|warnung|wage|verschwinde|bereuen|letzte chance|pass auf|bleib stehen|warne dich|zu spät)\b/u],
   ['tired',/\b(?:genug|genervt|nervt|schon wieder|endlich|reicht|immer dasselbe|lass mich|ruhe jetzt)\b/u],
-  ['mock',/\b(?:na klar|na toll|ach was|natürlich|genial|bravo|wie lustig|ganz bestimmt|scherzkeks)\b/u],
+  ['mock',/\b(?:na klar|na toll|ach was|wie genial|genial|bravo|wie lustig|ganz bestimmt|scherzkeks)\b/u],
   ['doubt',/\b(?:wirklich|ernsthaft|sicher|verdächtig|misstrau\w*|seltsam|glaubst|zweifel\w*|traue|komisch)\b/u],
   ['curious',/\b(?:interessant|erzähl|neugierig|zeig|warum|wieso|weshalb|wie genau|hör mal|spannend)\b/u]
  ]
@@ -57,11 +57,13 @@ function act(face,t,eyeTime,take,choice,eyes){
  const fade=ease(t/.32)*ease((end-t)/.41)
  const forced=choice!=='auto'
  const weights={}
- let strongest=0,label='',slowBlink=0
+ let strongest=0,label='',slowBlink=0,lastBlink=-Infinity
  if(forced)weights[choice]=.65
  for(const cue of actingCues(take)){
   const id=forced?choice:cue.mode
   if(!id)continue
+  const tiredBlink=id==='tired'&&cue.peak-lastBlink>=3.2
+  if(tiredBlink)lastBlink=cue.peak
   const dt=t-cue.peak
   if(dt<-.52||dt>1.55)continue
   const weight=ease((dt+.52)/.52)*ease((1.55-dt)/1.08)
@@ -72,7 +74,7 @@ function act(face,t,eyeTime,take,choice,eyes){
   }
   // Ein langsamer Lidschlag am Akzent. Die normalen Lidschläge
   // bleiben vollständig. Keine zusätzlichen Schläge bei Rate null.
-  if(id==='tired'&&eyes.rate&&cue.peak+.51<end){
+  if(tiredBlink&&eyes.rate&&cue.peak+.51<end){
    slowBlink=Math.max(slowBlink,sampleBlink((eyeTime-cue.peak)*1000,{close:110,hold:108,open:225}))
   }
  }

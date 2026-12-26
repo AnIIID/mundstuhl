@@ -1,6 +1,8 @@
 import {test as checkFace} from './ghul-ausdruck.mjs'
 import assert from 'node:assert/strict'
-import {readFileSync,writeFileSync} from 'node:fs'
+import {readFileSync,writeFileSync,unlinkSync} from 'node:fs'
+import {spawn} from 'node:child_process'
+import {once} from 'node:events'
 
 export default async ({cdp,goto,sleep,eval:ev})=>{
  await cdp('Page.addScriptToEvaluateOnNewDocument',{source:"Object.defineProperty(window,'localStorage',{value:sessionStorage})"})
@@ -17,6 +19,7 @@ export default async ({cdp,goto,sleep,eval:ev})=>{
  await load('mimik')
  const {sheet,...report}=await run(compare)
  writeFileSync('ergebnis/vergleich/ghul-mimik.png',Buffer.from(sheet.split(',')[1],'base64'))
+ if(process.env.MUNDSTUHL_MIMIK_VIDEO==='1')report.frames=await movie(run)
  await load('blick')
  const {contacts,lids,repeat,clock,error}=await run(checkFace,readFileSync('docs/ghul-ctc.json','utf8'))
  Object.assign(report,{contacts,lids,repeat,clock,error})
@@ -24,7 +27,7 @@ export default async ({cdp,goto,sleep,eval:ev})=>{
  assert.ok(repeat&&clock&&!error&&report.seek&&report.switch)
  assert.ok(lids.every(l=>l.closed===0&&l.almost===0&&l.open===l.reopened))
  assert.ok(contacts.files===30&&contacts.closed===167&&contacts.touch===126&&contacts.hits>=86&&contacts.matched===113)
- assert.ok(report.lagMs>0&&report.lagMs<=80&&report.motion.eye<.01&&report.motion.lip<.01)
+ assert.ok(report.lagMs>=20&&report.lagMs<=80&&report.motion.eye<.01&&report.motion.lip<.01)
  assert.ok(report.motion.low>1&&report.motion.high>.5&&report.motion.nose>.2&&report.motion.chin>.5)
  assert.ok(report.rest<.05&&report.maxSpeed<10&&report.maxTilt<2.6&&report.slowBlink)
  assert.deepEqual(report.cues.map(c=>c.mode),['doubt','mock','curious','tired','threat','threat'])
@@ -101,30 +104,30 @@ async function compare(){
   await $('#example').onchange()
   stopIdle()
   for(const mode of Object.keys(actingProfiles)){
-  select(mode)
-  const row=report.forced[mode]??={closed:0,touch:0,missed:0}
-  for(const s of active.sections)for(const ph of articulation.track(s.marks).phones){
-   const seal='MBP'.includes(ph.code)
-   if(!seal&&!['f','v'].includes(ph.ipa))continue
-   const frame=mesh(s.start+Math.max(0,ph.at))
-   const program=gl.getParameter(gl.CURRENT_PROGRAM)
-   const m=gl.getUniform(program,gl.getUniformLocation(program,'upperRow'))
-   const top=new Map()
-   let gap=0,lower=NaN
-   for(let i=0;i<frame.length;i+=stride){
-    const u=frame[i+4],v=frame[i+5]
-    if(v<0||Math.abs(u)>1)continue
-    const x=frame[i]*canvas.width,y=frame[i+1]*canvas.height
-    if(!v)top.set(u,[x,y])
-    else{
-     const [a,b]=top.get(u)
-     gap=Math.max(gap,Math.hypot(x-a,y-b))
-     if(u===0)lower=x*m[1]+y*m[4]+m[7]
+   select(mode)
+   const row=report.forced[mode]??={closed:0,touch:0,missed:0}
+   for(const s of active.sections)for(const ph of articulation.track(s.marks).phones){
+    const seal='MBP'.includes(ph.code)
+    if(!seal&&!['f','v'].includes(ph.ipa))continue
+    const frame=mesh(s.start+Math.max(0,ph.at))
+    const program=gl.getParameter(gl.CURRENT_PROGRAM)
+    const m=gl.getUniform(program,gl.getUniformLocation(program,'upperRow'))
+    const top=new Map()
+    let gap=0,lower=NaN
+    for(let i=0;i<frame.length;i+=stride){
+     const u=frame[i+4],v=frame[i+5]
+     if(v<0||Math.abs(u)>1)continue
+     const x=frame[i]*canvas.width,y=frame[i+1]*canvas.height
+     if(!v)top.set(u,[x,y])
+     else{
+      const [a,b]=top.get(u)
+      gap=Math.max(gap,Math.hypot(x-a,y-b))
+      if(u===0)lower=x*m[1]+y*m[4]+m[7]
+     }
     }
+    if(seal?gap<.01:gap>1&&Math.abs(lower+1.2)<1.5)row[seal?'closed':'touch']++
+    else row.missed++
    }
-   if(seal?gap<.01:gap>1&&Math.abs(lower+1.2)<1.5)row[seal?'closed':'touch']++
-   else row.missed++
-  }
   }
  }
  ripple.value=100
@@ -136,6 +139,8 @@ async function compare(){
   if(this.context instanceof AudioContext)this.disconnect()
   return start.apply(this,args)
  }
+ // Keine Testaufnahme im Archiv des Browserprofils ablegen.
+ saveTrial=async()=>{}
  await speakQwen(text,'piper',true,null,text,'klar')
  media.pause()
  stopIdle()
@@ -157,4 +162,53 @@ async function compare(){
  const program=gl.getParameter(gl.CURRENT_PROGRAM)
  report.slowBlink=Array.from(gl.getUniform(program,gl.getUniformLocation(program,'lids'))).slice(0,2).every(v=>v===1)
  return {...report,sheet:sheet.toDataURL()}
+}
+
+// Optionaler A/B-Export. Beide Bilder entstehen aus demselben Tonpuffer.
+async function movie(run){
+ const {samples,frames}=await run(async()=>{
+  const pcm=Int16Array.from(await media.samples16k(),x=>Math.round(clamp(x,-1,1)*32767))
+  const bytes=new Uint8Array(pcm.buffer)
+  let raw=''
+  for(let i=0;i<bytes.length;i+=16000)raw+=String.fromCharCode(...bytes.subarray(i,i+16000))
+  return {samples:btoa(raw),frames:Math.ceil(media.duration*25)}
+ })
+ const audio='_tools/ghul-mimik-'+process.pid+'.pcm'
+ writeFileSync(audio,Buffer.from(samples,'base64'),{flag:'wx'})
+ try{
+  const enc=spawn('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','s16le','-ar','16000','-ac','1','-i',audio,
+   '-f','image2pipe','-framerate','25','-vcodec','mjpeg','-i','pipe:0','-c:v','libx264','-crf','15','-pix_fmt','yuv420p',
+   '-c:a','aac','-b:a','96k','-movflags','+faststart','ergebnis/vergleich/ghul-mimik-szene.mp4'],
+   {windowsHide:true,stdio:['pipe','ignore','inherit']})
+  const done=once(enc,'close')
+  try{
+   for(let i=0;i<frames;i+=4){
+    const batch=await run(renderPair,i+','+Math.min(i+4,frames))
+    for(const frame of batch)if(!enc.stdin.write(Buffer.from(frame.split(',')[1],'base64')))await once(enc.stdin,'drain')
+   }
+  }finally{enc.stdin.end()}
+  if((await done)[0]!==0)throw Error('Fehler beim Videoexport')
+ }finally{unlinkSync(audio)}
+ return frames
+}
+function renderPair(first,end){
+ const c=document.createElement('canvas'),pen=c.getContext('2d')
+ c.width=1200;c.height=720
+ pen.fillStyle='#141716';pen.fillRect(0,0,c.width,c.height)
+ pen.font='600 22px Segoe UI'
+ const out=[]
+ for(let i=first;i<end;i++){
+  for(const j of [0,1]){
+   mood.value=j?'auto':'off'
+   ripple.value=j?100:0
+   paint(i/25)
+   const x=600*j
+   pen.drawImage($('#face'),262,105,600,660,x,0,600,660)
+   pen.fillStyle='#141716';pen.fillRect(x,660,600,60)
+   pen.fillStyle=j?'#c0f582':'#e3e7e5'
+   pen.fillText(j?'Mit Nachlauf   /   '+actingLabel.value:'Schiefer Biss   /   ohne Nachlauf und Stimmung',x+23,699)
+  }
+  out.push(c.toDataURL('image/jpeg',.965))
+ }
+ return out
 }
