@@ -120,7 +120,7 @@ function setupProbes(){
  $('#sceneText').onclick=()=>{
   words.value='Du willst wirklich da reingehen? Na klar, ein genialer Plan. Erzähl mir mehr. Schon wieder diese Geschichte. Ich warne dich. Bleib stehen!'
   words.dispatchEvent(new Event('input'))
-  expression.value='ghoul'
+  if(!ghoulActing())expression.value='alive'
   mood.value='auto'
   updateFaceControls()
   words.focus()
@@ -199,6 +199,7 @@ function setupProbes(){
  const sample=new URLSearchParams(location.search).get('stelle')
  const first=new Map([['haar','accent'],['mimik','accent'],['blick','blink'],['skelett','A'],['biss','A'],['zahn','F'],['offen','A'],['druck','P']]).get(sample)
  if(sample==='skelett'&&!layers.rig)$('#skeleton').click()
+ if(sample==='nah')example.value='frage'
  if(first)example.value=first==='accent'?'frage':first==='F'?'umlaut':'kontakt'
  load(false,first)
 }

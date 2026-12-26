@@ -33,7 +33,8 @@ export async function test(marks){
  pen.font='bold 18px Segoe UI'
  const out={},round=v=>+v.toFixed(3)
  const player=media,stamp=media.currentTime,eyes=eyeProfiles[0]
- if(expression.value!=='ghoul'||stamp===0)throw Error('Standbild fehlt')
+ const variant=expression.value
+ if(!ghoulActing()||stamp===0)throw Error('Standbild fehlt')
  const overlay=$('#overlay')
  const visible=()=>overlay.getContext('2d').getImageData(370,300,380,420).data.some(v=>v>0)
  if(!$('#skeleton').offsetWidth||visible())throw Error('Skelett-Ausgangslage')
@@ -149,6 +150,7 @@ export async function test(marks){
   return {gap,lower}
  }
 
+ pick(variant)
  const corpus=out.corpus={frames:0,old:{pitch:0,brow:0,speed:0},ghoul:{pitch:0,brow:0,speed:0}}
  const m=out.contacts={files:0,closed:0,touch:0,matched:0,hits:0,shifted:0}
  for(const [id,ref] of Object.entries(marks)){

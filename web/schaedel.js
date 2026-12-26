@@ -316,6 +316,13 @@ function torsoWeights(x,y,head){
 // Modellierte Atmung und geringe Gewichtsverlagerung. Nur die Medienzeit
 // bestimmt die Phase. Kein Impuls pro Silbe oder pro gezeichnetem Bild.
 function torsoPose(p){
+ if(p.breathFrom){
+  const {clock,carry}=p.breathFrom
+  const to=torsoPose({...p,breathFrom:null})
+  const from=torsoPose({...p,breathFrom:null,bodyTime:clock})
+  for(const key in to)to[key]+=carry*(from[key]-to[key])
+  return to
+ }
  const gain=p.torso||0,t=p.bodyTime||0
  const breath=Math.sin(1.51*t+.28*Math.sin(.83*t))
  const lean=clamp(.65*p.yaw/.18+.35*p.roll/.105,-1,1)

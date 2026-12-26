@@ -186,7 +186,13 @@ function configureView(){
  zoom.onclick=()=>{
   if(view.zoom!==1)return home()
   if(probeMode){
-   const hair=new URLSearchParams(location.search).get('stelle')==='haar'
+   const sample=new URLSearchParams(location.search).get('stelle')
+   if(sample==='nah'){
+    const h=Math.min(portrait.clientHeight,portrait.clientWidth*1.25)
+    const z=clamp(stage.clientWidth*1402/(h*742),1.1,2.06)
+    return magnify(z,0,-.222*h*z/(z-1))
+   }
+   const hair=sample==='haar'
    return magnify(hair?1.86:2.35,0,-(hair?.46:.26)*Math.min(portrait.clientHeight,portrait.clientWidth*1.25))
   }
   magnify(isNora?1.38:1.7,0,portrait.clientHeight*(isNora?.07:-.19))
@@ -357,12 +363,13 @@ function configure(){
 // Augen und Kopf teilen ein seltenes Blickziel. Zeit in Sekunden seit
 // Aufnahmebeginn, auch beim Spulen und über Abschnittsgrenzen hinweg.
 const expression=$('#expression')
+const ghoulActing=()=>expression.value==='ghoul'||expression.value==='alive'
 const hairMode=$('#hairMode')
 hairMode.onchange=()=>paint()
 const ripple=$('#ripple'),mood=$('#mood'),actingLabel=$('#actingLabel')
 for(const [id,profile] of Object.entries(actingProfiles))mood.add(new Option(profile.name,id))
 function updateFaceControls(){
- const enabled=expression.value==='ghoul'
+ const enabled=ghoulActing()
  $('#moodRow').hidden=!enabled
  $('#moodInfo').hidden=!enabled||mood.value==='off'
  $('#accentFrame').hidden=!probeMode
@@ -394,21 +401,68 @@ function quietFace(t,eyeTime,eyes,text){
  return {blink,lookX:gaze*.14,lookY:0,yaw:.023*follow,roll:-.009*follow,
   pitch:.006*Math.abs(follow)-.004*emphasis,brow:.81*emphasis}
 }
+// Dieselbe Uhr für den Oberkörper, den Blick und die Haarwurzeln.
+// In der Sprechpause läuft nur das freie Spiel weiter, der Text bleibt stehen.
+let idleClock=null,entryPose=null
+function watchful(t,clock){
+ const eyes=eyeProfiles[0],seed=expressionSeed(active.text)
+ const f=quietFace(clock,clock,eyes,active.text)
+ const label=act(f,t,clock,active,mood.value,eyes)
+ const [left,right]=f.brows||[0,0]
+ const ease=x=>{x=clamp(x);return x*x*(3-2*x)}
+ const beat=(x,rise,hold,fall)=>ease(x/rise)-ease((x-rise-hold)/fall)
+ // Erst hebt sich eine Braue, dann schaut er genauer hin.
+ const cycle=Math.floor(clock/6.7),id=cycle+seed
+ const phase=clock-cycle*6.7
+ const x=phase-.62-.23*(id%5)
+ const side=id%3===0?-1:1
+ const free=1-clamp(Math.max(Math.abs(left),Math.abs(right))/2.1)
+ const attention=free*(id%5===4?.38:1)
+ const lift=attention*beat(x,.31,.34+.11*(id%4),.84)
+ const check=attention*beat(x+.11,.12,.89,.16)
+ const knit=attention*beat(x-1.42,.51,.28,1.05)
+ const glance=attention*beat(x-.06,.58,.48,.96)
+ const breath=Math.sin(1.51*clock+.28*Math.sin(.83*clock))
+ f.lookX+=side*.20*check
+ f.lookY-=.085*check
+ f.yaw+=side*.016*glance+.005*Math.sin(.94*clock)
+ f.roll+=side*.007*glance+.0028*Math.sin(.79*clock)
+ f.pitch+=.0045*breath-.005*lift+.004*knit
+ f.brows=[1.54*left+(side<0?4.1:1.75)*lift-1.6*knit,
+  1.54*right+(side>0?4.1:1.75)*lift-1.3*knit]
+ f.knit=clamp(knit*.77-Math.min(0,left,right)*.36)
+ f.blink+=(1-f.blink)*(.14*knit+.044*glance)
+ f.lift=(f.lift||0)+1.85*glance-.85*knit
+ // Beim ersten Ton die letzte Haltung kurz lösen. Ein manueller
+ // Zeitsprung bleibt dagegen immer auf der reinen Medienuhr.
+ if(entryPose&&clock<.62){
+  const carry=1-ease(clock/.62)
+  for(const key of ['yaw','pitch','roll','brow','knit','blink','lookX','lookY','lift']){
+   f[key]+=carry*(entryPose[key]-f[key])
+  }
+  f.brows=f.brows.map((b,i)=>b+carry*(entryPose.brows[i]-b))
+  f.breathFrom={clock:entryPose.clock,carry}
+ }
+ f.label=label
+ return f
+}
 // Nur die Kopfbewegung erneut abtasten, ohne Ton oder Player zu bewegen.
 // Die Abtastung endet am angezeigten Bild, auch bei einem Sprung rückwärts.
-function hairPose(t){
+function hairPose(clock,limit=clock){
+ const t=Math.min(clock,limit),alive=expression.value==='alive'
  let f={}
  const quiet=expression.value!=='old'
- if(quiet){
+ if(alive)f=watchful(t,clock)
+ else if(quiet){
   f=quietFace(t,t,eyeProfiles[0],active.text)
-  if(expression.value==='ghoul')act(f,t,t,active,mood.value,eyeProfiles[0])
+  if(ghoulActing())act(f,t,t,active,mood.value,eyeProfiles[0])
  }else if(active.gestures)sampleHead(f,active.gestures,t)
  else{
   const section=active.sections?.findLast(s=>s.start<=t)
   f=speechPose(section??active,section?t-section.start:t,t)
  }
  return {yaw:f.yaw*settings.yaw,pitch:f.pitch*settings.pitch,roll:f.roll*settings.roll,
-  torso:(quiet?.28:1)*settings.torso,bodyTime:t}
+  torso:(alive?.78:quiet?.28:1)*settings.torso,bodyTime:alive?clock:t,breathFrom:f.breathFrom}
 }
 // Kein Wort-Trigger. Unregelmäßige Abstände, bei 25 Hz mindestens
 // ein ganz geschlossenes Bild. Der zweite Schlag ist selten und optional.
@@ -487,7 +541,7 @@ function driveLips(section,local,p,t){
    p.angle*=Math.max(p.labiodental,k*k*(3-2*k))
    gain=Math.max(p.labiodental,gain)
    p.flank*=gain
-   if(expression.value==='ghoul'&&+ripple.value&&!studioMode&&!p.v2){
+   if(ghoulActing()&&+ripple.value&&!studioMode&&!p.v2){
     // Ende glätten, auch wenn mitten in einem Laut geschnitten wurde.
     const fade=clamp(((section.duration??Infinity)-local)/.15)
     const level=gain*fade*fade*(3-2*fade)*settings.cheek*ripple.value/100
@@ -518,7 +572,7 @@ function ghoulJaw(p,section,t,drive){
  p.smirk=(p.lift||0)*settings.tilt
  if(p.curl)p.jawSide=Math.max(-6.6*drive,p.jawSide-2.5*p.curl*drive)
 }
-function paint(t=media?.currentTime||0,eyeTime=t){
+function paint(t=media?.currentTime||0,eyeTime=arguments.length===0&&idleClock!=null?idleClock:t){
  if(!render||!active)return
  const section=active.sections?.findLast(s=>s.start<=t)
  const local=section?t-section.start:t,voice=section??active
@@ -550,10 +604,11 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  p.lookY=gazeTarget.y
  // Messspuren, manuelle Prüfposen und andere Figuren unangetastet lassen.
  const quiet=!studioMode&&avatarIndex===0&&!preview&&!neutral&&!humanActive&&expression.value!=='old'
+ const alive=quiet&&expression.value==='alive'
  if(quiet){
-  const face=quietFace(t,eyeTime,eyeProfiles[0],active.text)
-  if(expression.value==='ghoul'){
-   const label=act(face,t,eyeTime,active,mood.value,eyeProfiles[0])||'Ruhig'
+  const face=alive?watchful(t,eyeTime):quietFace(t,eyeTime,eyeProfiles[0],active.text)
+  if(ghoulActing()){
+   const label=(alive?face.label:act(face,t,eyeTime,active,mood.value,eyeProfiles[0]))||'Ruhig'
    if(actingLabel.value!==label)actingLabel.value=label
   }
   if($('#trackEyes').getAttribute('aria-pressed')==='true'){
@@ -568,13 +623,12 @@ function paint(t=media?.currentTime||0,eyeTime=t){
   p.corner=0
  }
  const sample=!neutral&&p.jawSample!=null
- p.torso=neutral||isNora||sample?0:quiet?.28:1
+ p.torso=neutral||isNora||sample?0:alive?.78:quiet?.28:1
  for(const [key] of controls)if(!sample||key!=='gap')p[key]*=settings[key]
- p.bodyTime=t
+ p.bodyTime=alive?eyeTime:t
+ if(alive)p.knit*=settings.brow
  if(!studioMode&&avatarIndex===0&&!preview&&!neutral&&!humanActive&&!meshActive&&hairMode.value!=='fixed'){
-  // Im Leerlauf bleibt die Kopfpose stehen. Nur die Restbewegung und
-  // der Luftzug laufen mit der Augenuhr weiter. Einzelbild hält beide an.
-  p.hair=hairMotion(eyeTime,u=>hairPose(Math.min(u,t)),hairMode.value==='air')
+  p.hair=hairMotion(eyeTime,u=>hairPose(u,t),hairMode.value==='air')
  }
  p.regulate=$('#regulateSkin').checked
  p.limitStretch=$('#limitStretch').checked
@@ -598,7 +652,7 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  p.sourceAngle=p.angle==null?clamp(p.gap*p.chin*.009,0,.39):p.angle*drive
  if(p.v2)p.sourceAngle=clamp(p.sourceAngle,0,.39)
  p.jawSide=!p.v2&&$('#sideTrack').checked?(p.side||0)*drive:0
- if(quiet&&expression.value==='ghoul'&&!p.v2)ghoulJaw(p,section,local,drive)
+ if(quiet&&ghoulActing()&&!p.v2)ghoulJaw(p,section,local,drive)
  p.jawAngle=jawRotation(p.sourceAngle)
  if(sample||!$('#jawReturn').hidden){
   $('#jawReturn').hidden=!sample
@@ -673,6 +727,7 @@ function clock(t){
  return Math.floor(cs/6000)+':'+(cs%6000/100).toFixed(2).padStart(5,'0')
 }
 function jump(t){
+ entryPose=null
  endLidTest()
  stopIdle()
  if(editing)configureRig.end()
@@ -684,7 +739,13 @@ function jump(t){
 }
 function playing(on){
  resetSkinStats()
- if(on){endLidTest();stopIdle()}
+ if(on){
+  endLidTest()
+  if(idleClock!=null&&expression.value==='alive'&&media.currentTime<.04&&!studioMode&&avatarIndex===0){
+   entryPose={...watchful(0,idleClock),clock:idleClock}
+  }
+  stopIdle()
+ }
  cancelAnimationFrame(timer)
  play.setAttribute('aria-label',on?'Pause':'Abspielen')
  $('#play use').setAttribute('href',on?'#pause':'#start')
@@ -738,6 +799,8 @@ function activate(take){
   media.pause()
   media.onplay=media.onpause=media.onended=media.onseeked=null
  }
+ stopIdle()
+ entryPose=null
  active=take
  if(!take.gestures)schaedel.match(take)
  schaedel.sync()
@@ -770,7 +833,7 @@ function activate(take){
  media.currentTime=0
  seek.max=media.duration
  $('#preview').replaceChildren(...(take.frames?[media]:[]))
- $('#rippleRow').hidden=expression.value!=='ghoul'||!!(take.text&&!take.sections)
+ $('#rippleRow').hidden=!ghoulActing()||!!(take.text&&!take.sections)
  for(const b of $('#takes').children)pressed(b,b===take.button)
  score=buildScore(take)
  words.value=take.originalText??take.text??''
@@ -2247,16 +2310,18 @@ let idleTimer
 function stopIdle(){
  clearInterval(idleTimer)
  idleTimer=null
+ idleClock=null
 }
 function startIdle(){
  stopIdle()
  if(lidTest||!$('#idle').checked||!media?.paused||preview||editing)return
  const continueBlink=media.ended&&!studioMode&&avatarIndex===0&&expression.value!=='old'
- const origin=performance.now()+(continueBlink?0:900)
+ const origin=performance.now()+(continueBlink||!studioMode&&avatarIndex===0&&expression.value==='alive'?0:900)
  idleTimer=setInterval(()=>{
   if(!media.paused||editing||preview)return stopIdle()
   if(performance.now()>=origin&&!document.hidden&&!busy&&(settings.blink||settings.lookX||settings.lookY)){
-   paint(media.currentTime,media.currentTime+(performance.now()-origin)/1000)
+   idleClock=media.currentTime+(performance.now()-origin)/1000
+   paint(media.currentTime,idleClock)
   }
  },40)
 }

@@ -177,6 +177,7 @@ async function createHead(canvas,overlay){
  uniform sampler2D bodyPlate,fringe;
  uniform vec4 photoPose;
  uniform vec2 gaze;
+ uniform vec3 forehead;
  uniform vec4 eyeLeft,eyeRight,lids;
  uniform float chinDelta;
  uniform vec2 neckMotion;
@@ -295,6 +296,18 @@ async function createHead(canvas,overlay){
  vec4 skinAt(vec2 size){
   vec4 original=portraitSample(face,uv);
   vec2 q=uv*size;
+  // Falten an der vorhandenen Textur vertiefen. Die lokale Helligkeit
+  // entscheidet, wo Licht auf den Wulst und Schatten in die Furche fällt.
+  if(q.y>214.&&q.y<380.&&abs(q.x-562.)<140.&&any(notEqual(forehead,vec3(0.)))){
+   float dx=q.x-562.;
+   float lift=max(0.,mix(forehead.x,forehead.y,smoothstep(-38.,38.,dx)));
+   float front=lift*smoothstep(214.,262.,q.y)*(1.-smoothstep(316.,350.,q.y))*
+    (1.-smoothstep(87.,140.,abs(dx)));
+   float furrow=forehead.z*(1.-smoothstep(12.,56.,abs(dx)))*smoothstep(278.,334.,q.y)*(1.-smoothstep(354.,380.,q.y));
+   vec2 axis=vec2(2.6*furrow,3.2*front)/size;
+   vec3 mean=.5*(portraitSample(face,uv+axis).rgb+portraitSample(face,uv-axis).rgb);
+   original.rgb+=clamp((original.rgb-mean)*(.68*front+.86*furrow),vec3(-.085),vec3(.064));
+  }
   vec2 a=(q-eyeLeft.xy)/eyeLeft.zw,b=(q-eyeRight.xy)/eyeRight.zw;
   bool left=dot(a,a)<dot(b,b);
   vec4 region=left?eyeLeft:eyeRight;
@@ -544,7 +557,7 @@ async function createHead(canvas,overlay){
  noraBase.src=noraProfile.portrait
  await noraBase.decode()
  const portraitTexture=texture(noraBase)
- const uniforms=Object.fromEntries(['fixedTeeth','upperRow','lowerRow','vault','inspect','showStrain','showBinding','jawSide','gaze','eyeLeft','eyeRight','lids','chinDelta','neckMotion','nora','bodyPlate','fringe','plateCount','photoPose'].map(name=>[name,gl.getUniformLocation(program,name)]))
+ const uniforms=Object.fromEntries(['forehead','fixedTeeth','upperRow','lowerRow','vault','inspect','showStrain','showBinding','jawSide','gaze','eyeLeft','eyeRight','lids','chinDelta','neckMotion','nora','bodyPlate','fringe','plateCount','photoPose'].map(name=>[name,gl.getUniformLocation(program,name)]))
  gl.uniform1i(uniforms.bodyPlate,1)
  gl.uniform1i(uniforms.fringe,2)
  let womanTexture
@@ -911,6 +924,8 @@ async function createHead(canvas,overlay){
   const stack=isNora||p.vault||p.female?[]:plates
   const portraitBase=p.vault?vaultTexture:p.female?womanTexture:ghoulTexture
   gl.uniform1i(uniforms.vault,!!p.vault)
+  const expressive=p.knit!=null&&!isNora
+  gl.uniform3f(uniforms.forehead,expressive?p.brows[0]/5:0,expressive?p.brows[1]/5:0,p.knit||0)
   const {left:eyeL,right:eyeR}=p.eyes
   function eyeRegion(uniform,anchor,eye,x,y){
    if(anchor){x=anchor[0]*k+ox;y=anchor[1]*k+oy}
@@ -1142,6 +1157,16 @@ async function createHead(canvas,overlay){
   // verteilen. Manuelle Griffkorrekturen behalten ihren eigenen Radius.
   for(const v of m.vertices){
    if(v.brow)v.ty-=v.brow*(brow*(p.quiet&&v.u>562?.32:1)+(p.brows?.[v.left?0:1]||0))
+   if(expressive&&v.v>205&&v.v<384&&Math.abs(v.u-562)<148){
+    const dx=v.u-562,ax=Math.abs(dx)
+    const lift=p.brows[0]+(p.brows[1]-p.brows[0])*smooth((dx+36)/72)
+    const front=smooth((v.v-205)/84)*smooth((359-v.v)/55)*smooth((148-ax)/55)
+    const pinch=bell((ax-32)/28,(v.v-345)/33)*smooth((384-v.v)/22)
+    v.ty-=lift*front*(.89+.15*Math.sin(.24*v.v+.012*dx))
+    v.tx-=dx/38*pinch*4.3*p.knit
+    v.ty+=pinch*2.35*p.knit
+    v.tz+=(front*lift*.5+pinch*p.knit*3)*curve/100
+   }
    // Mundwinkel und Wangenheber teilen den Zug. Beide Lippenkanten
    // werden am selben Ort gleich stark versetzt, die Mitte bleibt frei.
    if(p.smirk&&v.pads){

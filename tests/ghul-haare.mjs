@@ -33,7 +33,8 @@ export default async ({cdp,goto,sleep,eval:ev})=>{
 function compare(){
  const canvas=$('#face'),gl=canvas.getContext('webgl2')
  const player=media,stamp=media.currentTime
- if(hairMode.value!=='air'||!stamp)throw Error('Standbild fehlt')
+ expression.value='ghoul';hairMode.value='air';paint(stamp)
+ if(!stamp)throw Error('Standbild fehlt')
  const stride=gl.getVertexAttrib(0,gl.VERTEX_ATTRIB_ARRAY_STRIDE)/4
  const data=new Float32Array(gl.getBufferParameter(gl.ARRAY_BUFFER,gl.BUFFER_SIZE)/4)
  function frame(t,mode){
