@@ -802,7 +802,9 @@ async function createHead(canvas,overlay){
      nose:mask*bell((axM-36)/22,(v-499)/28),
      chin:mask*bell(axM/68,(v-650)/48)}
    }
-   vertices.push({u,v:sy,torso,jaw,glide,mouth,brow,pads,strain:0,localY:v-574,side,mask,z,edge,auricle,left,s: x/w,t:(sy*k+oy)/h,oral})
+   const throat=!isNora&&sy>687&&sy<865&&axM<131?
+    bell((axM-58)/35,(sy-762)/56)*smooth((sy-687)/42)*smooth((865-sy)/48)*smooth((131-axM)/41):0
+   vertices.push({throat,u,v:sy,torso,jaw,glide,mouth,brow,pads,strain:0,localY:v-574,side,mask,z,edge,auricle,left,s: x/w,t:(sy*k+oy)/h,oral})
   }
   function quad(i,n){indices.push(i,i+1,i+n,i+1,i+n+1,i+n)}
   ys.forEach((y,j)=>xs.forEach((x,i)=>{
@@ -1235,6 +1237,16 @@ async function createHead(canvas,overlay){
    v.tx=x+v.mouth*(v.tx-x)
    v.ty=v.ry+v.mouth*(v.ty-v.ry)
    v.tz=z+v.mouth*(v.tz-z)
+  }
+  // Nasenflügel reagieren auf den einströmenden Luftzug, die beiden
+  // Halsseiten tragen die Hebung des Brustkorbs. Mundnaht bleibt frei.
+  if(p.breath!=null&&p.torso)for(const v of m.vertices){
+   const nose=(v.pads?.nose||0)*p.air*p.torso
+   const neck=v.throat*p.torso*(.68*p.breath+.32*p.air)
+   if(!nose&&!neck)continue
+   v.tx+=(v.left?-1:1)*(2.2*nose+1.3*neck)
+   v.ty-=.85*nose+2.2*neck
+   v.tz+=(1.1*nose+1.5*neck)*curve/100
   }
   if(p.ripple)for(const v of m.vertices){
    if(!v.pads)continue

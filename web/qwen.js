@@ -47,7 +47,39 @@ function prepareQwen(){
 
 // Die Audiouhr steht bei einem leeren Puffer still. Alle Blöcke bleiben für
 // Spulen und Stimmenvergleiche verfügbar, ohne nochmals die GPU zu benutzen.
+// Aus der aufgenommenen Energie eine ruhige Bewegung ableiten. Zeitbasis
+// bleibt die Audiouhr, auch beim Zurückspulen und an PCM-Blockgrenzen.
+function breathTrack(){
+ const levels=[.68],flows=[0]
+ let energy=0,dt=0,quiet=0,level=levels[0],flow=0
+ function append(data,hz){
+  for(const sample of data){
+   energy+=sample*sample/hz
+   dt+=1/hz
+   if(dt<.01-1e-8)continue
+   const sound=energy/dt>.0035**2
+   quiet=sound?0:quiet+.01
+   // Kurze Verschlüsse und Wortabstände lösen keinen Atemzug aus.
+   const intake=quiet>.14&&quiet<.86
+   const speed=sound?-.48*(level+.88):intake?3.7*(.94-level):0
+   flow+=(speed-flow)*(sound&&flow>0?.48:.14)
+   level=Math.max(-.9,Math.min(.96,level+flow*.01))
+   levels.push(level)
+   flows.push(Math.max(0,flow)/3.2)
+   dt-=.01
+   energy=0
+  }
+ }
+ function at(t){
+  const u=Math.min(levels.length-1,Math.max(0,t*100))
+  const i=Math.floor(u),j=Math.ceil(u)
+  const value=a=>a[i]+(a[j]-a[i])*(u-i)
+  return {level:value(levels),air:Math.min(1,value(flows))}
+ }
+ return {append,at}
+}
 function pcmPlayer(ctx,estimate){
+ const lungs=breathTrack()
  const blocks=[],sources=new Set()
  let detector
  let length=0,lastSound=0,position=0,origin=0,rate=1,playing=false,complete=false,fresh=true
@@ -90,6 +122,7 @@ function pcmPlayer(ctx,estimate){
    }
    return Math.min(1,Math.sqrt(power/Math.max(1,n))/.003)
   },
+  breathAt:lungs.at,
   get bufferedTime(){return length},
   get speechEnd(){return lastSound},
   get completed(){return complete},
@@ -149,6 +182,7 @@ function pcmPlayer(ctx,estimate){
    }
    const end=buffer.getChannelData(0).findLastIndex(x=>Math.abs(x)>.004)
    if(end>=0)lastSound=length+(end+1)/hz
+   lungs.append(buffer.getChannelData(0),hz)
    detector?.append(buffer.getChannelData(0),hz)
    const block={at:length,buffer}
    blocks.push(block)

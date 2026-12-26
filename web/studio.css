@@ -449,6 +449,10 @@ header button{white-space:nowrap}
 .conversation.probes #magnify,.conversation.probes #viewTools{display:flex}
 .conversation.probes #viewTools{left:12px}
 .conversation.probes #viewTools button:not(#skeleton){display:none}
+#breathRow{grid-column:1/-1;font-size:13px}
+#breathRow label{cursor:pointer;display:flex;align-items:center;gap:7px}
+#speechBreath{accent-color:var(--lime);margin:0}
+#breathState{color:var(--lime)}
 #expressionRow select{min-width:0;padding:9px 12px;font-size:14px}
 #expressionRow{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;font-size:14px;color:var(--muted)}
 #ripple{min-width:55px;flex:1}
@@ -482,6 +486,11 @@ header button{white-space:nowrap}
 #spokenBox b{color:var(--lime);font-weight:500}
 #spokenBox p{line-height:1.55;color:white;overflow-wrap:anywhere;margin:8px 0}
 .probes #writing{margin:0}
+.probes #words{flex:0 0 84px;padding:10px 12px}
+.probes #voiceStyle{background:var(--fill);min-width:0;padding:8px}
+.probes #speechLab,.probes #expressionRow{border-top:1px solid var(--line);padding-top:10px}
+.probes #voice{color:white}
+.probes #speaker select{padding-block:8px}
 .probes #sendRow small{display:none}
 .probes #generate{width:100%}
 @media(max-width:700px){

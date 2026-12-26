@@ -6,7 +6,7 @@
 <title>Mundstuhl · Ghul</title>
 <script type="importmap">{"imports":{"three":"/_tools/humanoit/node_modules/three/build/three.module.js","three/addons/":"/_tools/humanoit/node_modules/three/examples/jsm/"}}</script>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='8'%20fill='%23c0f582'/%3E%3Cpath%20fill='%23141716'%20d='M2%2014Q12%205%2016%2010Q20%205%2030%2014C24%2030%208%2030%202%2014Z'/%3E%3Cpath%20fill='%23fffbee'%20d='M7%2013L13%2012L11%2020ZM19%2012L25%2013L21%2020Z'/%3E%3Cpath%20fill='%23ff7868'%20d='M10%2022Q16%2017%2022%2022Q16%2026%2010%2022'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="studio.css?v=36">
+<link rel="stylesheet" href="studio.css?v=37">
 </head>
 <body>
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -32,6 +32,7 @@
  </nav>
  <div popover id="experimentsMenu">
  <a id="openSpeechLab" href="?live=1&amp;sprechprobe=1">Ghul · Sprechproben</a>
+ <a href="?live=1&amp;sprechprobe=1&amp;stelle=sch&amp;stimme=ryan">Ghul · SCH und Qwen</a>
  <a href="?live=1&amp;sprechprobe=1&amp;stelle=nah">Ghul · Nahaufnahme</a>
  <a href="?studio=1">Aufnahmestudio</a>
  <button id="layoutReset" title="Größen der Bereiche zurücksetzen">Standardlayout</button>
@@ -315,6 +316,10 @@
       <option value="fine" selected>Feine Strähnen</option>
      </select>
     </label>
+    <div id="breathRow" class="probeRow">
+     <label><input id="speechBreath" type="checkbox" checked> Sprechatmung</label>
+     <output id="breathState" aria-live="off"></output>
+    </div>
     <label id="rippleRow" class="probeRow" title="Nachlauf der Gesichtshaut bei E und F mit Lautzeiten">Haut
      <input type="range" min="0" max="160" step="5" value="100" id="ripple" aria-label="Nachlauf der Gesichtshaut">
      <output id="rippleLevel" for="ripple">100 %</output>
@@ -497,13 +502,13 @@ document.write('<script src="../daten/'+(studioMode?'lautabgleich':'lautpaare')+
 <script src="../daten/lautdaten.js"></script>
 <script src="nora.js?v=4"></script>
 <script src="laute.js?v=3"></script>
-<script src="schaedel.js?v=14"></script>
-<script src="kopf.js?v=39"></script>
+<script src="schaedel.js?v=15"></script>
+<script src="kopf.js?v=40"></script>
 <script src="spur.js?v=21"></script>
 <script src="live.js?v=5"></script>
 <script src="../daten/lautzeiten.js"></script>
-<script src="qwen.js?v=28"></script>
-<script>if(probeMode)document.write('<script src="sprechprobe.js?v=8"><\/script>')</script>
-<script src="studio.js?v=47"></script>
+<script src="qwen.js?v=29"></script>
+<script>if(probeMode)document.write('<script src="sprechprobe.js?v=9"><\/script>')</script>
+<script src="studio.js?v=48"></script>
 </body>
 </html>

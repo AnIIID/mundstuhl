@@ -369,10 +369,13 @@ const expression=$('#expression')
 const ghoulActing=()=>expression.value==='ghoul'||expression.value==='alive'
 const hairMode=$('#hairMode')
 hairMode.onchange=()=>paint()
+const speechBreath=$('#speechBreath'),breathState=$('#breathState')
+speechBreath.onchange=()=>paint()
 const ripple=$('#ripple'),mood=$('#mood'),actingLabel=$('#actingLabel')
 for(const [id,profile] of Object.entries(actingProfiles))mood.add(new Option(profile.name,id))
 function updateFaceControls(){
  const enabled=ghoulActing()
+ $('#breathRow').hidden=expression.value!=='alive'
  $('#moodRow').hidden=!enabled
  $('#moodInfo').hidden=!enabled||mood.value==='off'
  $('#accentFrame').hidden=!probeMode
@@ -407,6 +410,18 @@ function quietFace(t,eyeTime,eyes,text){
 // Dieselbe Uhr für den Oberkörper, den Blick und die Haarwurzeln.
 // In der Sprechpause läuft nur das freie Spiel weiter, der Text bleibt stehen.
 let idleClock=null,entryPose=null
+function breathPose(t,clock){
+ const idle=clock-t
+ const sample=media.breathAt?.(t)
+ if(!speechBreath.checked||!sample)return null
+ if(idle<=0&&media.bufferedTime)return sample
+ // Auch vor dem ersten Einsatz und nach dem Satz ruhig weiteratmen.
+ // Der Übergang beginnt exakt auf dem letzten Wert der Aufnahme.
+ const a=1.42*idle+.19*Math.sin(.82*idle)
+ const u=clamp(idle/.84),w=u*u*(3-2*u)
+ return {level:sample.level+w*(.77*Math.sin(a)-sample.level),
+  air:sample.air+w*(.36*Math.max(0,Math.cos(a))-sample.air)}
+}
 function watchful(t,clock){
  const eyes=eyeProfiles[0],seed=expressionSeed(active.text)
  const f=quietFace(clock,clock,eyes,active.text)
@@ -425,7 +440,12 @@ function watchful(t,clock){
  const check=attention*beat(x+.11,.12,.89,.16)
  const knit=attention*beat(x-1.42,.51,.28,1.05)
  const glance=attention*beat(x-.06,.58,.48,.96)
- const breath=Math.sin(1.51*clock+.28*Math.sin(.83*clock))
+ const lungs=breathPose(t,clock)
+ const breath=lungs?.level??Math.sin(1.51*clock+.28*Math.sin(.83*clock))
+ if(lungs){
+  f.breath=breath
+  f.air=lungs.air
+ }
  f.lookX+=side*.20*check
  f.lookY-=.085*check
  f.yaw+=side*.016*glance+.005*Math.sin(.94*clock)
@@ -444,6 +464,10 @@ function watchful(t,clock){
    f[key]+=carry*(entryPose[key]-f[key])
   }
   f.brows=f.brows.map((b,i)=>b+carry*(entryPose.brows[i]-b))
+  if(lungs&&entryPose.breath!=null){
+   f.breath+=carry*(entryPose.breath-f.breath)
+   f.air+=carry*(entryPose.air-f.air)
+  }
   f.breathFrom={clock:entryPose.clock,carry}
  }
  f.label=label
@@ -465,7 +489,7 @@ function hairPose(clock,limit=clock){
   f=speechPose(section??active,section?t-section.start:t,t)
  }
  return {yaw:f.yaw*settings.yaw,pitch:f.pitch*settings.pitch,roll:f.roll*settings.roll,
-  torso:(alive?.78:quiet?.28:1)*settings.torso,bodyTime:alive?clock:t,breathFrom:f.breathFrom}
+  torso:(alive?.78:quiet?.28:1)*settings.torso,bodyTime:alive?clock:t,breathFrom:f.breathFrom,breath:f.breath}
 }
 // Kein Wort-Trigger. Unregelmäßige Abstände, bei 25 Hz mindestens
 // ein ganz geschlossenes Bild. Der zweite Schlag ist selten und optional.
@@ -630,7 +654,11 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  p.torso=neutral||isNora||sample?0:alive?.78:quiet?.28:1
  for(const [key] of controls)if(!sample||key!=='gap')p[key]*=settings[key]
  p.bodyTime=alive?eyeTime:t
- if(alive)p.knit*=settings.brow
+ if(alive){
+  p.knit*=settings.brow
+  const label=p.breath==null?'Freier Rhythmus':p.air>.08?'Einatmen':eyeTime===t&&media.speechGain?.(t)>.2?'Ausatmen':'Ruhe'
+  if(breathState.value!==label)breathState.value=label
+ }
  if(!studioMode&&avatarIndex===0&&!preview&&!neutral&&!humanActive&&!meshActive&&hairMode.value!=='fixed'){
   p.fineHair=hairMode.value==='fine'
   p.hair=hairMotion(eyeTime,u=>hairPose(u,t),hairMode.value==='air',p.fineHair)

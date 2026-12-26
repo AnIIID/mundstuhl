@@ -324,7 +324,7 @@ function torsoPose(p){
   return to
  }
  const gain=p.torso||0,t=p.bodyTime||0
- const breath=Math.sin(1.51*t+.28*Math.sin(.83*t))
+ const breath=p.breath??Math.sin(1.51*t+.28*Math.sin(.83*t))
  const lean=clamp(.65*p.yaw/.18+.35*p.roll/.105,-1,1)
  return {
   dx:gain*(6*lean+2.6*Math.sin(.94*t)),

@@ -65,6 +65,8 @@ function setupProbes(){
  $('#speaker').prepend(label)
  $('#zoom').click()
  const example=$('#example'),style=$('#voiceStyle'),hint=$('#archiveHint')
+ // Eingabe, Stimme und Aktion auch auf kleinen Bildschirmen zusammenhalten.
+ $('#speaker').after(style.closest('.probeRow'),$('#writing'),words,$('#sendRow'),$('#speechLab'))
  const group=document.createElement('optgroup')
  group.label='Projektaufnahmen'
  for(const [key,title] of Object.entries(examples))group.append(new Option(title,key))
