@@ -449,9 +449,9 @@ header button{white-space:nowrap}
 .conversation.probes #magnify,.conversation.probes #viewTools{display:flex}
 .conversation.probes #viewTools{left:12px}
 .conversation.probes #viewTools button:not(#skeleton){display:none}
-#breathRow{grid-column:1/-1;font-size:13px}
+#breathRow{grid-column:1/-1;font-size:13px;flex-wrap:wrap}
 #breathRow label{cursor:pointer;display:flex;align-items:center;gap:7px}
-#speechBreath{accent-color:var(--lime);margin:0}
+#speechBreath,#leather{accent-color:var(--lime);margin:0}
 #breathState{color:var(--lime)}
 #expressionRow select{min-width:0;padding:9px 12px;font-size:14px}
 #expressionRow{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;font-size:14px;color:var(--muted)}

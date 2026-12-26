@@ -402,6 +402,7 @@ function configureDirections(){
  }
  words.addEventListener('input',refreshDirections)
  $('#directionBox').ontoggle=refreshDirections
+ $('#leather').onchange=()=>paint()
 }
 function refreshDirections(){
  const panel=$('#directionPanel')
@@ -577,6 +578,22 @@ function hairPose(clock,limit=clock){
  }
  return {yaw:f.yaw*settings.yaw,pitch:f.pitch*settings.pitch,roll:f.roll*settings.roll,
   torso:(alive?.78:quiet?.28:1)*settings.torso,bodyTime:alive?clock:t,breathFrom:f.breathFrom,breath:f.breath}
+}
+// Schultergelenke treiben die Jacke. Verzögerte Abtastung der selben
+// Körperpose bleibt beim Spulen, Pausieren und Abspielen reproduzierbar.
+function jacketPose(clock,limit){
+ const sample=delay=>torsoPose(hairPose(Math.max(0,clock-delay),limit))
+ const now=sample(0),early=sample(.08),late=sample(.23),tail=sample(.39)
+ return [-1,1].map(side=>{
+  const y=p=>p.dy+side*p.tilt
+  const x=p=>p.dx+side*p.widen
+  const swing=.67*(x(late)-x(now))+.33*(x(tail)-x(early))
+  const bounce=.7*(y(late)-y(now))+.3*(y(tail)-y(early))
+  const turn=early.tilt/335+side*.0025*early.widen
+  // Schulterhub, Gewicht des Ärmels und Winkel des freien Kragens.
+  return [x(early),y(early)-1.5*early.widen,turn,
+   Math.max(-.052,Math.min(.052,(side*bounce-swing)*.011))]
+ })
 }
 // Kein Wort-Trigger. Unregelmäßige Abstände, bei 25 Hz mindestens
 // ein ganz geschlossenes Bild. Der zweite Schlag ist selten und optional.
@@ -758,6 +775,7 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  for(const [key] of controls)if(!sample||key!=='gap')p[key]*=settings[key]
  p.bodyTime=alive?eyeTime:t
  if(alive){
+  if($('#leather').checked&&p.torso)p.leather=jacketPose(eyeTime,t)
   p.knit*=settings.brow
   const label=p.breath==null?'Freier Rhythmus':p.air>.08?'Einatmen':eyeTime===t&&media.speechGain?.(t)>.2?'Ausatmen':'Ruhe'
   if(breathState.value!==label)breathState.value=label

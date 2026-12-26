@@ -1,0 +1,78 @@
+{
+ "zone": [
+  0,
+  1358954,
+  1096184,
+  4242327,
+  4303858
+ ],
+ "repeat": 0,
+ "angle": 0.015197700297256433,
+ "enamel": [
+  0,
+  0,
+  0,
+  0,
+  614,
+  2136
+ ],
+ "iris": [
+  1868,
+  1789,
+  1705,
+  1624,
+  1525,
+  1428,
+  1334,
+  1236,
+  1150,
+  1061,
+  963,
+  859,
+  755,
+  665,
+  573,
+  484,
+  413,
+  297,
+  209,
+  117,
+  0
+ ],
+ "eyes": {
+  "rate": 100,
+  "close": 85,
+  "hold": 0,
+  "open": 150,
+  "double": true,
+  "left": {
+   "strength": 100,
+   "x": 0,
+   "y": 0,
+   "width": 100,
+   "height": 100,
+   "slope": 0
+  },
+  "right": {
+   "strength": 100,
+   "x": 0,
+   "y": 0,
+   "width": 100,
+   "height": 100,
+   "slope": 0
+  }
+ },
+ "gl": {
+  "alpha": false,
+  "antialias": true,
+  "depth": true,
+  "desynchronized": false,
+  "failIfMajorPerformanceCaveat": false,
+  "powerPreference": "default",
+  "premultipliedAlpha": true,
+  "preserveDrawingBuffer": true,
+  "stencil": false,
+  "xrCompatible": false
+ },
+ "text": "Sie sucht sieben Schuhe. Schöne Schiffe schwimmen im See."
+}

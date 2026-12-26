@@ -229,6 +229,8 @@ async function createHead(canvas,overlay){
  uniform vec4 eyeLeft,eyeRight,lids;
  uniform float chinDelta;
  uniform vec2 neckMotion;
+ uniform vec4 shoulderL,shoulderR;
+ uniform bool leather;
  uniform int plateCount;
  uniform bool nora,vault;
  // Augen und Lippen des Vault Boy im gemeinsamen Rig ausrichten.
@@ -412,6 +414,34 @@ async function createHead(canvas,overlay){
   return 682.-.00185*d*d-.36*max(0.,d-46.)-.30*max(0.,d-95.)
    -.70*max(0.,d-134.)-1.6*max(0.,d-151.);
  }
+ // Starre Teilflächen um Schulter und Kragenansatz. Nur entlang der
+ // Nähte wechseln die Bindungen. Ärmel pendeln um die Schulterkugel.
+ vec2 unturn(vec2 p,vec2 pin,float angle){
+  float c=cos(angle),s=sin(angle);
+  return pin+mat2(c,-s,s,c)*(p-pin);
+ }
+ vec2 garment(vec2 pixel,vec2 screen,out float light){
+  float side=pixel.x<561.?-1.:1.;
+  float d=abs(pixel.x-561.);
+  vec4 a=side<0.?shoulderL:shoulderR;
+  vec2 root=vec2(561.+side*301.,815.);
+  vec2 panel=unturn(pixel-a.xy,root,a.z);
+  float h=panel.y;
+  float width=abs(panel.x-561.);
+  float frame=smoothstep(29.,92.,min(pixel.x,1122.-pixel.x))*(1.-smoothstep(1220.,1340.,h));
+  float cloth=frame*smoothstep(546.+.60*max(0.,d-190.),610.+.60*max(0.,d-190.),h)
+   *smoothstep(95.,163.,d+.38*max(0.,h-850.));
+  float arm=smoothstep(365.,432.,width+.29*(h-936.));
+  vec2 sleeve=unturn(panel,root+vec2(side*125.,32.),a.w+.42*a.z);
+  float hem=(side<0.?803.:866.)-.21*(width-260.);
+  float lapel=(1.-smoothstep(hem-6.,hem+14.,h))*smoothstep(125.,166.,width)
+   *(1.-smoothstep(318.,387.,width));
+  vec2 flap=unturn(panel,vec2(561.+side*163.,627.),-1.6*a.w+1.15*a.z);
+  // Kurzer Kontaktschatten unter dem freien Rand.
+  float seam=exp(-abs(h-hem-12.)*.060)*smoothstep(135.,175.,width)*(1.-smoothstep(298.,350.,width));
+  light=cloth*clamp(2.6*a.z+(2.2*arm-3.1*lapel+5.*side*seam)*a.w,-.14,.14);
+  return mix(screen,mix(mix(panel,sleeve,arm),flap,lapel),cloth);
+ }
  vec3 collar(vec2 screen,vec2 size){
   // Die obere Halshaut folgt dem Halsglied, nicht dem Unterkiefer.
   // Vor den Jackenaufschlägen und am Schal läuft der Zug auf null aus.
@@ -552,7 +582,12 @@ async function createHead(canvas,overlay){
      (1.-smoothstep(164.,212.,abs(q.x-553.))*(1.-smoothstep(558.,592.,q.y)));
     float under=smoothstep(-5.,6.,q.y-jawEdge(q.x));
     float fixedPart=max(lower*under,smoothstep(682.,718.,q.y));
-    if(fixedPart>0.)moving.rgb=mix(moving.rgb,collar(screen,size),fixedPart);
+    if(fixedPart>0.){
+     float light=0.;
+     if(leather&&pixel.y>530.)screen=garment(pixel,screen,light);
+     vec3 cloth=collar(screen,size);
+     moving.rgb=mix(moving.rgb,cloth*(1.+light*(.42+cloth.r)),fixedPart);
+    }
     color=vec4(moving.rgb,1.);
     return;
    }
@@ -626,7 +661,7 @@ async function createHead(canvas,overlay){
  noraBase.src=noraProfile.portrait
  await noraBase.decode()
  const portraitTexture=texture(noraBase)
- const uniforms=Object.fromEntries(['apertureDelta','forehead','fixedTeeth','upperRow','lowerRow','vault','inspect','showStrain','showBinding','jawSide','gaze','eyeLeft','eyeRight','lids','chinDelta','neckMotion','nora','bodyPlate','fringe','plateCount','photoPose'].map(name=>[name,gl.getUniformLocation(program,name)]))
+ const uniforms=Object.fromEntries(['shoulderL','shoulderR','leather','apertureDelta','forehead','fixedTeeth','upperRow','lowerRow','vault','inspect','showStrain','showBinding','jawSide','gaze','eyeLeft','eyeRight','lids','chinDelta','neckMotion','nora','bodyPlate','fringe','plateCount','photoPose'].map(name=>[name,gl.getUniformLocation(program,name)]))
  gl.uniform1i(uniforms.bodyPlate,1)
  gl.uniform1i(uniforms.fringe,2)
  let womanTexture
@@ -1057,6 +1092,11 @@ async function createHead(canvas,overlay){
   const lipContact=(p.labiodental||0)*clamp(rig.teeth[0][1]-1.2-lowerCenter,-8,0)
   const bones=isNora?null:rig
   render.bones=bones
+  gl.uniform1i(uniforms.leather,!!p.leather)
+  if(p.leather){
+   gl.uniform4fv(uniforms.shoulderL,p.leather[0])
+   gl.uniform4fv(uniforms.shoulderR,p.leather[1])
+  }
   gl.uniform1f(uniforms.jawSide,rig.motion[0])
   if(bones){
    const mid=bones.neck[1]

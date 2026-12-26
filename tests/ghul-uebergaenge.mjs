@@ -12,6 +12,7 @@ export default async ({cdp,goto,sleep,eval:ev})=>{
  assert.deepEqual(report.enamel.slice(0,4),[0,0,0,0])
  assert.ok(report.enamel[4]>100&&report.enamel[5]>report.enamel[4])
  assert.ok(report.iris.at(-1)===0&&report.iris.every((x,i,a)=>!i||x<a[i-1]))
+ assert.ok(report.repeat===0&&report.zone[0]===0&&report.zone.slice(1).every(n=>n>1000)&&report.angle>.001)
  writeFileSync('docs/'+name+'.json',JSON.stringify(report,null,1)+'\n')
  return report
 }
@@ -69,5 +70,24 @@ function capture(){
  }
  gazeTarget.x=0
  preview=null
- return {enamel,iris,sheet:sheet.toDataURL(),body:body.toDataURL(),eyes:eyeProfiles[0],gl:gl.getContextAttributes(),text:active.text}
+ const panels=[],zone=[0,0,0,0,0]
+ for(let i=0;i<32;i++){
+  const t=i*.125
+  const pose=jacketPose(t,0)
+  panels.push(...pose.map(v=>v[3]))
+  $('#leather').checked=false;paint(0,t)
+  const base=read(0,0,1122,1402)
+  $('#leather').checked=true;paint(0,t)
+  const after=read(0,0,1122,1402)
+  for(let j=0;j<base.length;j+=4){
+   if(Math.abs(base[j]-after[j])<=4)continue
+   const x=j/4%1122,y=1401-Math.floor(j/4/1122)
+   const k=y<535||x<26||x>1096||y>1340?0:y<870?(x<561?1:2):(x<561?3:4)
+   zone[k]++
+  }
+ }
+ const still=read(0,0,1122,1402)
+ paint(0,.15);paint(0,31*.125)
+ const repeat=diff(still,read(0,0,1122,1402))
+ return {zone,repeat,angle:Math.max(...panels.map(Math.abs)),enamel,iris,sheet:sheet.toDataURL(),body:body.toDataURL(),eyes:eyeProfiles[0],gl:gl.getContextAttributes(),text:active.text}
 }
