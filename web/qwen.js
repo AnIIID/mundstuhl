@@ -45,8 +45,6 @@ function prepareQwen(){
  },e=>{if(voiceSelect.value===id)hint.textContent=e.message})
 }
 
-// Die Audiouhr steht bei einem leeren Puffer still. Alle Blöcke bleiben für
-// Spulen und Stimmenvergleiche verfügbar, ohne nochmals die GPU zu benutzen.
 // Aus der aufgenommenen Energie eine ruhige Bewegung ableiten. Zeitbasis
 // bleibt die Audiouhr, auch beim Zurückspulen und an PCM-Blockgrenzen.
 function breathTrack(){
@@ -78,6 +76,8 @@ function breathTrack(){
  }
  return {append,at}
 }
+// Die Audiouhr steht bei einem leeren Puffer still. Alle Blöcke bleiben für
+// Spulen und Stimmenvergleiche verfügbar, ohne nochmals die GPU zu benutzen.
 function pcmPlayer(ctx,estimate){
  const lungs=breathTrack()
  const blocks=[],sources=new Set()
@@ -441,7 +441,8 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
   }
   if(!piper&&warming&&!schOnly.test(spoken))await warming
   stream.signal.throwIfAborted()
-  const parts=direct?spokenParts(spoken,piper?(clear?130:75):110,piper?0:55):[spoken]
+  const split=studioMode?speechParts:spokenParts
+  const parts=direct?split(spoken,piper?(clear?130:75):110,piper?0:55):[spoken]
   const finished=[]
   for(const [partIndex,part] of parts.entries()){
    stream.signal.throwIfAborted()

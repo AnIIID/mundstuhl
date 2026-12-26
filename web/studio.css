@@ -482,6 +482,7 @@ header button{white-space:nowrap}
 #artChoice{display:grid;grid-template-columns:repeat(2,1fr);font-size:clamp(12px,1vw,15px);padding:4px;gap:4px;background:var(--base);border-radius:11px}
 #artChoice button[aria-pressed=true]{color:var(--base);background:var(--lime);font-weight:600}
 #phoneme{font:var(--mono);white-space:pre-wrap}
+#fitTrial{color:var(--lime);background:var(--fill)}
 #spokenBox summary{cursor:pointer}
 #spokenBox b{color:var(--lime);font-weight:500}
 #spokenBox p{line-height:1.55;color:white;overflow-wrap:anywhere;margin:8px 0}

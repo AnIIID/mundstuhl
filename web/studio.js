@@ -987,7 +987,7 @@ $('#file').onchange=e=>{
 async function request(path,data,signal){
  const response=await fetch(path,{signal,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
   .catch(()=>{throw Error('Studio-Server nicht erreichbar. Für neue Texte links eine Live-Stimme wählen.')})
- if(!response.ok)throw Error(({400:'Deutsche Sprechform und Tonlänge prüfen.',409:'Studio rechnet bereits.',422:'Text und Ton prüfen.'})[response.status]||'Studiofehler '+response.status)
+ if(!response.ok)throw Object.assign(Error(({400:'Deutsche Sprechform und Tonlänge prüfen.',409:'Studio rechnet bereits.',422:'Text und Ton prüfen.'})[response.status]||'Studiofehler '+response.status),{status:response.status})
  return response.json()
 }
 words.onkeydown=e=>{

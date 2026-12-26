@@ -19,7 +19,56 @@ const readTrial=request=>new Promise((resolve,reject)=>{
  request.onsuccess=()=>resolve(request.result)
  request.onerror=()=>reject(request.error)
 })
+// Wortweise am CTC-Ton ausrichten. IPA behalten, insbesondere die
+// unterschiedlichen Mundformen für sch, s und ch. Keine Zuordnung raten,
+// wenn eSpeak und der Tonabgleich verschiedene Wortzahlen liefern.
+function fitTrialMarks(sections,letters){
+ const groups=[]
+ for(const [t,c] of letters){
+  if(c==='|'){if(groups.length)groups.at(-1).end=true;continue}
+  if(!groups.length||groups.at(-1).end)groups.push({chars:[],times:[]})
+  const g=groups.at(-1)
+  g.chars.push(c)
+  g.times.push(t)
+ }
+ const words=sections.flatMap(s=>s.marks.filter(m=>m[1]==='|'))
+ if(groups.length!==words.length)throw Error('Wortgrenzen weichen ab. Live-Zeiten bleiben erhalten.')
+ let index=0
+ return sections.map(s=>{
+  const marks=[]
+  for(let i=0;i<s.marks.length;){
+   const boundary=s.marks[i++]
+   if(boundary[1]!=='|')throw Error('Wortanfang fehlt.')
+   const phones=[]
+   while(i<s.marks.length&&s.marks[i][1]!=='|')phones.push(s.marks[i++])
+   const {chars,times}=groups[index++]
+   const spelling=chars.join('')
+   // Häufige deutsche Mehrbuchstabenlaute vor der Interpolation bündeln.
+   const anchors=[]
+   let j=0
+   for(const chunk of spelling.match(/sch|ch|ie|[aeiouäöü]h|([a-z])\1|./gu)){
+    const end=j+chunk.length
+    anchors.push(times.slice(j,end).reduce((a,b)=>a+b)/chunk.length-s.start)
+    j=end
+   }
+   if(!phones.length||anchors[0]<-.08||anchors.at(-1)>s.duration+.08)throw Error('Ton und Abschnittsgrenzen passen nicht zusammen.')
+   const safe=t=>+clamp(t,0,s.duration).toFixed(4)
+   marks.push([safe(Math.max(marks.at(-1)?.[0]??0,anchors[0]-.035)),'|'])
+   for(const [k,[,ipa,code]] of phones.entries()){
+    const x=phones.length===1?(anchors.length-1)/2:k*(anchors.length-1)/(phones.length-1)
+    const a=anchors[Math.floor(x)],b=anchors[Math.ceil(x)]
+    marks.push([safe(a+(b-a)*(x%1)),ipa,code])
+   }
+  }
+  return {...s,marks,timing:'ctc-ipa',cues:[[s.duration,'X']]}
+ })
+}
+function offerFit(take){
+ $('#fitTrial').hidden=take.piper||!take.sections?.length||!take.sections.every(s=>s.timing==='pairs')||
+  take.media.duration>90||!take.form?.spoken||take.form.spoken.length>500
+}
 function prepareTrial(){
+ $('#fitTrial').hidden=true
  probeSequence++
  $('#archiveHint').textContent='Neue Aufnahme läuft …'
  $('#spoken').textContent=''
@@ -31,7 +80,8 @@ async function saveTrial(take){
  const {text,style}=take
  $('#spoken').textContent=spoken
  const voice=take.voice.name
- const label=voice+' · '+new Date().toLocaleString('de-DE')+' · '+text.slice(0,40)
+ const aligned=take.sections[0]?.timing==='ctc-ipa'
+ const label=voice+(aligned?' · Tonabgleich':'')+' · '+new Date().toLocaleString('de-DE')+' · '+text.slice(0,40)
  const samples=await take.media.samples16k()
  const sections=take.sections.map(({part,marks,start,duration,timing})=>({part,marks,start,duration,timing}))
  const store=await trialStore('readwrite')
@@ -47,7 +97,8 @@ async function saveTrial(take){
  if(seq!==probeSequence)return
  $('#voiceStyle option[value=neu]').disabled=false
  option.selected=true
- $('#archiveHint').textContent=take.form?.fallback?'Einfache Sprechform · im Browser gespeichert.':voice+' · in diesem Browser gespeichert'
+ offerFit(take)
+ $('#archiveHint').textContent=take.form?.fallback?'Einfache Sprechform · im Browser gespeichert.':voice+(aligned?' · Tonabgleich':'')+' · in diesem Browser gespeichert'
 }
 function probeFrame(section,t,p){
  const {phones}=articulation.track(section.marks)
@@ -154,6 +205,7 @@ function setupProbes(){
  async function load(autoplay,first){
   const seq=++probeSequence
   loaded=null
+  $('#fitTrial').hidden=true
   cancelStream()
   media.pause()
   const key=example.value
@@ -192,6 +244,7 @@ function setupProbes(){
    const piper=trial.piper??true
    const take=liveTrack(spoken,{name:trial.voice||'Piper · Thorsten'})
    activate({...take,media:player,form:{spoken},text,sections,piper,qwen:true,style:trial.style})
+   offerFit(active)
    loaded={key,player,variant:style.value}
    if(keepDraft)words.value=draft
    words.dispatchEvent(new Event('input'))
@@ -200,12 +253,52 @@ function setupProbes(){
    $('#heard').hidden=!trial.transcripts
    $('#heardSmall').textContent=trial.transcripts?.asr??''
    $('#heardTurbo').textContent=trial.transcripts?.turbo??''
-   hint.textContent=(preset?'Projekt':'Browser')+' · '+take.voice.name+(comparison?'':piper?' · '+names[trial.style]:' · Zeiten geschätzt')+' · '+player.duration.toFixed(2).replace('.',',')+' s'
+   hint.textContent=(preset?'Projekt':'Browser')+' · '+take.voice.name+(sections[0]?.timing==='ctc-ipa'?' · Tonabgleich':comparison?'':piper?' · '+names[trial.style]:' · Zeiten geschätzt')+' · '+player.duration.toFixed(2).replace('.',',')+' s'
    if(autoplay)play.click()
    else if(first==='accent')accent(true)
    else if(first==='blink')freezeBlink()
    else if(first)freeze(first,true)
   }catch(e){if(seq===probeSequence)hint.textContent=e.message}
+ }
+ $('#fitTrial').onclick=async e=>{
+  const button=e.currentTarget,source=active,seq=probeSequence
+  button.disabled=true
+  media.pause()
+  hint.textContent='Wortzeiten am Ton messen …'
+  try{
+   const samples=await source.media.samples16k()
+   if(active!==source||seq!==probeSequence)return
+   // Der Stream kann sein Ende melden, kurz bevor der GPU-Thread frei wird.
+   // Nur bei explizit abgewiesenem Auftrag warten. Fremde Arbeit läuft weiter.
+   const signal=AbortSignal.timeout(90000)
+   let marks
+   for(let i=0;;i++){
+    if(active!==source||seq!==probeSequence)return
+    try{
+     marks=(await alignSamples(source.form.spoken,samples,signal)).marks
+     break
+    }catch(error){
+     if(error.status!==409)throw error
+     if(i>=5)throw Error('Studio bleibt belegt. Nach der Sprachausgabe erneut abgleichen.')
+     hint.textContent='Warte auf die lokale GPU …'
+     await new Promise(resolve=>setTimeout(resolve,[300,1000,2500,5000,8000][i]))
+    }
+   }
+   if(active!==source||seq!==probeSequence)return
+   const sections=fitTrialMarks(source.sections,marks)
+   const take={...source,sections}
+   await saveTrial(take)
+   if(active===source&&seq===probeSequence){
+    const draft=words.value
+    await load(false)
+    if(seq+1===probeSequence&&draft!==source.text){
+     words.value=draft
+     words.dispatchEvent(new Event('input'))
+    }
+   }
+  }catch(error){
+   if(active===source&&seq===probeSequence)hint.textContent=error.message
+  }finally{button.disabled=false}
  }
  example.onchange=()=>load(false)
  style.onchange=()=>{

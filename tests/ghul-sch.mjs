@@ -39,3 +39,21 @@ assert.ok(Math.max(...sch)<.5&&Math.min(...sch)>-.5)
 write({id:'sch-einzeln',title:'SCH · Einzellaut',voice:'SCH · Einzellaut',piper:true,text:'SCH',spoken:'sch',
  sections:[{start:0,duration:sch.length/16000,timing:'sch',marks:[[0,'|'],[.075,'ʃ','S'],[.155,'ʃ','S'],[.235,'ʃ','S']]}]},sch)
 console.log({db,peak:Math.max(...sch)})
+// Dieselbe Zuordnung wie bei eigenen Browseraufnahmen. Ursprüngliche
+// Schätzwerte für den Vergleich der beiden Qwen-Stimmen aufbewahren.
+const anchors=JSON.parse(readFileSync('docs/ghul-sch-zeit.json','utf8'))
+const fit=runInNewContext(readFileSync('web/sprechprobe.js','utf8')+'\n;fitTrialMarks',{clamp})
+for(const [voice,letters] of Object.entries(anchors)){
+ const meta=read('sch-'+voice),s=meta.sections[0]
+ assert.equal(meta.sections.length,1)
+ s.liveMarks??=s.marks
+ assert.throws(()=>fit([s],letters.slice(0,3)),/Wortgrenzen/)
+ const [aligned]=fit([{...s,marks:s.liveMarks}],letters)
+ s.marks=aligned.marks
+ s.timing=aligned.timing
+ assert.ok(s.marks.every(([t],i)=>t<s.duration&&(!i||t>s.marks[i-1][0])))
+ const drift=s.marks.flatMap(([t,c],i)=>c==='ʃ'?[Math.round((t-s.liveMarks[i][0])*1000)]:[])
+ assert.equal(drift.length,4)
+ writeFileSync(dir+meta.id+'.json',JSON.stringify(meta,null,1)+'\n')
+ console.log(voice,drift)
+}
