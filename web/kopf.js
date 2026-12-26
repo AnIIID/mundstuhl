@@ -183,7 +183,9 @@ async function createHead(canvas,overlay){
   if(aperture>0.&&blink<1.){
    vec3 ball=eyeball(q,size,center,scale,original.rgb);
    float shadow=.74+.26*smoothstep(0.,.42,p.y-top);
-   eye.rgb=mix(original.rgb,ball*shadow,aperture);
+   // Den Rest der bewegten Iris in der schmalen, geglätteten Lidnaht
+   // ausblenden, bevor der geschlossene Zustand die Abtastung überspringt.
+   eye.rgb=mix(original.rgb,ball*shadow,aperture*(1.-smoothstep(.95,1.,blink)));
   }
   float closing=blink*arch;
   float lid=top+closing*1.76;

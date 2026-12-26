@@ -41,7 +41,9 @@ export default async ({cdp,goto,eval:ev,sleep,click})=>{
   assert.equal(await ev('diff(rest,pixels()).total'),0)
   await click('#undoWarp')
   assert.deepEqual(await state(),original)
-  await move([a,b])
+  // Bei Nora liegt nach dem Rückgängigmachen f15 am früheren Ziel.
+  // Auf freie Haut klicken, damit f7 ausgewählt bleibt.
+  await move(name==='nora'?[a-28,b+15]:[a,b])
   assert.ok((await state()).bindings.f7)
   await click('#pullSkin')
   await move(await point('f7'),5,4)

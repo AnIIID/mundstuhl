@@ -1,0 +1,84 @@
+{
+ "clock": true,
+ "repeat": true,
+ "lids": [
+  {
+   "open": 899,
+   "half": 494,
+   "almost": 0,
+   "closed": 0,
+   "reopened": 899
+  },
+  {
+   "open": 1010,
+   "half": 538,
+   "almost": 0,
+   "closed": 0,
+   "reopened": 1010
+  }
+ ],
+ "blink": {
+  "count": 14,
+  "complete25": 14,
+  "zeroRate": true
+ },
+ "teachers": [
+  {
+   "id": "Diego0",
+   "pitchPeak": 8.594,
+   "browPeak": 7,
+   "headSpeed": 108.221,
+   "slide": 13.165
+  },
+  {
+   "id": "Gereon0",
+   "pitchPeak": 8.594,
+   "browPeak": 7,
+   "headSpeed": 86.358,
+   "slide": 13.31
+  },
+  {
+   "id": "Carolin0",
+   "pitchPeak": 8.594,
+   "browPeak": 7,
+   "headSpeed": 223.74,
+   "slide": 13.31
+  }
+ ],
+ "before": {
+  "pitchPeak": 3.505,
+  "browPeak": 4.694,
+  "headSpeed": 25.995,
+  "slide": 0,
+  "eyeTravel": 69.483
+ },
+ "after": {
+  "pitchPeak": 0.344,
+  "browPeak": 0.81,
+  "headSpeed": 4.189,
+  "slide": 5.515,
+  "eyeTravel": 5.702
+ },
+ "corpus": {
+  "frames": 3357,
+  "old": {
+   "pitch": 5.123,
+   "brow": 5.346,
+   "speed": 30.051
+  },
+  "ghoul": {
+   "pitch": 0.344,
+   "brow": 0.81,
+   "speed": 4.189
+  }
+ },
+ "contacts": {
+  "files": 30,
+  "closed": 167,
+  "touch": 126,
+  "matched": 113,
+  "hits": 86,
+  "shifted": 14
+ },
+ "error": 0
+}

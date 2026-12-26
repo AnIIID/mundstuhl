@@ -182,7 +182,8 @@ function setupProbes(){
  $('#listen').onclick=()=>load(true)
  $('#stop').addEventListener('click',()=>{probeSequence++;hint.textContent='Gestoppt'})
  const sample=new URLSearchParams(location.search).get('stelle')
- const first=sample==='blick'?'blink':sample==='biss'?'A':sample==='zahn'?'F':sample==='offen'?'A':sample==='druck'?'P':null
+ const first=new Map([['blick','blink'],['skelett','A'],['biss','A'],['zahn','F'],['offen','A'],['druck','P']]).get(sample)
+ if(sample==='skelett'&&!layers.rig)$('#skeleton').click()
  if(first)example.value=first==='F'?'umlaut':'kontakt'
  load(false,first)
 }

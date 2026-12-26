@@ -382,7 +382,8 @@ function quietBlink(ms,eyes,seed){
  if(!eyes.rate)return 0
  const cycle=5100*100/eyes.rate
  const i=Math.floor(ms/cycle)
- const center=cycle*(.31+.064*((i*7+seed)%6))
+ const offsets=[0,3,1,5,4,2,5,1,4,0,2,3,1]
+ const center=cycle*(.31+.064*(i===0?seed%6:offsets[(i+seed)%offsets.length]))
  const dt=ms-i*cycle-center
  const timing={...eyes,hold:Math.max(44,eyes.hold)}
  const delay=eyes.close+timing.hold+eyes.open+145
