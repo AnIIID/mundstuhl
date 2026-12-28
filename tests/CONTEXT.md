@@ -1,31 +1,25 @@
 # Browserprüfungen
-
+- figurenwechsel.mjs prüft Vorschau, Menü und Wiedergabe beider neuer Figuren am laufenden Studio (MUNDSTUHL_URL).
 - figuren.mjs prüft Ghul, Ghul-Frau und Fiete gleich (FIGUR wählt eine). Lider, Zähne, M/B/P, Haare, Kleidung, Kulisse.
 - figuren-mimik.mjs legt je Figur eine Tafel mit allen Stimmungen und Grenzhaltungen nach ergebnis/vergleich/.
 - ghoul-mesh.mjs prüft Büsten, Player und Wechsel zu Haut V2.
 - konversation.mjs wie bildrig.mjs mit lokalem Piper-Zeitmodell und GNM. MUNDSTUHL_ERIC=1 testet zusätzlich Qwen.
 - freisprechen.mjs nutzt ein Testmikrofon, lokale Modelle und MUNDSTUHL_DIALOG (piper oder qwen:aiden).
-
 - ghoul-haut-v2.mjs wie ghoul-dehnung.mjs starten. Prüft Layout, Kontakt, Kinn und Kanten.
-
 - ghoul-dehnung.mjs wie bildrig.mjs mit --timeout 180000. Prüft Kinnnetze, Kiefer und Wangen über Diego1.
-
 - ghoul-blick.mjs nutzt ein Testvideo statt der Kamera. qwen-abgleich.mjs braucht Qwen und das lokale CTC-Modell. Beide wie bildrig.mjs starten.
 - ghoul-haut.mjs prüft Wangenregler und Nachbarspannung im Porträt und Relief. node tests/hautmechanik.mjs prüft den Hautzug, mit --clips auch den lokalen Ghoul-Export.
-
-- Mit browser-script --acc --new ausführen. tonnetz-test.mjs braucht _tools/pred-a.txt aus synchron.py.
-- transfer.mjs und ghoul.mjs brauchen MUNDSTUHL_URL des aktuellen Studios und --timeout 180000. Absolute Testpfade an browser-script übergeben.
-- live.mjs braucht eine lokale deutsche Stimme. Der Test trennt den Test-Tab nach dem Laden vom Netz und prüft Abschicken, Wechsel, Spulen und Fehlerfälle. MUNDSTUHL_URL wie bei ghoul.mjs setzen.
+- browser-script --acc --new mit absoluten Pfaden, für Tests wie bildrig.mjs zusätzlich --front. tonnetz-test.mjs braucht _tools/pred-a.txt aus synchron.py.
+- transfer.mjs und ghoul.mjs mit MUNDSTUHL_URL des Studios und --timeout 180000.
+- live.mjs mit MUNDSTUHL_URL und lokaler deutscher Stimme prüft nach Netztrennung im Testtab Abschicken, Wechsel, Spulen und Fehler.
 - bewegung-video.mjs schreibt mit FFmpeg nach ergebnis/vergleich/. Für Lautprofile MUNDSTUHL_LIQUID=1 setzen.
-- bildrig.mjs mit --acc --new --front ausführen. Er leitet localStorage im Test-Tab auf sessionStorage um und prüft Kiefer, Lider, Anfasser, Persistenz und PNG-Reihenfolge.
-- rig-ziehen.mjs wie bildrig.mjs starten. Zieht Punkte im Zoom und vergleicht WebGL ohne Overlay.
-- rig-verbinden.mjs wie bildrig.mjs starten. Prüft Drag & Drop, Andocken an Haut, Netz und Körper, Punktmenü, Rücknahme und die Wirkung auf das WebGL-Bild.
+- bildrig.mjs ersetzt localStorage durch sessionStorage. Prüft Kiefer, Lider, Anfasser, Persistenz und PNG-Reihenfolge.
+- rig-ziehen.mjs wie bildrig.mjs. Punkte im Zoom ziehen, WebGL ohne Overlay vergleichen.
+- rig-verbinden.mjs wie bildrig.mjs. Drag & Drop, Andocken an Haut, Netz und Körper, Punktmenü, Rücknahme und WebGL.
 - ghoul-ebenen.py prüft lokal die Anfrage. Nur --send nutzt GEMINI_API_KEY oder GOOGLE_API_KEY und überträgt das Porträt kostenpflichtig an Google. PNG-Ausgabe unter ergebnis/.
-- relief.mjs wie rig-ziehen starten. Prüft Zoom, Tiefenprojektion, Ohrseiten und Mauszug im gedrehten Relief. qwen.mjs benötigt die lokale GPU und testet den Stream ohne Lautsprecherausgabe.
-- anker-augen.mjs wie rig-ziehen starten. Trennt Griff und Hautzug, vergleicht beide Bildhälften ohne Overlay und prüft Blinzelzeiten, Rücknahme und Speicherung.
-
-- ghoul-labor.mjs wie bildrig.mjs starten. Benötigt Export aus riglabor/ghoul.py. Prüft Studio, fünf Aufnahmen, Zeitachse, Gelenke und Archiv.
+- relief.mjs wie rig-ziehen. Zoom, Tiefenprojektion, Ohrseiten und Mauszug im gedrehten Relief. qwen.mjs prüft Stream mit lokaler GPU ohne Tonausgabe.
+- anker-augen.mjs wie rig-ziehen. Griff und Hautzug getrennt, beide Bildhälften ohne Overlay, Blinzelzeiten, Rücknahme und Speicherung.
+- ghoul-labor.mjs wie bildrig.mjs mit Export aus riglabor/ghoul.py. Studio, fünf Aufnahmen, Zeitachse, Gelenke und Archiv.
 - ghoul-gnm.mjs ebenso mit lokalem Diego-Export. Prüft Bildzeiten, Konturwechsel, Rig, 3D-Mesh und Rückfall.
-
-- node tests/sprechform.mjs prüft Zahlen. ghoul-sprechbewegung.mjs wie bildrig.mjs starten. Er simuliert CTC und vergleicht drei getrennte Sprecher. qwen-abgleich.mjs prüft den echten Tonabgleich.
-- ghoul-lernen.mjs und ghoul-hals.mjs wie bildrig.mjs starten. Der Lerntest braucht den um CTC-Zeiten ergänzten Export und ein freies Studio für die Zuordnung des Testvideos.
+- node tests/sprechform.mjs prüft Zahlen. ghoul-sprechbewegung.mjs wie bildrig.mjs mit simuliertem CTC für drei Sprecher. qwen-abgleich.mjs für echten Tonabgleich.
+- ghoul-lernen.mjs und ghoul-hals.mjs wie bildrig.mjs. Lerntest braucht Export mit CTC-Zeiten und freies Studio für die Zuordnung des Testvideos.
