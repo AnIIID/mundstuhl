@@ -187,7 +187,7 @@ class Studio(SimpleHTTPRequestHandler):
             return self.send_error(404)
         if self.path == "/":
             self.send_response(302)
-            self.send_header("Location", "/web/ghoul.html?aufnahme=DiegoGNM")
+            self.send_header("Location", "/web/ghoul.html?live=1&sprechprobe=1")
             self.end_headers()
             return
         if self.path in ("/daten/lautpaare.js", "/daten/nora-live.js"):
@@ -383,4 +383,4 @@ if __name__ == "__main__":
         url = f"http://127.0.0.1:{launch()}"
         print(url, flush=True)
         if "--open" in sys.argv:
-            webbrowser.open(url)
+            webbrowser.open(url + "/web/ghoul.html?live=1&sprechprobe=1")

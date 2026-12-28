@@ -10,7 +10,7 @@ export default async ({cdp,goto,eval:ev,sleep,click})=>{
   }
   throw Error(expr)
  }
- await goto(base)
+ await goto(new URL('web/ghoul.html?aufnahme=DiegoGNM',base).href)
  await wait('active?.lab?.gnm&&!busy')
  await click('#conversation')
  await wait('!studioMode&&active&&!$("#generate").disabled')

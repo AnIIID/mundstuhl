@@ -110,6 +110,10 @@ function selectAvatar(value,vault=false,female=false){
  }
  $('.stage').setAttribute('aria-label',name)
  $('.subtitle').textContent=value?'Archiv · Nora':name
+ if(probeMode){
+  $('#cast span').textContent=name
+  $('#cast img').src=$('#'+avatarIds[next]+' img').src
+ }
  document.title='Mundstuhl · '+name
  $('#portrait').classList.toggle('nora',value)
  if(changed){configureView.home();showShape();showEyes();learner.sync()}
@@ -1436,6 +1440,17 @@ function configureModes(){
  const menu=$('#experimentsMenu')
  menu.onclick=()=>menu.hidePopover()
  if(studioMode)return
+ if(probeMode){
+  const cast=$('#cast'),characters=$('#characters')
+  cast.hidden=$('#microphone').hidden=false
+  characters.append($('#library .block'))
+  characters.querySelector('h2').textContent='Figur wählen'
+  characters.addEventListener('click',e=>{
+   if(e.target.closest('button'))characters.hidePopover()
+  })
+  cast.querySelector('span').textContent=$('#ghoul').textContent
+  cast.querySelector('img').src=$('#ghoul img').src
+ }
  $('#layoutReset').hidden=true
  for(const [id,query] of Object.entries({labToggle:'labor=1',v2Toggle:'haut=2',meshToggle:'haut=3',humanToggle:'haut=4'})){
   const button=$('#'+id)

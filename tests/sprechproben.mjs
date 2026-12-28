@@ -21,9 +21,7 @@ export default async ({cdp,goto,eval:ev,sleep,click} )=>{
    if(this.context instanceof AudioContext)this.disconnect()
    startTest.apply(this,args)
   }`})
- await goto(base)
- await click('#experiments')
- await click('#openSpeechLab')
+ await goto(new URL('web/ghoul.html?live=1&sprechprobe=1',base).href)
  await wait('active?.sections?.length&&media.completed')
  const call=async fn=>{
   const {result,exceptionDetails}=await cdp('Runtime.evaluate',{expression:'('+fn.toString()+')()',awaitPromise:true,userGesture:true,returnByValue:true})

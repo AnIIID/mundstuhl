@@ -6,7 +6,7 @@
 <title>Mundstuhl · Ghul</title>
 <script type="importmap">{"imports":{"three":"/_tools/humanoit/node_modules/three/build/three.module.js","three/addons/":"/_tools/humanoit/node_modules/three/examples/jsm/"}}</script>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='8'%20fill='%23c0f582'/%3E%3Cpath%20fill='%23141716'%20d='M2%2014Q12%205%2016%2010Q20%205%2030%2014C24%2030%208%2030%202%2014Z'/%3E%3Cpath%20fill='%23fffbee'%20d='M7%2013L13%2012L11%2020ZM19%2012L25%2013L21%2020Z'/%3E%3Cpath%20fill='%23ff7868'%20d='M10%2022Q16%2017%2022%2022Q16%2026%2010%2022'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="studio.css?v=41">
+<link rel="stylesheet" href="studio.css?v=42">
 </head>
 <body>
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -24,6 +24,14 @@
 <header>
  <button id="menu" aria-label="Menü" aria-expanded="true" aria-controls="library"><svg><use href="#panel"/></svg></button>
  <strong><svg><use href="#bars"/></svg>Mundstuhl</strong><span class="divider"></span><span class="subtitle">Ghul</span>
+ <button id="cast" hidden popovertarget="characters" aria-label="Figur auswählen" title="Figur wechseln">
+  <img alt=""><span></span><svg viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"/></svg>
+ </button>
+ <div popover id="characters"></div>
+ <button id="microphone" hidden disabled aria-pressed="false" aria-label="Gespräch starten" title="Gespräch starten">
+  <svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/></svg>
+ </button>
+ <output id="callStatus" hidden></output>
  <nav id="modes" aria-label="Modus">
   <a id="standard" href="?aufnahme=DiegoGNM">Diego GNM</a>
   <a id="portal" href="?aufnahme=DiegoGNM&amp;portal=1">Portal</a>
@@ -513,8 +521,10 @@
  </aside>
 </main>
 <script>
-const studioMode=new URLSearchParams(location.search).get('live')!=='1'
-const probeMode=!studioMode&&new URLSearchParams(location.search).get('sprechprobe')==='1'
+const entry=new URLSearchParams(location.search)
+const studioMode=entry.size>0&&entry.get('live')!=='1'
+const probeMode=!studioMode&&(!entry.size||entry.get('sprechprobe')==='1')
+if(probeMode)document.body.classList.add('probes')
 document.body.classList.toggle('conversation',!studioMode)
 document.write('<script src="../daten/'+(studioMode?'nora':'nora-live')+'.js"><\/script>')
 document.write('<script src="../daten/'+(studioMode?'lautabgleich':'lautpaare')+'.js"><\/script>')
@@ -527,8 +537,8 @@ document.write('<script src="../daten/'+(studioMode?'lautabgleich':'lautpaare')+
 <script src="spur.js?v=21"></script>
 <script src="live.js?v=9"></script>
 <script src="../daten/lautzeiten.js"></script>
-<script src="qwen.js?v=33"></script>
-<script>if(probeMode)document.write('<script src="sprechprobe.js?v=18"><\/script>')</script>
-<script src="studio.js?v=54"></script>
+<script src="qwen.js?v=34"></script>
+<script>if(probeMode)document.write('<script src="sprechprobe.js?v=19"><\/script>')</script>
+<script src="studio.js?v=55"></script>
 </body>
 </html>

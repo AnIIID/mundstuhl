@@ -536,3 +536,36 @@ header button{white-space:nowrap}
 #directions label{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,54%);gap:8px;align-items:center;padding:3px 0}
 #directions span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #directions select{padding:7px;min-width:0;background:var(--fill);color:var(--lime)}
+
+/* Die Sprechproben behalten ihre Bühne beim Wechsel ins Gespräch. */
+.probes :is(#modes,#experimentsMenu,header .subtitle){display:none}
+.probes header{position:relative;overflow:visible;height:58px;flex-wrap:nowrap;justify-content:start}
+.probes #cast{gap:9px;padding:4px 10px 4px 5px;background:var(--fill)}
+#cast img{width:30px;height:30px;object-fit:cover;object-position:50% 24%;border-radius:5px}
+#cast svg{width:14px;color:var(--muted)}
+#characters{position:fixed;inset:64px auto auto 12px;margin:0;padding:16px;width:min(300px,92vw);border:1px solid var(--line);border-radius:12px;background:var(--panel);box-shadow:0 12px 35px #0007}
+#characters .avatars{grid-template-columns:1fr;gap:4px}
+#characters .avatars button{padding:5px 12px 5px 5px;flex-direction:row;justify-content:start;gap:16px;font-size:15px}
+#characters img{width:64px;height:64px;object-position:50% 18%}
+#characters [aria-pressed=true]{background:#303b29}
+#microphone{position:absolute;z-index:6;left:50%;transform:translateX(-50%);height:42px;width:42px;border-radius:50%;background:var(--lime);color:#14220d;transition:box-shadow .16s}
+#microphone:hover{background:#d7ffa8}
+#microphone svg{width:22px;height:22px}
+#callStatus{position:fixed;top:66px;left:50%;transform:translateX(-50%);z-index:6;max-width:90vw;text-align:center;background:#151916ef;border:1px solid var(--line);padding:8px 14px;border-radius:10px}
+#callStatus.error{color:#ffb294}
+.probes.inCall header{position:fixed;inset:0 0 auto;background:none;border:0;pointer-events:none;z-index:5}
+.inCall header>:not(#microphone,#callStatus),.inCall main> :not(section),.probes.inCall section>:not(.stage),.probes.inCall .stage>:not(#portrait){display:none!important}
+.inCall #microphone{pointer-events:auto;background:#182219eb;color:var(--lime);border:1px solid #b2ee8580}
+.inCall #microphone:hover{color:#ffa47a;border-color:currentColor}
+#microphone[data-state=hearing]{box-shadow:0 0 0 6px #b4f78745;background:var(--lime);color:#182219}
+#microphone[data-state=thinking]{color:#ffcf77}
+#microphone[data-state=talking]{border-color:#ffffff73;color:white}
+.probes.inCall main{height:100dvh;min-height:0}
+.probes.inCall section{display:flex}
+.inCall .stage{background:radial-gradient(ellipse at center,#25281e,#0c0e0d 75%)}
+.inCall #portrait{inset:0}
+@media(max-width:700px){
+ .probes header strong,.probes .divider{display:none}
+ .probes #cast{max-width:calc(50vw - 33px);gap:5px}
+ #cast span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
