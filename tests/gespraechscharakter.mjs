@@ -19,6 +19,13 @@ export default async ({cdp,goto,sleep,eval:ev,click,fill,select,screenshot})=>{
  }
  await load()
  const draft=await ev('words.value')
+ // Auch bei frei erfundenen Antworten den tatsächlich übergebenen Prompt prüfen.
+ const spy=()=>ev(`window.actualDialog=localDialog
+  localDialog=(messages,signal,format)=>{
+   if(format)window.requested={messages,limit:format.maxItems}
+   return actualDialog(messages,signal,format)
+  };true`)
+ await spy()
  const role='Du bist Mira, eine ehemalige Schiffsmechanikerin. Sprich trocken, in der Ich-Form. Erfinde ein Erlebnis mit einem kaputten Anker.'
  const input='Erzähl mir eine Geschichte von deinem Schiff.'
  await fill('#characterPrompt',role)
@@ -27,6 +34,8 @@ export default async ({cdp,goto,sleep,eval:ev,click,fill,select,screenshot})=>{
  assert.equal(await ev('words.value'),draft)
  const short=await ask(input)
  assert.equal(short.count,1,JSON.stringify(short))
+ assert.ok((await ev("requested.messages[0].content")).startsWith(role))
+ assert.equal(await ev('requested.limit'),1)
  await select('#answerLength','6')
  await choose('fiete')
  assert.match(await ev('character().role'),/Fiete/)
@@ -37,7 +46,10 @@ export default async ({cdp,goto,sleep,eval:ev,click,fill,select,screenshot})=>{
  await load()
  assert.equal(await ev('character().role'),role)
  assert.equal(await ev('character().limit'),6)
+ await spy()
  const long=await ask(input)
+ assert.equal(await ev('requested.limit'),6)
+ assert.ok((await ev("requested.messages[0].content")).startsWith(role))
  assert.ok(long.count>1&&long.count<=6,JSON.stringify(long))
  for(const width of [1344,390,320]){
   await cdp('Emulation.setDeviceMetricsOverride',{width,height:860,deviceScaleFactor:1,mobile:false})
@@ -58,6 +70,7 @@ export default async ({cdp,goto,sleep,eval:ev,click,fill,select,screenshot})=>{
  await fill('#characterPrompt','Du bist der Gärtner Bruno und pflegst Rosen. Antworte höflich.')
  await select('#answerLength','1')
  const custom=await ask('Erzähl mir eine Geschichte.',{index:0,input:'Wie heißt du?',heard:'Ich bin'})
+ assert.ok(await ev("requested.messages[0].content.includes('Gärtner Bruno')&&!JSON.stringify(requested).includes('Glatthaut')"))
  assert.ok(custom.count===1&&!/Glatthaut|Urlaub beantragt|unterbrich mich/i.test(custom.text),JSON.stringify(custom))
  await click('#characterReset')
  const story=await ask('Erzähl mir eine Geschichte.')

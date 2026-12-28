@@ -553,3 +553,30 @@ Die Ghul-Frau lief mit einem Porträt, das zeilenweise auf die Anker des Ghuls g
 - `tests/figuren-mimik.mjs` zeigt elf Stimmungen und sieben Grenzhaltungen je Figur. Der größte Hub je Stimmung liegt bei allen drei zwischen 14 und 28 Rigpixeln.
 
 Grenzen: `ghul-kontakt.mjs` und `bildrig.mjs` schlagen auch ohne diese Änderungen fehl. `ghul-mimik.mjs` findet einen zusätzlichen Spott-Akzent, mit altem und neuem Lid gleich. Stimme und Persönlichkeit der beiden Figuren sind nicht auf Rosts Umfang ausgebaut. Bei Drehungen weit über den Sprechbewegungen fehlen weiterhin Seitenflächen.
+
+## Overall, Strähnen und Gesprächscharakter (28.12.2026)
+
+Die Ghul-Frau trug die Verformung und Glanzwechsel der Lederjacke. Ihr Overall nutzt jetzt eine gemeinsame Schulterachse, mit Nachlauf an Ärmeln und Kragenspitzen. Der linke Flicken sitzt am Ärmel, die 13 auf einer zusammenhängenden Stoffbahn. Die Körperplatte bleibt eine einzelne Fotoebene.
+
+Gegenprobe „Frage und Pause“ mit 159 Bildern bei 25 Hz inklusive drei Sekunden Nachlauf. Der Film `D:\Projekte\mundstuhl\ergebnis\vergleich\ghulfrau-stoff-haar.mp4` zeigt links den Ausgangsstand und rechts die neue Fassung mit derselben Tonspur. Die Einzelfilme tragen die Endungen „vorher“, „overall“ (Zwischenstand) und „neu“.
+
+`D:\Projekte\mundstuhl\tests\ghulfrau-stoff.py` verfolgt pro Ausschnitt bis zu 18 markante Punkte ab Bild null mittels Lucas-Kanade. Maximale absolute Änderung der paarweisen Punktabstände in Pixeln, einschließlich Kompressions- und Messfehlern.
+
+| Ausschnitt | Vorher | Neu |
+|---|---:|---:|
+| Flicken links | 7,86 | 0,41 |
+| Kragen links | 9,92 | 0,70 |
+| Kragen rechts | 8,35 | 0,75 |
+| Reißverschluss | 0,89 | 0,30 |
+| Aufdruck | 0,20 | 0,37 |
+| Ärmel rechts | 0,78 | 0,79 |
+
+Die beiden Kragenspitzenbereiche heben und senken sich weiterhin um 6,07 und 7,52 px. Am Aufdruck lag der erste Versuch bei 1,20 px Abstandsänderung. Kleinere Abstandsänderungen sind ein Indiz für Formtreue, kein Beweis für natürlich wirkende Bewegung.
+
+34 Leitkurven folgen den fotografierten roten Locken. `D:\Projekte\mundstuhl\tests\ghulfrau-stoff.mjs` vergleicht dieselben Netzpunkte bei starren und feinen Haaren. Die stärkste zusätzliche Bewegung betrug am Scheitel 6,94 px, links 7,46, rechts 7,90, im inneren Haarbereich 4,33 und unten links 6,92. Im geprüften Gesichtsrechteck blieb sie bei null, vor der Eingrenzung bei 5,10 px. Die Haarbewegung ist bei erneutem Anfahren desselben Zeitpunkts reproduzierbar. Dreiecksflächenverhältnisse zwischen 0,64 und 1,40. Keine Einzelhaarkollisionen.
+
+Im Browser bestanden der Menüwechsel und die Wiedergabe beider neuen Figuren. Bei Ghul, Ghul-Frau und Fiete jeweils 18/18 Verschlüsse und keine Irisbewegung bei geschlossenen Lidern.
+
+Der Gesprächscharakter gilt für den Mikrofonmodus. Die vier Satzgrenzen sind 1, 2, 4 und 6. Qwen kann kürzer antworten. Die Vorgabe für einzelne Satzlängen ist weich. Der Browser speichert Rolle und Länge pro Figur lokal. Eigene Rollen ersetzen bei Rost auch die fest hinterlegten Geschichten, Beispiele und Konter. Ein leeres Feld verwendet die Standardrolle. Der Sprechtext, die akustische Stimme und die Mimik bleiben separat einstellbar.
+
+`D:\Projekte\mundstuhl\tests\gespraechscharakter.mjs` prüft die an Qwen3 4B übergebene Rolle und Satzgrenze, echte Antworten, Neuladen, Figurenwechsel, Zurücksetzen und 320 bis 1.344 px Breite. Die Testmechanikerin antwortete auf dieselbe Bitte in der knappen Einstellung mit einem Satz, in der erzählerischen in zwei Läufen mit sechs bzw. vier. Der Prompt steuert die Rolle, garantiert aber weder Grammatik noch eine schlüssige Erzählung. Der separate Freisprechtest mit virtuellem Mikrofon und Thorsten bestand einschließlich Namensrückfrage und Unterbrechung.

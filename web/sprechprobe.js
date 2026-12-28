@@ -510,11 +510,11 @@ async function* dialogueLines(history,input,signal,cut){
   return
  }
  const remaining=limit-Number(!!retort)
- const lengthHint=limit===1?'Genau ein kurzer Satz.':limit===2?'Antworte in ein bis zwei Sätzen.':
+ const lengthHint=limit===1?'Antworte knapp in einem einzigen Satz mit höchstens zehn Wörtern.':limit===2?'Antworte in ein bis zwei Sätzen.':
   limit===4?'Erzähle beim Plaudern drei oder vier kurze Sätze.':'Hol bei offenen Fragen aus. Erzähle in vier bis sechs Sätzen mit konkreten Details.'
  const prompt=role+' Du sprichst direkt mit deinem Gegenüber auf Deutsch. Antworte konkret auf das Gesagte. '+
-  lengthHint+' Bleib in deiner Rolle. Wenn du eine Geschichte erzählst, beschreibe ein einzelnes Erlebnis mit einem klaren Ende. '+
-  'Gib ein JSON-Array mit höchstens '+remaining+' Einträgen zurück, ein Objekt pro Satz. Beginne mit einem kurzen, vollständigen Satz. '+
+  lengthHint+' Bleib in deiner Rolle. Verwende kurze Hauptsätze wie im Gespräch. '+
+  'Gib ein JSON-Array mit höchstens '+remaining+' Einträgen zurück, ein Objekt pro Satz. Erster Satz höchstens sechs Wörter. '+
   'Bei einfachen Fragen genügt ein kurzer Satz. Bei einer Bitte um Ruhe sag nur kurz okay. '+
   'Erfinde keine Motive meines Gegenübers und wechsle das Thema nicht. '+
   (retort?'Du wurdest unterbrochen und hast dich schon beschwert. Geh jetzt direkt auf den Einwurf ein. ':'')+
