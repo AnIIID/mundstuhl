@@ -488,7 +488,7 @@ async function isolatedSch(signal){
  const samples=Float32Array.from(new Int16Array(await res.arrayBuffer(),44),x=>x/32768)
  return {samples,rate:16000}
 }
-async function speakQwen(text,id,audition=false,sent=null,originalText=text,style='klar',scene){
+async function speakQwen(text,id,audition=false,sent=null,originalText=text,style='klar',scene,dialog){
  const piper=id==='piper'
  const name=piper?'Thorsten':qwenVoices.find(v=>qwenId(v)===id)
  audioEngine??=new AudioContext()
@@ -511,7 +511,18 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
   const take={...liveTrack(spoken,{name:piper?'Piper · Thorsten':'Qwen · '+name}),text,form,originalText,scene,qwen:true,piper,sent,style}
   player=take.media=pcmPlayer(audioEngine,take.media.duration)
   if(!studioMode)take.sections=[]
+  // Im Gespräch darf die Synthese schon in der Denkpause anlaufen.
+  // Erst ein bestätigtes Satzende gibt das vorbereitete Audio frei.
+  let queued=false
   function start(){
+   if(!dialog)return publish()
+   if(queued)return
+   queued=true
+   dialog.release.then(()=>{
+    if(!dialog.signal.aborted&&!stream.signal.aborted)publish()
+   }).catch(dialog.fail)
+  }
+  function publish(){
    if(active!==take){
     const draft=words.value
     activate(take)
@@ -519,7 +530,11 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
      words.value=draft
      learner.coverage()
     }
-    play.click()
+    if(dialog){
+     player.loop=false
+     dialog.started(take)
+     player.play().catch(dialog.fail)
+    }else play.click()
    }
    seek.max=player.duration
   }
@@ -529,7 +544,21 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
   const parts=direct?split(spoken,piper?(clear?130:75):110,piper?0:55):[spoken]
   const finished=[]
   if(sync)$('#voiceHint').textContent=name+' · Ersten Abschnitt sprechen und abgleichen …'
-  for(const [partIndex,part] of parts.entries()){
+  // Eine gemeinsame Audiouhr für den ersten Satz und nachgelieferte Sätze.
+  for(let partIndex=0;partIndex<parts.length||dialog;partIndex++){
+   if(partIndex===parts.length){
+    const next=await dialog.next()
+    if(!next)break
+    const more=style==='original'?germanSpeech(next.text,Infinity):await liveSpeech(next.text)
+    stream.signal.throwIfAborted()
+    const spokenNext=more?.spoken??next.text
+    parts.push(...split(spokenNext,piper?(clear?130:75):110,piper?0:55))
+    take.form={spoken:(take.form?.spoken??take.text)+' '+spokenNext}
+    take.text+=' '+next.text
+    take.originalText+=' '+next.original
+    actingCache.delete(take)
+   }
+   const part=parts[partIndex]
    stream.signal.throwIfAborted()
    const startTime=player.bufferedTime
    const rough=liveTrack(part,take.voice)
@@ -653,6 +682,7 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
    stream.signal.throwIfAborted()
   }
   if(active!==take)start()
+  if(dialog)return
   if(probeMode)saveTrial(take).catch(()=>$('#archiveHint').textContent='Browser-Speicher nicht verfügbar. Aufnahme nur bis zum nächsten Text verfügbar.')
   register(take,name+' · '+text)
   if(active===take){
@@ -666,6 +696,7 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
   player?.pause()
   if(player?.bufferedTime)player.seal()
   if(!stream.signal.aborted){
+   if(dialog)return dialog.fail(e)
    $('#stop').hidden=true
    notice(piper&&style==='hoch'&&!player?.bufferedTime?'High konnte nicht starten. Wähle Deutlich oder prüfe das lokale High-Modell. '+e.message:e.message,true)
   }

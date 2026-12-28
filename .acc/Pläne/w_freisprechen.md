@@ -2,6 +2,6 @@
 
 - [x] Vorhandene Stimmwege und Isaccs vorgezogene Erkennung prüfen.
 - [x] Sprechproben als Einstieg, links die Figuren, oben das Mikrofon anbieten.
-- [ ] Lokale Spracheingabe, Kontext, vorgezogene Antwort und Unterbrechen verbinden.
+- [x] Lokale Spracheingabe, Kontext, vorgezogene Antwort und Unterbrechen verbinden.
 - [ ] Mit gespeicherten Stimmen im Browser messen, Abbruch, Rückkehr und Datenschutz prüfen.
 - [ ] Prüfbericht sichern und Git-Stand verifizieren.

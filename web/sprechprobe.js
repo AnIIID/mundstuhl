@@ -315,6 +315,7 @@ function setupProbes(){
  if(sample==='nah')example.value='frage'
  if(first)example.value=first==='accent'?'frage':first==='F'?'umlaut':'kontakt'
  load(false,first).then(()=>{
+  setupConversation()
   if(sample==='zeit')script("Du bist also wieder da, Glatthaut. Stehst einfach so vor meiner Tür, als hättest du den ganzen Tag Zeit. Na schön, wenn es unbedingt sein muss, erzähle ich dir eben noch was über die alte Welt, auch wenn mir der Staub schon wieder die Kehle zuklebt. Moment mal, warum schaust du eigentlich die ganze Zeit so nervös auf meine Kiste da hinten in der Ecke?")
   if(sample==='kontext'){
    $('#directionBox').open=true
@@ -322,4 +323,268 @@ function setupProbes(){
   }
   if(sample==='reaktionen'&&words.value===(active?.originalText??active?.text))$('#replyText').click()
  })
+}
+
+// Das Mikrofon hat eine eigene Audiouhr. Der Browser resampelt auf 16 kHz,
+// der Worklet liefert auch bei ausgelasteter WebGL-Bühne lückenlose 32 ms.
+const micProcessor=String.raw`
+class MouthInput extends AudioWorkletProcessor {
+ constructor(){
+  super()
+  this.frame=new Int16Array(512)
+  this.pos=0
+ }
+ process(inputs){
+  const samples=inputs[0]?.[0]
+  if(samples)for(const v of samples){
+   this.frame[this.pos++]=Math.round(32767*Math.max(-1,Math.min(1,v)))
+   if(this.pos===512){
+    this.port.postMessage(this.frame.buffer,[this.frame.buffer])
+    this.frame=new Int16Array(512)
+    this.pos=0
+   }
+  }
+  return true
+ }
+}
+registerProcessor('mouth-input',MouthInput)`
+
+async function localDialog(messages,signal,format){
+ const body={model:'qwen3:4b',think:false,stream:true,keep_alive:'10m',format,
+  options:{num_ctx:4096,num_predict:150,temperature:.45},messages}
+ const response=await fetch('http://127.0.0.1:11434/api/chat',{
+  method:'POST',credentials:'omit',redirect:'error',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify(body),signal:AbortSignal.any([signal,AbortSignal.timeout(45000)])})
+ if(!response.ok)throw Error('Lokales Qwen antwortet nicht. Ollama prüfen.')
+ return response
+}
+
+async function* dialogueLines(history,input,signal){
+ const role=[
+  'Du bist ein alter Ghul namens Rost aus dem Ödland. Du sprichst trocken, rau und mit einem Funken Humor.',
+  '', 'Du bist ein neugieriger, optimistischer Bunkerbewohner im Ödland.',
+  'Du bist eine schlagfertige Ghul-Frau aus dem Ödland, mit trockenem Humor.'
+ ][avatarIndex]
+ const acting=sceneEnabled()
+ const prompt=role+' Du sprichst direkt mit deinem Gegenüber auf Deutsch. Antworte konkret auf das Gesagte. '+
+  'Gib ein JSON-Array mit ein bis zwei kurzen Sätzen zurück, ein Objekt pro Satz. Erster Satz höchstens sechs Wörter. '+
+  'In "satz" steht ausschließlich dein gesprochener deutscher Satz, ohne Markdown oder Regieanweisung. /no_think'
+ const properties={}
+ if(acting)properties.mimik={type:'string',enum:['ruhig',...Object.values(actingProfiles).map(p=>p.name.toLowerCase())]}
+ properties.satz={type:'string'}
+ const format={type:'array',minItems:1,maxItems:2,items:{type:'object',properties,required:Object.keys(properties),additionalProperties:false}}
+ const messages=[{role:'system',content:prompt},...history,{role:'user',content:input}]
+ const response=await localDialog(messages,signal,format)
+ const reader=response.body.pipeThrough(new TextDecoderStream()).getReader()
+ let pending='',json='',sent=0
+ try{
+  while(true){
+   const {done,value}=await reader.read()
+   pending+=value??''
+   const rows=pending.split('\n')
+   pending=done?'':rows.pop()
+   for(const row of rows){
+    if(!row.trim())continue
+    const part=JSON.parse(row)
+    if(part.error)throw Error('Fehler bei der lokalen Antwort.')
+    json+=part.message?.content??''
+    // Den ersten vollständigen Datensatz sofort sprechen. Nie rohen
+    // Modelltext, Überlegungen oder die Regie an die Stimme weitergeben.
+    const last=json.lastIndexOf('}')
+    if(last<0)continue
+    let list
+    try{list=JSON.parse(json.slice(0,last+1)+']')}catch{continue}
+    while(sent<list.length&&sent<2){
+     const {mimik,satz}=list[sent++]
+     if(typeof satz!=='string')continue
+     const text=satz.replace(/\[[^\]]*\]|\*[^*]*\*/g,' ').trim()
+     if(!/[\p{L}\d]/u.test(text))continue
+     yield {text,original:acting&&directions.has(mimik)?'['+mimik+'] '+text:text}
+    }
+   }
+   if(done||sent>=2)break
+  }
+ }finally{reader.cancel().catch(()=>{})}
+}
+
+function setupConversation(){
+ const mic=$('#microphone'),status=$('#callStatus')
+ let call=null,hide
+ function state(key,label='',error=false){
+  clearTimeout(hide)
+  mic.dataset.state=key
+  mic.title=key==='off'?'Gespräch starten':({
+   loading:'Mikrofon verbinden',ready:'Hört zu',hearing:'Hört Dich',thinking:'Antwort wird vorbereitet',talking:'Spricht'
+  }[key]+' · Gespräch beenden (Esc)')
+  mic.setAttribute('aria-label',mic.title)
+  pressed(mic,key!=='off')
+  status.hidden=!label
+  status.classList.toggle('error',error)
+  status.textContent=label
+  if(label&&key!=='loading')hide=setTimeout(()=>status.hidden=true,error?9000:1600)
+ }
+ function rest(){
+  const blank=pcmPlayer(null,0)
+  blank.seal()
+  activate({media:blank,text:'',marks:[],cues:[[0,'X']]})
+  words.value=call.draft
+ }
+ function interrupt(){
+  const turn=call.turn
+  call.turn=null
+  turn?.abort()
+  turn?.allow()
+  cancelStream()
+  media.pause()
+  if(turn?.playing)rest()
+ }
+ function exit(message=''){
+  if(!call)return
+  const old=call
+  interrupt()
+  call=null
+  old.life.abort()
+  old.socket?.close()
+  old.mic?.getTracks().forEach(t=>t.stop())
+  old.node?.port.close()
+  old.input?.close().catch(()=>{})
+  document.body.classList.remove('inCall')
+  activate(old.take)
+  media.currentTime=old.time
+  words.value=old.draft
+  preview=old.preview
+  play.disabled=old.disabled
+  $('#stop').hidden=true
+  if(old.rig)$('#skeleton').click()
+  if(old.time&&!media.ended||preview)stopIdle()
+  refreshDirections()
+  paint()
+  notice(message||'Bereit',!!message)
+  state('off',message,!!message)
+  mic.focus({preventScroll:true})
+ }
+ function answer(session,input){
+  const turn=session.turn=new AbortController()
+  turn.release=new Promise(resolve=>turn.allow=resolve)
+  turn.input=input
+  const lines=dialogueLines(session.history,input,turn.signal)
+  turn.next=async()=>(await lines.next()).value
+  turn.fail=e=>{
+   if(session.turn===turn&&call===session){
+    exit(e instanceof TypeError?'Lokales Qwen nicht erreichbar. Ollama prüfen.':e.message)
+   }
+  }
+  turn.started=take=>{
+   turn.playing=true
+   state('talking')
+   const end=media.onended
+   media.onended=()=>{
+    if(call!==session||session.turn!==turn)return
+    end()
+    session.history.push({role:'user',content:input},{role:'assistant',content:take.text})
+    session.history=session.history.slice(-12)
+    session.turn=null
+    state('ready')
+   }
+  }
+  turn.next().then(first=>{
+   if(turn.signal.aborted)return
+   if(!first)throw Error('Keine gesprochene Antwort erhalten.')
+   return speakQwen(first.text,session.voice,true,null,first.original,session.style,undefined,turn)
+  }).catch(turn.fail)
+ }
+ function receive(session,msg){
+  if(call!==session)return
+  switch(msg.event){
+   case 'ready':
+    session.ready=true
+    state('ready','Ich höre zu')
+    break
+   case 'start':
+    // Wenn noch kein Ton lief, war es eine Denkpause mitten im Beitrag.
+    session.prefix=session.turn&&!session.turn.playing?session.turn.input+' ':''
+    interrupt()
+    state('hearing')
+    break
+   case 'resume':
+    interrupt()
+    state('hearing')
+    break
+   case 'draft':
+    answer(session,(session.prefix+msg.text).slice(-2000))
+    break
+   case 'empty':
+    interrupt()
+    state('ready')
+    break
+   case 'end':
+    if(session.turn){
+     state('thinking')
+     session.turn.allow()
+    }else state('ready')
+    break
+  }
+ }
+ async function enter(){
+  if(!navigator.mediaDevices?.getUserMedia){
+   state('off','Mikrofon braucht eine sichere lokale Browseradresse.',true)
+   return
+  }
+  stopAnalysis()
+  probeSequence++
+  cancelStream()
+  media.pause()
+  const session=call={take:active,time:media.currentTime,draft:words.value,preview,disabled:play.disabled,
+   voice:voiceSelect.value,style:voiceSelect.value==='piper'?$('#voiceStyle').value:'klar',
+   history:[],prefix:'',rig:layers.rig,life:new AbortController()}
+  if(session.rig)$('#skeleton').click()
+  document.body.classList.add('inCall')
+  state('loading','Mikrofon verbinden …')
+  rest()
+  try{
+   audioEngine??=new AudioContext()
+   const input=session.input=new AudioContext({sampleRate:16000})
+   const resumed=Promise.all([audioEngine.resume(),input.resume()])
+   const stream=await navigator.mediaDevices.getUserMedia({video:false,audio:{
+    channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
+   if(call!==session){stream.getTracks().forEach(t=>t.stop());return}
+   session.mic=stream
+   stream.getAudioTracks()[0].onended=()=>{if(call===session)exit('Mikrofon getrennt.')}
+   const socket=session.socket=new WebSocket('ws://127.0.0.1:8786/hoeren')
+   socket.onclose=e=>{
+    if(call===session)exit(e.code===1011?'Spracherkennung nicht verfügbar. Lokale Modelle prüfen.':
+     'Sprachdienst nicht erreichbar. Mundstuhl über die Startdatei öffnen.')
+   }
+   socket.onmessage=e=>receive(session,JSON.parse(e.data))
+   state('loading','Spracherkennung startet …')
+   const timeout=setTimeout(()=>{if(call===session&&!session.ready)exit('Spracherkennung antwortet nicht.')},45000)
+   session.life.signal.onabort=()=>clearTimeout(timeout)
+   if(session.voice==='piper')piperCall('',false,true,session.style==='hoch').catch(()=>{})
+   else prepareQwen()
+   localDialog([],session.life.signal).then(r=>r.body.cancel()).catch(()=>{})
+   const url=URL.createObjectURL(new Blob([micProcessor],{type:'text/javascript'}))
+   try{await Promise.all([input.audioWorklet.addModule(url),resumed])}finally{URL.revokeObjectURL(url)}
+   if(call!==session)return
+   const node=session.node=new AudioWorkletNode(input,'mouth-input')
+   node.port.onmessage=e=>{
+    if(call!==session||!session.ready||socket.readyState!==WebSocket.OPEN)return
+    if(socket.bufferedAmount>64000)return exit('Spracherkennung kommt nicht nach. Bitte erneut starten.')
+    socket.send(e.data)
+   }
+   input.createMediaStreamSource(stream).connect(node).connect(input.destination)
+  }catch(e){
+   if(call===session)exit(e.name==='NotAllowedError'?'Mikrofonzugriff blockiert. Im Browser für Mundstuhl zulassen.':
+    'Mikrofon konnte nicht starten. Eingabegerät prüfen.')
+  }
+ }
+ mic.onclick=()=>call?exit():enter()
+ mic.disabled=false
+ document.addEventListener('keydown',e=>{
+  if(!call)return
+  if(e.key==='Escape'){e.preventDefault();exit()}
+  if(e.target!==mic&&['Space','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault()
+  e.stopPropagation()
+ },true)
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)exit()})
+ window.addEventListener('pagehide',()=>exit())
 }

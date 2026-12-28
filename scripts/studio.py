@@ -376,11 +376,29 @@ def launch():
     raise SystemExit(f"Mundstuhl auf den Ports {PORTS} nicht erreichbar. Portbelegung prüfen.")
 
 
+def launch_listener():
+    """Eigenes CPU-Ohr auch für bereits geöffnete Studios derselben Version."""
+    python = Path(os.environ.get("MUNDSTUHL_OHR_PY") or
+                  ROOT.parent / "ACC Tauri/output/tts-hoertest/sopro/Scripts/python.exe")
+    if not python.is_file():
+        print("Spracherkennung fehlt. MUNDSTUHL_OHR_PY prüfen.", file=sys.stderr)
+        return
+    try:
+        with socket.create_connection(("127.0.0.1", 8786), timeout=.4):
+            return
+    except OSError:
+        pass
+    subprocess.Popen([python, "-I", ROOT / "scripts/freisprechen.py", "--log"],
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
+
+
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--serve"]:
         serve(int(sys.argv[2]))
     else:
         url = f"http://127.0.0.1:{launch()}"
+        launch_listener()
         print(url, flush=True)
         if "--open" in sys.argv:
             webbrowser.open(url + "/web/ghoul.html?live=1&sprechprobe=1")
