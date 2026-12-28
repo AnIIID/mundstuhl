@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict'
+const voice=process.env.MUNDSTUHL_DIALOG||'qwen:aiden'
+const base=process.env.MUNDSTUHL_URL||'http://127.0.0.1:8766/'
+export default async ({cdp,goto,eval:ev,sleep})=>{
+ await cdp('Page.addScriptToEvaluateOnNewDocument',{source:`
+  Object.defineProperty(window,'localStorage',{value:sessionStorage})
+  localStorage.setItem('mundstuhl.trialVoice',JSON.stringify('${voice}'))
+  window.errors=[]
+  window.addEventListener('error',e=>errors.push(e.message))
+  window.addEventListener('unhandledrejection',e=>errors.push(String(e.reason)))
+  navigator.mediaDevices.enumerateDevices=async()=>[]
+  navigator.mediaDevices.getUserMedia=async()=>new AudioContext().createMediaStreamDestination().stream
+  window.WebSocket=class{
+   constructor(){window.ws=this;setTimeout(()=>this.msg('ready'),100)}
+   msg(event,text){this.onmessage({data:JSON.stringify({event,text})})}
+   send(){}
+   close(){}
+  }
+  window.starts=[]
+  const start=AudioBufferSourceNode.prototype.start
+  AudioBufferSourceNode.prototype.start=function(at,skip=0,...rest){
+   if(this.context instanceof AudioContext)starts.push([at,at+(this.buffer.duration-skip)/this.playbackRate.value,this.context.currentTime])
+   return start.call(this,at,skip,...rest)
+  }
+  const connect=AudioNode.prototype.connect
+  AudioNode.prototype.connect=function(dest,...args){
+   if(this instanceof DynamicsCompressorNode&&dest===this.context.destination){
+    const mute=this.context.createGain()
+    mute.gain.value=0
+    mute.connect(dest)
+    return connect.call(this,mute)
+   }
+   return connect.call(this,dest,...args)
+  }`})
+ const wait=async (expr,ms=60000)=>{
+  const end=Date.now()+ms
+  do{
+   if(await ev('!!('+expr+')'))return
+   await sleep(45)
+  }while(Date.now()<end)
+  throw Error(expr+' '+JSON.stringify(await ev('[errors,$("#callStatus").textContent,active?.text,starts]')))
+ }
+ await goto(new URL('web/ghoul.html?live=1&sprechprobe=1',base).href)
+ await wait('!$("#microphone").disabled')
+ await ev(`
+ dialogueLines=async function*(){
+  for(const text of ['Klar, Glatthaut.','Im Bunker hatte ich eine zahme Ratte.','Die hat mir die Miete erhöht.'])
+   yield {text,original:'[spöttisch] '+text}
+ }
+ window.frames=[]
+ const draw=render
+ render=Object.assign(function(n,p,...args){
+  frames.push([performance.now(),p.yaw,p.pitch,p.roll,p.breath,media.currentTime,active.text])
+  return draw(n,p,...args)
+ },draw)
+ undefined`)
+ await cdp('Runtime.evaluate',{expression:"$('#microphone').click()",userGesture:true})
+ await wait('$("#microphone").dataset.state==="ready"')
+ await sleep(2400)
+ await ev("window.begin=performance.now();ws.msg('start');ws.msg('draft','Erzähl mal.');ws.msg('end')")
+ await wait('starts.length&&media.ended&&$("#microphone").dataset.state==="ready"')
+ await sleep(250)
+ const result=await ev(`(()=>{
+  const gaps=starts.slice(1).map(([at],i)=>Math.round(1000*(at-starts[i][1])))
+  const i=frames.findIndex(f=>f[0]>begin&&f[6])
+  const diff=frames.slice(i).map((f,j)=>[f[0]-frames[i+j-1][0],Math.hypot(...f.slice(1,4).map((v,k)=>(v-frames[i+j-1][k+1])*180/Math.PI)),Math.abs(f[4]-frames[i+j-1][4]),f[5]])
+  const max=(k,rows=diff)=>+Math.max(...rows.map(d=>d[k])).toFixed(3)
+  return {voice:active.voice.name,sections:active.sections.map(s=>s.timing),blocks:starts.length,gaps:gaps.filter(g=>g>1),
+   firstMs:Math.round(frames[i][0]-begin),startAngle:max(1,diff.slice(0,4)),startBreath:max(2,diff.slice(0,4)),
+   maxAngle:max(1),frameMs:max(0),over50:diff.filter(d=>d[0]>50).length,frames:diff.length,errors}
+ })()`)
+ await ev("$('#microphone').click()")
+ assert.deepEqual(result.errors,[])
+ assert.equal(result.sections.length,3)
+ return result
+}
