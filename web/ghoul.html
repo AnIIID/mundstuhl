@@ -298,6 +298,7 @@
     </select>
    </div>
    <label id="syncRow" class="toothChoice" hidden title="Wartet je Abschnitt auf die Lautzeiten. Ausschalten für den schnellen Direktstream mit geschätzten Zeiten."><input type="checkbox" id="wordSync" checked>Lippen am Ton ausrichten</label>
+   <small id="liveSyncHint">Im Gespräch startet Qwen mit geschätzten Lautzeiten. Der Abgleich kann die folgenden Laute noch korrigieren.</small>
    <div id="expressionRow" hidden>
     <label class="probeRow">Ausdruck
      <select id="expression">
@@ -521,9 +522,13 @@
  </aside>
 </main>
 <script>
+// Bereits laufende Studios leiten die Startadresse noch auf Diego um.
+// Direkte Archivlinks behalten ihre Bedeutung.
+if(location.search==='?aufnahme=DiegoGNM'&&performance.getEntriesByType('navigation')[0]?.redirectCount)
+ history.replaceState(null,'','?live=1&sprechprobe=1')
 const entry=new URLSearchParams(location.search)
-const studioMode=entry.size>0&&entry.get('live')!=='1'
-const probeMode=!studioMode&&(!entry.size||entry.get('sprechprobe')==='1')
+const studioMode=entry.get('live')!=='1'
+const probeMode=!studioMode&&entry.get('sprechprobe')==='1'
 if(probeMode)document.body.classList.add('probes')
 document.body.classList.toggle('conversation',!studioMode)
 document.write('<script src="../daten/'+(studioMode?'nora':'nora-live')+'.js"><\/script>')

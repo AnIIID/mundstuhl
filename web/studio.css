@@ -569,3 +569,6 @@ header button{white-space:nowrap}
  .probes #cast{max-width:calc(50vw - 33px);gap:5px}
  #cast span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 }
+
+#syncRow[hidden]+#liveSyncHint,#syncRow:not(:has(:checked))+#liveSyncHint,body:not(.probes) #liveSyncHint{display:none}
+#liveSyncHint{color:var(--muted);margin:0;line-height:1.35}

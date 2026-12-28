@@ -507,7 +507,8 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
   stream.signal.throwIfAborted()
   const spoken=form?.spoken??text
   const direct=audition||piper||!studioMode||spoken.length>500
-  const sync=!studioMode&&!piper&&$('#wordSync').checked
+  const align=!studioMode&&!piper&&$('#wordSync').checked
+  const sync=align&&!dialog
   const take={...liveTrack(spoken,{name:piper?'Piper · Thorsten':'Qwen · '+name}),text,form,originalText,scene,qwen:true,piper,sent,style}
   player=take.media=pcmPlayer(audioEngine,take.media.duration)
   if(!studioMode)take.sections=[]
@@ -548,6 +549,7 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
   for(let partIndex=0;partIndex<parts.length||dialog;partIndex++){
    if(partIndex===parts.length){
     const next=await dialog.next()
+    stream.signal.throwIfAborted()
     if(!next)break
     const more=style==='original'?germanSpeech(next.text,Infinity):await liveSpeech(next.text)
     stream.signal.throwIfAborted()
@@ -650,6 +652,26 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
     section.cues=[[length,'X']]
    }
    section.duration=length
+   if(align&&dialog&&section.timing==='pairs'&&length-elapsed>.20){
+    // Während des Gesprächs nie den ersten Ton auf CTC warten lassen.
+    // Bereits gezeigte Lautziele bleiben stehen. Nur den Rest korrigieren.
+    const all=await player.samples16k()
+    stream.signal.throwIfAborted()
+    const samples=all.subarray(Math.round(startTime*16000))
+    try{
+     const fitted=await alignSection(section,samples,AbortSignal.any([stream.signal,AbortSignal.timeout(600)]))
+     const shown=player.currentTime-startTime+.045
+     if(shown<length){
+      section.marks=fitted.marks.map((mark,i)=>{
+       const old=section.marks[i]
+       if(old[0]<=shown)return old
+       return [Math.max(shown,mark[0]),...mark.slice(1)]
+      })
+      section.cues=fitted.cues
+      section.timing=shown>0?'live-ctc':'ctc-ipa'
+     }
+    }catch{stream.signal.throwIfAborted()}
+   }
    if(sync){
     let fitted=section
     if(section.timing==='pairs'){

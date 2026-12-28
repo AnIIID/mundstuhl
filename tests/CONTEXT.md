@@ -2,6 +2,7 @@
 
 - ghoul-mesh.mjs prüft Büsten, Player und Wechsel zu Haut V2.
 - konversation.mjs wie bildrig.mjs mit lokalem Piper-Zeitmodell und GNM. MUNDSTUHL_ERIC=1 testet zusätzlich Qwen.
+- freisprechen.mjs nutzt ein Testmikrofon, lokale Modelle und MUNDSTUHL_DIALOG (piper oder qwen:aiden).
 
 - ghoul-haut-v2.mjs wie ghoul-dehnung.mjs starten. Prüft Layout, Kontakt, Kinn und Kanten.
 
@@ -11,7 +12,7 @@
 - ghoul-haut.mjs prüft Wangenregler und Nachbarspannung im Porträt und Relief. node tests/hautmechanik.mjs prüft den Hautzug, mit --clips auch den lokalen Ghoul-Export.
 
 - Mit browser-script --acc --new ausführen. tonnetz-test.mjs braucht _tools/pred-a.txt aus synchron.py.
-- transfer.mjs und ghoul.mjs brauchen MUNDSTUHL_URL des aktuellen Studios und --timeout 180000. Unter Windows absolute Testpfade als file:/// URL an browser-script übergeben.
+- transfer.mjs und ghoul.mjs brauchen MUNDSTUHL_URL des aktuellen Studios und --timeout 180000. Absolute Testpfade an browser-script übergeben.
 - live.mjs braucht eine lokale deutsche Stimme. Der Test trennt den Test-Tab nach dem Laden vom Netz und prüft Abschicken, Wechsel, Spulen und Fehlerfälle. MUNDSTUHL_URL wie bei ghoul.mjs setzen.
 - bewegung-video.mjs schreibt mit FFmpeg nach ergebnis/vergleich/. Für Lautprofile MUNDSTUHL_LIQUID=1 setzen.
 - bildrig.mjs mit --acc --new --front ausführen. Er leitet localStorage im Test-Tab auf sessionStorage um und prüft Kiefer, Lider, Anfasser, Persistenz und PNG-Reihenfolge.

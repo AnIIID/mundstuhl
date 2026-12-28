@@ -16,13 +16,13 @@
 - schaedel.js glättet bei 25 Hz. jawRotation dreht Kinn und Zahnanker um die 3D-Achse. Lippenspalt separat, Seitenspur optional, kein Vorschub.
 - DiegoGNM behält Ghul oder Vault. indexAt/timeAt für Bildzeiten. Konturwahl ändert nur den Spalt. Kein Lernclip.
 - live.js teilt Texte. Systemstimmen melden Wortzeiten. Sprünge zum Wortanfang.
-- Qwen bündelt Sätze und kürzt Vorlauf. Live je Abschnitt CTC vor Wiedergabe. Direktstream und Rückfall schätzen per Lautpaaren und Pausen.
+- Sprechproben mit Qwen nutzen CTC vor Wiedergabe. Direktstream schätzt per Lautpaaren und Pausen.
 - spur.js zeigt IPA für kuratierte Paare. germanSpeech normalisiert Zahlen vor Satzzeichen. CTC expandiert ß zu ss, Live nicht.
 - Halskette am Brustkorb. torsoPose folgt Medienzeit. Haut und Körperplatte teilen Versatz. PNG-Platten als 4∶5-Vollbilder, Kopf und Vorderhaar mit Alpha.
 - Rig-Punkte je Figur in Porträtpixeln. Entweder parent (Punktindex) oder dock (feste Griff-ID). Augenuhr nur außerhalb der Wiedergabe.
 - Anzeige und Treffer teilen Griffe, beide Lippenkanten einen. dx/dy in Ruhe und offen in Porträtpixeln. Halsachse dreht, Schultern folgen Brustkorb.
 
-- Einstieg DiegoGNM. /align bis 500 Zeichen und 90 s pro Anfrage. Piper liefert Lautdauern.
+- Einstieg Sprechproben. Mikrofon in sprechprobe.js. Im Dialog korrigiert Qwen nur künftige Laute. /align bis 500 Zeichen und 90 s.
 - Blickziel per Klick mit lokalem Tracker. Ohne Kamera Blick nach vorn. Verdeckter Tab beendet Stream.
 - Porträt und Relief teilen Knoten. Kamera nach Rig-Korrekturen. Ohrseiten = Bildseiten. Zoom und Projektion zurückrechnen.
 - Freie Anker mit u/v im Modellraum. Im Relief sichtbares Dreieck zurückprojizieren. dx/dy in Porträtpixeln.

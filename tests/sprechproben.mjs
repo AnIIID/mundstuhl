@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
-import {readFileSync,writeFileSync} from 'node:fs'
+import {readFileSync,writeFileSync as save} from 'node:fs'
+
+const writeFileSync=process.env.MUNDSTUHL_NUR_PRUEFEN==='1'?()=>{}:save
 
 export default async ({cdp,goto,eval:ev,sleep,click} )=>{
  const base=process.env.MUNDSTUHL_URL||'http://127.0.0.1:8775/'

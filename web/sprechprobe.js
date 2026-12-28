@@ -102,10 +102,10 @@ function setupProbes(){
  label.htmlFor='voice'
  label.textContent='Neu sprechen mit'
  $('#speaker').prepend(label)
- $('#zoom').click()
+ if(new URLSearchParams(location.search).has('stelle'))$('#zoom').click()
  const example=$('#example'),style=$('#voiceStyle'),hint=$('#archiveHint')
  // Eingabe, Stimme und Aktion auch auf kleinen Bildschirmen zusammenhalten.
- $('#syncRow').after(style.closest('.probeRow'),$('#writing'),words,$('#directionPanel'),$('#sendRow'),$('#speechLab'))
+ $('#liveSyncHint').after(style.closest('.probeRow'),$('#writing'),words,$('#directionPanel'),$('#sendRow'),$('#speechLab'))
  const group=document.createElement('optgroup')
  group.label='Projektaufnahmen'
  for(const [key,title] of Object.entries(examples))group.append(new Option(title,key))
@@ -368,12 +368,20 @@ async function* dialogueLines(history,input,signal){
  const acting=sceneEnabled()
  const prompt=role+' Du sprichst direkt mit deinem Gegenüber auf Deutsch. Antworte konkret auf das Gesagte. '+
   'Gib ein JSON-Array mit ein bis zwei kurzen Sätzen zurück, ein Objekt pro Satz. Erster Satz höchstens sechs Wörter. '+
+  'Antworte wie ein guter Gesprächspartner in natürlichem Deutsch. Bei einfachen Fragen reicht ein klarer Satz. '+
+  'Erfinde keine Motive meines Gegenübers und wechsle das Thema nicht. Die Stimmung ist normalerweise ruhig oder interessiert. '+
   'In "satz" steht ausschließlich dein gesprochener deutscher Satz, ohne Markdown oder Regieanweisung. /no_think'
  const properties={}
  if(acting)properties.mimik={type:'string',enum:['ruhig',...Object.values(actingProfiles).map(p=>p.name.toLowerCase())]}
  properties.satz={type:'string'}
  const format={type:'array',minItems:1,maxItems:2,items:{type:'object',properties,required:Object.keys(properties),additionalProperties:false}}
- const messages=[{role:'system',content:prompt},...history,{role:'user',content:input}]
+ const example=(satz,mimik='ruhig')=>JSON.stringify([{satz,...(acting?{mimik}:{})}])
+ const messages=[{role:'system',content:prompt},
+  {role:'user',content:'Kannst du mich hören?'},
+  {role:'assistant',content:example('Ja, laut und deutlich.')},
+  {role:'user',content:'Was machst du da draußen?'},
+  {role:'assistant',content:example('Ich suche Wasser. Hast du welches übrig?','interessiert')},
+  ...history,{role:'user',content:input+' /no_think'}]
  const response=await localDialog(messages,signal,format)
  const reader=response.body.pipeThrough(new TextDecoderStream()).getReader()
  let pending='',json='',sent=0
@@ -460,6 +468,8 @@ function setupConversation(){
   refreshDirections()
   paint()
   notice(message||'Bereit',!!message)
+  if(!message)$('#voiceHint').textContent=old.hint
+  $('#archiveHint').textContent=old.archive
   state('off',message,!!message)
   mic.focus({preventScroll:true})
  }
@@ -471,7 +481,7 @@ function setupConversation(){
   turn.next=async()=>(await lines.next()).value
   turn.fail=e=>{
    if(session.turn===turn&&call===session){
-    exit(e instanceof TypeError?'Lokales Qwen nicht erreichbar. Ollama prüfen.':e.message)
+    exit(e instanceof TypeError?'Lokales Qwen nicht erreichbar. Ollama prüfen.':e.message||'Stimme konnte nicht starten.')
    }
   }
   turn.started=take=>{
@@ -498,6 +508,8 @@ function setupConversation(){
   switch(msg.event){
    case 'ready':
     session.ready=true
+    for(const frame of session.lead)session.socket.send(frame)
+    session.lead.length=0
     state('ready','Ich höre zu')
     break
    case 'start':
@@ -510,9 +522,16 @@ function setupConversation(){
     interrupt()
     state('hearing')
     break
-   case 'draft':
-    answer(session,(session.prefix+msg.text).slice(-2000))
+   case 'partial':
+   case 'draft':{
+    // Die letzte bestätigte Fassung entscheidet. Bei einer Korrektur
+    // verfallen sowohl die vorläufige Antwort als auch ihr Ton.
+    const input=(session.prefix+msg.text).slice(-2000)
+    if(session.turn?.input===input)break
+    if(session.turn)interrupt()
+    if(msg.event==='draft'||/[!?]$/.test(input))answer(session,input)
     break
+   }
    case 'empty':
     interrupt()
     state('ready')
@@ -536,7 +555,8 @@ function setupConversation(){
   media.pause()
   const session=call={take:active,time:media.currentTime,draft:words.value,preview,disabled:play.disabled,
    voice:voiceSelect.value,style:voiceSelect.value==='piper'?$('#voiceStyle').value:'klar',
-   history:[],prefix:'',rig:layers.rig,life:new AbortController()}
+   history:[],prefix:'',rig:layers.rig,hint:$('#voiceHint').textContent,life:new AbortController(),
+   archive:$('#archiveHint').textContent,lead:[]}
   if(session.rig)$('#skeleton').click()
   document.body.classList.add('inCall')
   state('loading','Mikrofon verbinden …')
@@ -544,7 +564,7 @@ function setupConversation(){
   try{
    audioEngine??=new AudioContext()
    const input=session.input=new AudioContext({sampleRate:16000})
-   const resumed=Promise.all([audioEngine.resume(),input.resume()])
+   const resumed=Promise.all([audioEngine.resume(),input.resume()]).catch(()=>false)
    const stream=await navigator.mediaDevices.getUserMedia({video:false,audio:{
     channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
    if(call!==session){stream.getTracks().forEach(t=>t.stop());return}
@@ -563,12 +583,22 @@ function setupConversation(){
    else prepareQwen()
    localDialog([],session.life.signal).then(r=>r.body.cancel()).catch(()=>{})
    const url=URL.createObjectURL(new Blob([micProcessor],{type:'text/javascript'}))
-   try{await Promise.all([input.audioWorklet.addModule(url),resumed])}finally{URL.revokeObjectURL(url)}
+   try{
+    await input.audioWorklet.addModule(url)
+    if(!await resumed)throw Error('Audiostart fehlgeschlagen')
+   }finally{URL.revokeObjectURL(url)}
    if(call!==session)return
    const node=session.node=new AudioWorkletNode(input,'mouth-input')
    node.port.onmessage=e=>{
-    if(call!==session||!session.ready||socket.readyState!==WebSocket.OPEN)return
-    if(socket.bufferedAmount>64000)return exit('Spracherkennung kommt nicht nach. Bitte erneut starten.')
+    if(call!==session)return
+    // Beim ersten Laden von Parakeet den Anfang der Frage behalten.
+    if(!session.ready){
+     if(session.lead.length>=625)return exit('Spracherkennung lädt zu lange. Bitte erneut starten.')
+     session.lead.push(e.data)
+     return
+    }
+    if(socket.readyState!==WebSocket.OPEN)return
+    if(socket.bufferedAmount>768000)return exit('Spracherkennung kommt nicht nach. Bitte erneut starten.')
     socket.send(e.data)
    }
    input.createMediaStreamSource(stream).connect(node).connect(input.destination)

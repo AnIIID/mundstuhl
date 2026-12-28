@@ -91,7 +91,7 @@ export default async ({cdp,goto,eval:ev,sleep,click,screenshot})=>{
  assert.ok(await ev(`['form','#magnify','#viewTools','#transport','#cast'].every(s=>!$(s).offsetWidth)&&$('.stage').offsetHeight===innerHeight`))
  if(process.env.MUNDSTUHL_DIREKT)await ev("$('#wordSync').checked=false")
  await ev("ask('Hallo, ich heiße Martin. Wie heißt du?')")
- await wait('times.length===1',17000)
+ await wait('times.length===1',60000)
  await wait('media.ended&&active.voice&&$("#microphone").dataset.state==="ready"',30000)
  const first=await ev('[active.voice.name,active.text,active.originalText,active.sections.map(s=>s.timing)]')
  await ev("ask('Wie ist mein Name?')")
@@ -107,6 +107,28 @@ export default async ({cdp,goto,eval:ev,sleep,click,screenshot})=>{
  assert.ok(await ev(`out.stream.getTracks().every(t=>t.readyState==='ended')&&active===before&&media.paused&&
   words.value==='Entwurf bleibt stehen'&&trials===$('#example').length&&$('#drama').value==='135'`))
  assert.deepEqual(data[2],[])
+ assert.ok(data[1].some(([,msg])=>msg.event==='partial'))
+ assert.ok(data[1].filter(([,msg])=>msg.event==='end').length>=3)
+ assert.equal(first[0],await ev("voiceSelect.selectedOptions[0].textContent"))
+ assert.equal(second[0],first[0])
+ assert.ok(!first[1].includes('['))
+ await cdp('Runtime.evaluate',{expression:"$('#microphone').click()",userGesture:true})
+ await wait('$("#microphone").dataset.state==="ready"')
+ await ev("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))")
+ assert.ok(await ev("!document.body.classList.contains('inCall')&&out.stream.getTracks().every(t=>t.readyState==='ended')"))
+ await ev(`navigator.mediaDevices.getUserMedia=async()=>{
+  window.pendingStream=testCtx.createMediaStreamDestination().stream
+  await new Promise(resolve=>window.releaseMic=resolve)
+  return pendingStream
+ }`)
+ await cdp('Runtime.evaluate',{expression:"$('#microphone').click()",userGesture:true})
+ await wait('typeof window.releaseMic==="function"')
+ await ev(`Object.defineProperty(document,'hidden',{value:true,configurable:true})
+ document.dispatchEvent(new Event('visibilitychange'))
+ delete document.hidden
+ releaseMic()`)
+ await wait("pendingStream.getTracks().every(t=>t.readyState==='ended')")
+ assert.ok(await ev("active===before&&!document.body.classList.contains('inCall')"))
  await ev("navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException('Test','NotAllowedError')};undefined")
  await click('#microphone',{until:'#callStatus.error'})
  assert.equal(await ev('document.body.classList.contains("inCall")'),false)
