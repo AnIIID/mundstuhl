@@ -15,7 +15,7 @@ const figures={
   ears:[369,735,488],
   // Schmalere, etwas hellere Zähne in einem kleineren Kiefer.
   teeth:{size:[.86,.94,.62,.93],tint:[.83,.70,.51]},
-  hems:[905,872],
+  overall:true,
   strands:{dark:[.40,.105,.035],light:[.93,.36,.13]},
   hair:{center:[565,408],root:[214,262],reach:.40,stiff:.86,length:[34,82],
    count:74,from:-3.62,to:.48,fringe:[[505,205,548,262],[560,180,585,240]]},

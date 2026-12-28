@@ -233,7 +233,8 @@ async function createHead(canvas,overlay){
  uniform float chinDelta;
  uniform vec2 neckMotion;
  uniform vec4 shoulderL,shoulderR;
- uniform bool leather;
+ uniform bool leather,overall;
+ uniform vec4 chest;
  uniform int plateCount;
  uniform bool nora,vault,ghoulEyes;
  // Figuren mit eigenen Ebenen. placed: Versatz und Maßstab vom Rig ins Bild.
@@ -608,16 +609,43 @@ async function createHead(canvas,overlay){
  }
  // Kulisse steht, der Körper folgt Atmung und Schultern, der Kopf liegt mit
  // eigener Deckung darüber. Kein Bildteil wird über eine Kante gezogen.
+ // Overall in Porträtpixeln. Vom Kragen über den Reißverschluss
+ // bis zu den Taschen kippt der Stoff um eine gemeinsame Achse.
+ vec2 suitUV(vec2 pixel){
+  vec2 p=pixel-chest.xy;
+  float x=p.x-574.;
+  float d=abs(x);
+  if(leather){
+   p=unturn(p,vec2(574.,932.),chest.w/455.);
+   float side=sign(x);
+   vec4 joint=x<0.?shoulderL:shoulderR;
+   // Die 13 sitzt auf einer zusammenhängenden Stoffbahn.
+   float printArea=smoothstep(1010.,1110.,p.y)*smoothstep(80.,178.,x)*(1.-smoothstep(365.,460.,x));
+   float shoulder=mix(smoothstep(138.,432.,d),.40,printArea);
+   float sleeve=(1.-printArea)*smoothstep(328.,463.,d+.10*(p.y-1040.));
+   float fall=smoothstep(930.,1402.,p.y);
+   // Der Flicken folgt dem Ärmel, der Aufdruck der Brust.
+   vec2 drag=joint.xy*placed.z-chest.xy-vec2(side*chest.z,side*chest.w-1.5*chest.z);
+   p-=shoulder*vec2(side*.69,-.55)*chest.z*(1.-.52*mix(fall,.55,printArea));
+   p-=sleeve*clamp(drag,vec2(-2.),vec2(2.))*(.26+.54*fall);
+   // Die beiden Kragenspitzen sind unterschiedlich lang.
+   vec2 tip=x<0.?vec2(294.,1085.):vec2(854.,1037.);
+   float flap=1.-smoothstep(15.,162.,length(p-tip));
+   p-=flap*vec2(.24*side,.72)*clamp(joint.w*51.,-1.4,1.4);
+  }
+  float neck=(1.-smoothstep(758.,935.,p.y))*(1.-smoothstep(125.,182.,abs(p.x-555.)));
+  return p-neck*neckMotion*placed.z;
+ }
  vec3 figure(vec2 pixel,vec2 size){
   vec2 rigPixel=(pixel-placed.xy)/placed.z;
   vec2 screen=rigPixel-bodyOffset/placed.z;
   float light=0.;
-  if(leather&&rigPixel.y>530.)screen=garment(rigPixel,screen,light);
+  if(!overall&&leather&&rigPixel.y>530.)screen=garment(rigPixel,screen,light);
   float neck=(1.-smoothstep(655.,800.,screen.y))*(1.-smoothstep(104.,150.,abs(screen.x-561.)));
   // Der Strick gibt dem Kinn nur teilweise nach.
   if(bodyFront)neck=.85*(1.-smoothstep(700.,815.,screen.y))*(1.-smoothstep(195.,235.,abs(screen.x-561.)));
   screen-=neck*neckMotion;
-  vec4 body=portraitSample(bodyPlate,screen/size);
+  vec4 body=overall?texture(bodyPlate,suitUV(pixel)/size):portraitSample(bodyPlate,screen/size);
   body.rgb*=1.+light*(.42+body.r);
   vec4 head=skinAt(size);
   vec3 scene=texture(fringe,pixel/size).rgb;
@@ -782,7 +810,7 @@ async function createHead(canvas,overlay){
  noraBase.src=noraProfile.portrait
  await noraBase.decode()
  const portraitTexture=texture(noraBase)
- const uniforms=Object.fromEntries(['shoulderL','shoulderR','leather','apertureDelta','forehead','fixedTeeth','upperRow','lowerRow','vault','inspect','showStrain','showBinding','jawSide','gaze','eyeLeft','eyeRight','lids','chinDelta','neckMotion','nora','bodyPlate','fringe','plateCount','photoPose','layered','bodyFront','globeShape','lidShape','lidPores','placed','strandDark','strandLight','enamelTint','irisAt','dental','hems','upperShift'].map(name=>[name,gl.getUniformLocation(program,name)]))
+ const uniforms=Object.fromEntries(['shoulderL','shoulderR','leather','overall','chest','apertureDelta','forehead','fixedTeeth','upperRow','lowerRow','vault','inspect','showStrain','showBinding','jawSide','gaze','eyeLeft','eyeRight','lids','chinDelta','neckMotion','nora','bodyPlate','fringe','plateCount','photoPose','layered','bodyFront','globeShape','lidShape','lidPores','placed','strandDark','strandLight','enamelTint','irisAt','dental','hems','upperShift'].map(name=>[name,gl.getUniformLocation(program,name)]))
  gl.uniform1i(uniforms.bodyPlate,1)
  gl.uniform1i(uniforms.fringe,2)
  // Körper, Kopf und Kulisse einer Figur. Netz und Haare erst beim ersten Laden.
@@ -1246,6 +1274,11 @@ async function createHead(canvas,overlay){
   const bones=isNora?null:rig
   render.bones=bones
   gl.uniform1i(uniforms.leather,!!p.leather)
+  gl.uniform1i(uniforms.overall,!!fig?.overall)
+  if(fig?.overall){
+   const {dx,dy,widen,tilt}=rig.torso
+   gl.uniform4f(uniforms.chest,dx*k,dy*k,widen*k,tilt*k)
+  }
   if(p.leather){
    gl.uniform4fv(uniforms.shoulderL,p.leather[0])
    gl.uniform4fv(uniforms.shoulderR,p.leather[1])

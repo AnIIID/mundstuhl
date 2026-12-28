@@ -90,6 +90,7 @@ function selectAvatar(value,vault=false,female=false,figure=null){
  if(value&&meshActive)$('#meshToggle').click()
  $('#meshToggle').disabled=value
  avatarIndex=next
+ $('#garmentLabel').textContent=next===3?'Overall':next===4?'Pullover':'Lederjacke'
  $('#expressionRow').hidden=studioMode||!isActor()
  refreshDirections()
  isNora=value
