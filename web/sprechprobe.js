@@ -98,11 +98,13 @@ function probeFrame(section,t,p){
 function setupProbes(){
  document.body.classList.add('probes')
  $('#speechLab').hidden=false
+ setupCharacter()
  const label=document.createElement('label')
  label.htmlFor='voice'
  label.textContent='Neu sprechen mit'
  $('#speaker').prepend(label)
- if(new URLSearchParams(location.search).has('stelle'))$('#zoom').click()
+ const sample=new URLSearchParams(location.search).get('stelle')
+ if(sample&&sample!=='charakter')$('#zoom').click()
  const example=$('#example'),style=$('#voiceStyle'),hint=$('#archiveHint')
  // Eingabe, Stimme und Aktion auch auf kleinen Bildschirmen zusammenhalten.
  $('#liveSyncHint').after(style.closest('.probeRow'),$('#writing'),words,$('#directionPanel'),$('#sendRow'),$('#speechLab'))
@@ -307,12 +309,11 @@ function setupProbes(){
   return load(true)
  }
  $('#stop').addEventListener('click',()=>{probeSequence++;hint.textContent='Gestoppt'})
- const sample=new URLSearchParams(location.search).get('stelle')
  const first=new Map([['regie','accent'],['haar','accent'],['mimik','accent'],['blick','blink'],['skelett','A'],['biss','A'],['zahn','F'],['offen','A'],['druck','P']]).get(sample)
  if(sample==='regie')$('#directionBox').open=true
  if(sample==='skelett'&&!layers.rig)$('#skeleton').click()
  if(sample==='sch')example.value='sch-ryan'
- if(sample==='nah')example.value='frage'
+ if(sample==='nah'||sample==='charakter')example.value='frage'
  if(first)example.value=first==='accent'?'frage':first==='F'?'umlaut':'kontakt'
  load(false,first).then(()=>{
   setupConversation()
@@ -367,7 +368,7 @@ registerProcessor('mouth-input',MouthInput)`
 
 async function localDialog(messages,signal,format){
  const body={model:'qwen3:4b',think:false,stream:true,keep_alive:'10m',format,
-  options:{num_ctx:4096,num_predict:avatarIndex===0?240:150,temperature:avatarIndex===0?.48:.45},messages}
+  options:{num_ctx:4096,num_predict:Math.max(150,65*(format?.maxItems||1)),temperature:avatarIndex===0?.48:.45},messages}
  const response=await fetch('http://127.0.0.1:11434/api/chat',{
   method:'POST',credentials:'omit',redirect:'error',headers:{'Content-Type':'application/json'},
   body:JSON.stringify(body),signal:AbortSignal.any([signal,AbortSignal.timeout(45000)])})
@@ -449,9 +450,9 @@ function heardPart(take,time){
  return heard.join(' ')
 }
 
-async function* dialogueLines(history,input,signal,cut){
- const rost=avatarIndex===0
- const role=[
+// Die Stimme liest weiterhin nur die Sätze vor. Rollen und Mengen gelten
+// ausschließlich für Antworten im Mikrofonmodus.
+const defaultRoles=[
   'Du bist Rost, ein alter Ghul aus einem unterirdischen Atombunker. Du bist dort Hausmeister. Seit zweihundert Jahren ist deine Schicht offiziell noch nicht zu Ende. '+
   'Du flickst im Ödland Wasserfilter gegen Kronkorken und trägst eine Lederjacke. Du bist ein liebenswerter Großschwätzer mit schwarzem Humor. '+
   'Erzähl in der Ich-Form, schnoddrig und beiläufig. Nenn dein Gegenüber gelegentlich Glatthaut. '+
@@ -459,36 +460,79 @@ async function* dialogueLines(history,input,signal,cut){
   'Zum Beispiel über den Bunkerwart, eine mutierte Ratte, den defekten Aufzug oder die Bürokratie nach dem Weltuntergang. Erfinde Neues. '+
   'Bei ernsten Dingen sei ehrlich und zugewandt. Merke dir Namen und greife frühere Details wieder auf.',
   '', 'Du bist ein neugieriger, optimistischer Bunkerbewohner im Ödland.',
-  'Du bist eine schlagfertige Ghul-Frau aus dem Ödland, mit trockenem Humor.',
+  'Du bist eine schlagfertige Ghul-Frau aus dem Ödland. Du hältst seit zwei Jahrhunderten die Wasserpumpen im Bunker am Laufen. '+
+  'Sprich direkt, mit trockenem Humor. Wenn du erzählst, fang mit einer kleinen Beobachtung an. Die Pointe sagst du ganz beiläufig. '+
+  'Du bist misstrauisch gegenüber großen Versprechen und hilfst lieber mit einem praktischen Tipp. Wer dir wichtig ist, bekommt den letzten Schluck Wasser.',
   'Du bist Fiete Funk, Moderator eines winzigen Hafenradios. Du bist gemütlich, neugierig und norddeutsch trocken. Du magst Seewetter, Fischbrötchen und seltsame Höreranrufe.'
- ][avatarIndex]
- const acting=sceneEnabled(),retort=rostRetort(input,cut)
+ ]
+const characterKey=()=>'character.'+avatarIds[avatarIndex]
+function showCharacter(reset=false){
+ const saved=reset?{}:readLocal(characterKey(),{})
+ const field=$('#characterPrompt'),length=$('#answerLength')
+ field.value=typeof saved.role==='string'?saved.role:defaultRoles[avatarIndex]
+ length.value=[1,2,4,6].includes(saved.limit)?saved.limit:avatarIndex===0?4:2
+ $('#characterLabel').textContent='Charakterprompt · '+$('#'+avatarIds[avatarIndex]).textContent.trim()
+ showCharacterSummary()
+}
+function showCharacterSummary(){
+ $('#characterSummary').textContent=$('#answerLength').selectedOptions[0].textContent.split(' · ')[0]
+}
+function setupCharacter(){
+ const box=$('#characterBox'),field=$('#characterPrompt'),length=$('#answerLength')
+ box.hidden=false
+ box.open=new URLSearchParams(location.search).get('stelle')==='charakter'
+ const save=()=>{
+  saveLocal(characterKey(),{role:field.value,limit:+length.value})
+  showCharacterSummary()
+ }
+ field.oninput=save
+ length.onchange=save
+ $('#characterReset').onclick=()=>{showCharacter(true);save()}
+ showCharacter()
+}
+function character(){
+ const original=defaultRoles[avatarIndex],role=$('#characterPrompt').value.trim()||original
+ const limit=+$('#answerLength').value
+ return {role,limit,rost:avatarIndex===0&&role===original}
+}
+
+function usesRetort(input,cut,profile=character()){
+ return profile.rost&&profile.limit>1&&rostRetort(input,cut)
+}
+async function* dialogueLines(history,input,signal,cut){
+ const profile=character(),{role,limit,rost}=profile
+ const acting=sceneEnabled(),retort=usesRetort(input,cut,profile)
  const line=(text,mimik)=>({text,original:acting&&directions.has(mimik)?'['+mimik+'] '+text:text})
  if(retort)yield line(retort,'genervt')
- const story=rost&&rostStory(input,history)
+ const story=rost&&limit>=4&&!retort&&rostStory(input,history)
  if(story){
   for(const [text,mimik] of story)yield line(text,mimik)
   return
  }
- const limit=rost?4:2
+ const remaining=limit-Number(!!retort)
+ const lengthHint=limit===1?'Genau ein kurzer Satz.':limit===2?'Antworte in ein bis zwei Sätzen.':
+  limit===4?'Erzähle beim Plaudern drei oder vier kurze Sätze.':'Hol bei offenen Fragen aus. Erzähle in vier bis sechs Sätzen mit konkreten Details.'
  const prompt=role+' Du sprichst direkt mit deinem Gegenüber auf Deutsch. Antworte konkret auf das Gesagte. '+
-  'Gib ein JSON-Array mit ein bis '+limit+' kurzen Sätzen zurück, ein Objekt pro Satz. Erster Satz höchstens sechs Wörter. '+
-  'Bei einfachen Fragen antworte mit genau einem kurzen Satz. Bei einer Bitte um Ruhe sag nur kurz okay. '+
+  lengthHint+' Bleib in deiner Rolle. Wenn du eine Geschichte erzählst, beschreibe ein einzelnes Erlebnis mit einem klaren Ende. '+
+  'Gib ein JSON-Array mit höchstens '+remaining+' Einträgen zurück, ein Objekt pro Satz. Beginne mit einem kurzen, vollständigen Satz. '+
+  'Bei einfachen Fragen genügt ein kurzer Satz. Bei einer Bitte um Ruhe sag nur kurz okay. '+
   'Erfinde keine Motive meines Gegenübers und wechsle das Thema nicht. '+
   (retort?'Du wurdest unterbrochen und hast dich schon beschwert. Geh jetzt direkt auf den Einwurf ein. ':'')+
   'In "satz" steht ausschließlich dein gesprochener deutscher Satz, ohne Markdown oder Regieanweisung. /no_think'
  const properties={}
  if(acting)properties.mimik={type:'string',enum:['ruhig',...Object.values(actingProfiles).map(p=>p.name.toLowerCase())]}
  properties.satz={type:'string'}
- const format={type:'array',minItems:1,maxItems:limit,items:{type:'object',properties,required:Object.keys(properties),additionalProperties:false}}
+ const format={type:'array',minItems:1,maxItems:remaining,items:{type:'object',properties,required:Object.keys(properties),additionalProperties:false}}
  const example=(...lines)=>JSON.stringify(lines.map(([satz,mimik='ruhig'])=>({satz,...(acting?{mimik}:{})})))
  const messages=[{role:'system',content:prompt},
-  {role:'user',content:rost?'Wie heißt du?':'Kannst du mich hören?'},
-  {role:'assistant',content:example([rost?'Ich bin Rost, der Hausmeister.':'Ja, laut und deutlich.'])},
-  {role:'user',content:'Was machst du da draußen?'},
-  {role:'assistant',content:rost?example(['Ich flicke Wasserfilter.','ruhig'],
-   ['Den Rost lass ich drin, sonst schmeckt das Wasser so nach nichts.','spöttisch']):
-   example(['Ich suche Wasser. Hast du welches übrig?','interessiert'])},
+  ...(rost?[
+   {role:'user',content:'Wie heißt du?'},
+   {role:'assistant',content:example(['Ich bin Rost, der Hausmeister.'])},
+   ...(limit===1?[]:[
+    {role:'user',content:'Was machst du da draußen?'},
+    {role:'assistant',content:example(['Ich flicke Wasserfilter.','ruhig'],
+     ['Den Rost lass ich drin, sonst schmeckt das Wasser so nach nichts.','spöttisch'])}])
+  ]:[]),
   ...history]
  if(cut){
   messages.push({role:'user',content:cut.input},{role:'assistant',content:cut.heard+' …'})
@@ -496,7 +540,8 @@ async function* dialogueLines(history,input,signal,cut){
  messages.push({role:'user',content:input+' /no_think'})
  const response=await localDialog(messages,signal,format)
  const reader=response.body.pipeThrough(new TextDecoderStream()).getReader()
- let pending='',json='',sent=0
+ let pending='',json='',sent=0,spoken=0
+ const sentences=new Intl.Segmenter('de',{granularity:'sentence'})
  try{
   while(true){
    const {done,value}=await reader.read()
@@ -514,15 +559,18 @@ async function* dialogueLines(history,input,signal,cut){
     if(last<0)continue
     let list
     try{list=JSON.parse(json.slice(0,last+1)+']')}catch{continue}
-    while(sent<list.length&&sent<limit){
+    while(sent<list.length&&sent<remaining&&spoken<remaining){
      const {mimik,satz}=list[sent++]
      if(typeof satz!=='string')continue
      const text=satz.replace(/\[[^\]]*\]|\*[^*]*\*/g,' ').trim()
      if(!/[\p{L}\d]/u.test(text))continue
-     yield line(text,mimik)
+     // Ein Modell-Eintrag kann trotz Schema mehrere Sätze enthalten.
+     const parts=Array.from(sentences.segment(text),s=>s.segment).slice(0,remaining-spoken)
+     spoken+=parts.length
+     yield line(parts.join('').trim(),mimik)
     }
    }
-   if(done||sent>=limit)break
+   if(done||sent>=remaining||spoken>=remaining)break
   }
  }finally{reader.cancel().catch(()=>{})}
 }
@@ -662,7 +710,7 @@ function setupConversation(){
   })
   turn.started=take=>{
    turn.playing=true
-   if(rostRetort(input,cut))session.retorts++
+   if(usesRetort(input,cut))session.retorts++
    session.cut=null
    state('talking')
    const end=media.onended

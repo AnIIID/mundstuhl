@@ -115,6 +115,7 @@ function selectAvatar(value,vault=false,female=false,figure=null){
  $('.stage').setAttribute('aria-label',name)
  $('.subtitle').textContent=value?'Archiv · Nora':name
  if(probeMode){
+  if(changed)showCharacter()
   $('#cast span').textContent=name
   $('#cast img').src=$('#'+avatarIds[next]+' img').src
  }
