@@ -81,7 +81,10 @@ function breathTrack(){
 }
 // Die Audiouhr steht bei einem leeren Puffer still. Alle Blöcke bleiben für
 // Spulen und Stimmenvergleiche verfügbar, ohne nochmals die GPU zu benutzen.
-function pcmPlayer(ctx,estimate){
+function pcmPlayer(ctx,estimate,conversation=false){
+ // Ein abrupter Stopp mitten in einer Wellenform kann knacken.
+ // Nur die abgebrochene Stimme ausblenden, ohne den gemeinsamen Bus zu dämpfen.
+ let output
  const lungs=breathTrack()
  const blocks=[],sources=new Set()
  let detector
@@ -92,7 +95,7 @@ function pcmPlayer(ctx,estimate){
   const src=ctx.createBufferSource()
   src.buffer=block.buffer
   src.playbackRate.value=rate
-  src.connect(voiceBus(ctx))
+  src.connect(output)
   sources.add(src)
   const when=origin+(block.at+skip-position)/rate
   src.start(when,skip)
@@ -144,7 +147,12 @@ function pcmPlayer(ctx,estimate){
    if(!playing)return
    position=this.currentTime
    playing=false
-   for(const src of sources)src.stop()
+   const stop=ctx.currentTime+(conversation?.012:0)
+   if(conversation&&sources.size){
+    output.gain.setValueAtTime(1,ctx.currentTime)
+    output.gain.linearRampToValueAtTime(0,stop)
+   }
+   for(const src of sources)src.stop(stop)
    sources.clear()
    this.onpause?.()
   },
@@ -153,6 +161,12 @@ function pcmPlayer(ctx,estimate){
    if(ctx.state!=='running')await ctx.resume()
    if(this.ended)position=0
    playing=true
+   output=voiceBus(ctx)
+   if(conversation){
+    const channel=ctx.createGain()
+    channel.connect(output)
+    output=channel
+   }
    origin=ctx.currentTime+.018
    for(const b of blocks)schedule(b)
    this.onplay?.()
@@ -202,14 +216,15 @@ function pcmPlayer(ctx,estimate){
    target.section()
    for(const {buffer} of blocks)target.addBuffer(buffer.getChannelData(0),buffer.sampleRate,true)
   },
-  async samples16k(){
+  async samples16k(from=0){
    // Exakt dieselben Blöcke und derselbe gekürzte Vorlauf wie bei play().
-   const offline=new OfflineAudioContext(1,Math.ceil(length*16000),16000)
+   const offline=new OfflineAudioContext(1,Math.ceil((length-from)*16000),16000)
    for(const {at,buffer} of blocks){
+    if(at<from)continue
     const src=offline.createBufferSource()
     src.buffer=buffer
     src.connect(offline.destination)
-    src.start(at)
+    src.start(at-from)
    }
    return (await offline.startRendering()).getChannelData(0)
   },
@@ -510,7 +525,8 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
   const align=!studioMode&&!piper&&$('#wordSync').checked
   const sync=align&&!dialog
   const take={...liveTrack(spoken,{name:piper?'Piper · Thorsten':'Qwen · '+name}),text,form,originalText,scene,qwen:true,piper,sent,style}
-  player=take.media=pcmPlayer(audioEngine,take.media.duration)
+  if(dialog)Object.assign(take,{conversation:true,firstLine:text})
+  player=take.media=pcmPlayer(audioEngine,take.media.duration,!!dialog)
   if(!studioMode)take.sections=[]
   // Im Gespräch darf die Synthese schon in der Denkpause anlaufen.
   // Erst ein bestätigtes Satzende gibt das vorbereitete Audio frei.
@@ -527,7 +543,7 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
    if(active!==take){
     const draft=words.value
     activate(take)
-    if(audition||draft.trim()!==originalText){
+    if(!dialog&&(audition||draft.trim()!==originalText)){
      words.value=draft
      learner.coverage()
     }
@@ -621,7 +637,9 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
      seen=pauses.length
      adjust()
     }
-    if(direct&&!sync)start()
+    // Der erste Qwen-Block kann nach dem Vorlauf fast leer sein.
+    // Etwa zwei Blöcke vorhalten, bevor die Audiouhr losläuft.
+    if(direct&&!sync&&(!dialog||piper||player.bufferedTime>=.48))start()
    }
    if(piper){
     // Die deutsche eSpeak-Stimme liest „Megabyte“ sonst als „Megabüte“.
@@ -641,6 +659,7 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
    }else await qwenRequest(id,part,stream.signal,receive)
    stream.signal.throwIfAborted()
    if(buffer.bufferedTime<=base)throw Error('Stimme hat keinen Ton geliefert.')
+   if(dialog)start() // Auch eine sehr kurze, fertige Antwort freigeben.
    const length=buffer.bufferedTime-base
    // Jede Passage beginnt am tatsächlichen Ende der vorherigen.
    // Bereits gezeigte Lautzentren bei der Korrektur stehen lassen.
@@ -652,12 +671,13 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
     section.cues=[[length,'X']]
    }
    section.duration=length
-   if(align&&dialog&&section.timing==='pairs'&&length-elapsed>.20){
+   if(align&&dialog&&section.timing==='pairs'&&length-elapsed>.85){
     // Während des Gesprächs nie den ersten Ton auf CTC warten lassen.
     // Bereits gezeigte Lautziele bleiben stehen. Nur den Rest korrigieren.
-    const all=await player.samples16k()
+    // CTC und Synthese teilen sich die GPU. Bei knapper Reserve
+    // bekommt die Stimme Vorrang. Nur diesen Abschnitt resampeln.
+    const samples=await player.samples16k(startTime)
     stream.signal.throwIfAborted()
-    const samples=all.subarray(Math.round(startTime*16000))
     try{
      const fitted=await alignSection(section,samples,AbortSignal.any([stream.signal,AbortSignal.timeout(600)]))
      const shown=player.currentTime-startTime+.045

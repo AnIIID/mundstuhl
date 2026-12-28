@@ -72,5 +72,8 @@ export default async ({cdp,goto,eval:ev,sleep})=>{
  await ev("$('#microphone').click()")
  assert.deepEqual(result.errors,[])
  assert.equal(result.sections.length,3)
+ assert.deepEqual(result.gaps,[],'Lücken im Web-Audio-Zeitplan')
+ assert.ok(result.startBreath<.4,'Atmung beim Sprechbeginn')
+ assert.ok(result.startAngle<.18,'Kopf beim Sprechbeginn')
  return result
 }

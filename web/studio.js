@@ -566,7 +566,7 @@ function quietFace(t,eyeTime,eyes,text){
 }
 // Dieselbe Uhr für den Oberkörper, den Blick und die Haarwurzeln.
 // In der Sprechpause läuft nur das freie Spiel weiter, der Text bleibt stehen.
-let idleClock=null,entryPose=null
+let idleClock=null,entryPose=null,lastFace=null
 function breathPose(t,clock){
  const idle=clock-t
  const sample=media.breathAt?.(t)
@@ -580,8 +580,10 @@ function breathPose(t,clock){
   air:sample.air+w*(.36*Math.max(0,Math.cos(a))-sample.air)}
 }
 function watchful(t,clock){
- const eyes=eyeProfiles[0],seed=expressionSeed(active.text)
- const f=quietFace(clock,clock,eyes,active.text)
+ // Nachgelieferte Sätze dürfen Blick und Lidschlag nicht neu auslosen.
+ const seedText=active.firstLine??active.text
+ const eyes=eyeProfiles[0],seed=expressionSeed(seedText)
+ const f=quietFace(clock,clock,eyes,seedText)
  const label=act(f,t,clock,active,mood.value,eyes,+drama.value/100)
  const [left,right]=f.brows||[0,0]
  const ease=x=>{x=clamp(x);return x*x*(3-2*x)}
@@ -621,6 +623,14 @@ function watchful(t,clock){
    f[key]+=carry*(entryPose[key]-f[key])
   }
   f.brows=f.brows.map((b,i)=>b+carry*(entryPose.brows[i]-b))
+  if(active.conversation){
+   for(const key of ['curl','gasp'])f[key]=(f[key]||0)*(1-carry)+(entryPose[key]||0)*carry
+   if(entryPose.mouthAct)f.mouthAct=entryPose.mouthAct.map((v,i)=>v*carry+(f.mouthAct?.[i]||0)*(1-carry))
+   if(entryPose.accent){
+    f.accent={...f.accent}
+    for(const [key,v] of Object.entries(entryPose.accent))f.accent[key]=v*carry+(f.accent[key]||0)*(1-carry)
+   }
+  }
   if(lungs&&entryPose.breath!=null){
    f.breath+=carry*(entryPose.breath-f.breath)
    f.air+=carry*(entryPose.air-f.air)
@@ -638,7 +648,7 @@ function hairPose(clock,limit=clock){
  const quiet=expression.value!=='old'
  if(alive)f=watchful(t,clock)
  else if(quiet){
-  f=quietFace(t,t,eyeProfiles[0],active.text)
+  f=quietFace(t,t,eyeProfiles[0],active.firstLine??active.text)
   if(ghoulActing())act(f,t,t,active,mood.value,eyeProfiles[0])
  }else if(active.gestures)sampleHead(f,active.gestures,t)
  else{
@@ -836,7 +846,7 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  const quiet=!studioMode&&avatarIndex===0&&!preview&&!neutral&&!humanActive&&expression.value!=='old'
  const alive=quiet&&expression.value==='alive'
  if(quiet){
-  const face=alive?watchful(t,eyeTime):quietFace(t,eyeTime,eyeProfiles[0],active.text)
+  const face=alive?watchful(t,eyeTime):quietFace(t,eyeTime,eyeProfiles[0],active.firstLine??active.text)
   if(ghoulActing()){
    const label=(alive?face.label:act(face,t,eyeTime,active,mood.value,eyeProfiles[0],+drama.value/100))||'Ruhig'
    if(actingLabel.value!==label)actingLabel.value=label
@@ -845,6 +855,9 @@ function paint(t=media?.currentTime||0,eyeTime=t){
    face.lookX=gazeTarget.x
    face.lookY=gazeTarget.y
   }
+  // Vor Skalierung durch die Rig-Regler sichern. Haar- und Jackenproben
+  // dürfen diese zuletzt tatsächlich gezeigte Pose nicht überschreiben.
+  if(alive)lastFace={...face,accent:face.accent&&{...face.accent},clock:eyeTime}
   Object.assign(p,face)
   p.quiet=true
  }
@@ -925,6 +938,7 @@ function paint(t=media?.currentTime||0,eyeTime=t){
   meshDraw??=createBust()
   meshDraw(p)
  }else render(isNora,p,layers)
+ if(active.conversation)return
  if(probeMode&&section)probeFrame(section,local,p)
  if(render.strain){
   const percent=v=>(Math.abs(v)*100).toFixed(1).replace('.',',')+' %'
@@ -987,7 +1001,7 @@ function playing(on){
  resetSkinStats()
  if(on){
   endLidTest()
-  if(idleClock!=null&&expression.value==='alive'&&media.currentTime<.62&&!studioMode&&avatarIndex===0){
+  if(!active.conversation&&idleClock!=null&&expression.value==='alive'&&media.currentTime<.62&&!studioMode&&avatarIndex===0){
    entryPose={...watchful(0,idleClock),clock:idleClock}
   }
   stopIdle()
@@ -1047,7 +1061,8 @@ function activate(take){
   media.onplay=media.onpause=media.onended=media.onseeked=null
  }
  stopIdle()
- entryPose=null
+ entryPose=take.conversation&&expression.value==='alive'&&avatarIndex===0?lastFace:null
+ lastFace=null
  active=take
  if(!take.gestures)schaedel.match(take)
  schaedel.sync()
@@ -1056,6 +1071,7 @@ function activate(take){
  playing(false)
  media.onplay=()=>{
   if(media.paused)return
+  if(take.conversation)return playing(true)
   if(take.voice)notice('Live · '+take.voice.name.split(' - ')[0])
   playing(true)
   if(!studioMode)$('#stop').hidden=false
@@ -1070,9 +1086,18 @@ function activate(take){
   }
  }
  media.onpause=()=>{
+  if(take.conversation)return playing(false)
   if(take.voice)notice(media.ended?'Bereit':'Pause')
   playing(false)
   paint()
+ }
+ // Der Anruf hat keine Zeitleiste. Weder das alte Bild beim Stoppen
+ // noch zwei Zwischenbilder beim Sprechbeginn synchron rendern.
+ if(take.conversation){
+  media.onended=startIdle
+  media.playbackRate=+$('#speed').value
+  if(!take.voice)startIdle()
+  return
  }
  media.onseeked=()=>paint()
  media.onended=()=>{$('#stop').hidden=true;notice('Bereit');paint();startIdle()}
@@ -1970,7 +1995,7 @@ function configureTracking(){
     moved=true
    }
    // Die laufende Augenuhr malt schon mit der aktuellen Lidstellung.
-   if(moved&&media?.paused&&!idleTimer)paint()
+   if(moved&&media?.paused&&!idleTimer&&!idleFrame)paint()
    current.timer=setTimeout(()=>sample(current,tracker),portalMode?32:80)
   }catch{stop('Erkennung unterbrochen · Kamera aus.')}
  }
@@ -2587,8 +2612,10 @@ function configureRig(){
 
 // Keine Ruhelosigkeit beim Einzelbildvergleich. Nur vor dem ersten Start
 // und nach dem Aussprechen darf die Augenuhr unabhängig vom Ton laufen.
-let idleTimer
+let idleTimer,idleFrame
 function stopIdle(){
+ cancelAnimationFrame(idleFrame)
+ idleFrame=null
  clearInterval(idleTimer)
  idleTimer=null
  idleClock=null
@@ -2598,13 +2625,17 @@ function startIdle(){
  if(lidTest||!$('#idle').checked||!media?.paused||preview||editing)return
  const continueBlink=media.ended&&!studioMode&&avatarIndex===0&&expression.value!=='old'
  const origin=performance.now()+(continueBlink||!studioMode&&avatarIndex===0&&expression.value==='alive'?0:900)
- idleTimer=setInterval(()=>{
+ function tick(){
   if(!media.paused||editing||preview)return stopIdle()
   if(performance.now()>=origin&&!document.hidden&&!busy&&(settings.blink||settings.lookX||settings.lookY)){
    idleClock=media.currentTime+(performance.now()-origin)/1000
    paint(media.currentTime,idleClock)
   }
- },40)
+ }
+ if(active.conversation){
+  const next=()=>{idleFrame=requestAnimationFrame(next);tick()}
+  idleFrame=requestAnimationFrame(next)
+ }else idleTimer=setInterval(tick,40)
 }
 $('#idle').onchange=()=>{
  if($('#idle').checked&&(media?.currentTime===0||media?.ended))startIdle()

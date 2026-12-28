@@ -497,7 +497,7 @@ function setupConversation(){
  function rest(){
   const blank=pcmPlayer(null,0)
   blank.seal()
-  activate({media:blank,text:'',marks:[],cues:[[0,'X']]})
+  activate({media:blank,text:'',marks:[],cues:[[0,'X']],conversation:true})
   words.value=call.draft
  }
  function interrupt(){
@@ -633,6 +633,7 @@ function setupConversation(){
   rest()
   try{
    audioEngine??=new AudioContext()
+   voiceBus(audioEngine)
    const input=session.input=new AudioContext({sampleRate:16000})
    const resumed=Promise.all([audioEngine.resume(),input.resume()]).catch(()=>false)
    const open=id=>navigator.mediaDevices.getUserMedia({video:false,audio:{
