@@ -502,3 +502,11 @@ Geprüft wurden alle drei Figuren in der Auswahl, 1440, 390 und 320 Pixel Fenste
 
 - `D:\Projekte\mundstuhl\ergebnis\vergleich\ghul-figurenauswahl.png` zeigt den Einstieg.
 - `D:\Projekte\mundstuhl\ergebnis\vergleich\ghul-freisprechen.png` zeigt das Gespräch.
+
+### Mikrofonwahl und Gegenprobe mit einem stummen Kanal
+
+Im Browser lieferte eine virtuelle Stereoquelle mit 48 kHz und einem Prüfton ausschließlich rechts vor der Korrektur 69 stumme Blöcke, obwohl der Gesprächsdienst bereit war. Nach der Korrektur erreichte derselbe Versuch einen Spitzenwert von 32.766 in 69 Blöcken. Pro 32 ms verwendet Mundstuhl den Kanal mit der höchsten Signalenergie. Bei mehreren gleichzeitig besprochenen Eingängen kann dieser wechseln. Die Pegelanzeige folgt den tatsächlich gesendeten Samples.
+
+`D:\Projekte\mundstuhl\tests\freisprechen.mjs` beginnt mit einem stummen Standardgerät. Nach dem Hinweis wechselt der Test auf die rechte Spur, stellt Martin vor, wechselt zweimal den Eingang, fragt nach dem Namen und unterbricht die Antwort. In der ersten vollständigen Messung lieferte Thorsten nach 1.896, 1.020 und 1.525 ms Antwortton, Aiden nach 1.421, 1.417 und 2.063 ms. Beide nannten Martin. Messpunkte wie oben, Ausgabe vor dem Lautsprecher abgegriffen.
+
+Bei einem verschwundenen oder belegten gespeicherten Gerät versucht der Browser einmal den Standard. Bei verweigerter Freigabe endet der Versuch. Die Prüfungen verwenden virtuelle Eingänge. Welches Signal am realen Mikrofon im betroffenen Tab anlag, lässt sich daraus nicht ableiten.

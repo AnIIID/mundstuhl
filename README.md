@@ -5,8 +5,9 @@ Unter Windows öffnet `D:\Projekte\mundstuhl\Mundstuhl.cmd` die Sprechproben und
 ## Freisprechen
 
 1. Links die Figur wählen. Rechts Stimme, Mimik und Lippenbewegung einstellen. Der Ghul stellt sich als Rost vor.
-2. Oben auf das Mikrofon klicken, im Browser den Zugriff erlauben und bei „Ich höre zu“ sprechen. Der grüne Ring zeigt erkannte Sprache. Du kannst jederzeit dazwischenreden.
-3. Das Mikrofon erneut anklicken, Esc drücken oder den Tab verlassen. Damit endet das Gespräch. Der Entwurf und die bisherige Probe bleiben erhalten.
+2. Oben auf das Mikrofon klicken, im Browser den Zugriff erlauben und bei „Bereit“ sprechen. Der Balken unter dem Gerätenamen zeigt den Eingangspegel. Der grüne Ring zeigt erkannte Sprache. Die Mitschrift erscheint kurz unter der Taste.
+3. Bleibt der Balken beim Sprechen leer, rechts neben der Taste das gewünschte Mikrofon wählen. Der Browser merkt sich die Auswahl. Beim Wechsel bleiben abgeschlossene Gesprächsrunden erhalten. Den letzten angefangenen Satz bitte wiederholen.
+4. Du kannst jederzeit dazwischenreden. Mit einem weiteren Klick aufs Mikrofon, Esc oder einem Tabwechsel endet das Gespräch. Der Entwurf und die bisherige Probe bleiben erhalten.
 
 Mundstuhl verarbeitet das Mikrofon auf diesem Rechner. Die Spracheingabe läuft über WebSocket auf 127.0.0.1:8786. Der lokale Ollama-Dienst auf 127.0.0.1:11434 benötigt Qwen3 4B. Der Browser behält bis zu sechs abgeschlossene Gesprächsrunden im Arbeitsspeicher. Gesprächston und Antworten werden nicht als Sprechproben archiviert. Bei Lautsprecherecho helfen Kopfhörer.
 

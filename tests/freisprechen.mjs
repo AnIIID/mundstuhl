@@ -18,11 +18,23 @@ export default async ({cdp,goto,eval:ev,sleep,click,screenshot})=>{
     this.addEventListener('message',e=>events.push([performance.now(),JSON.parse(e.data)]))
    }
   }
+  window.opens=[]
+  navigator.mediaDevices.enumerateDevices=async()=>[
+   {kind:'audioinput',deviceId:'default',label:'Standard · Stummer Eingang'},
+   {kind:'audioinput',deviceId:'usb',label:'Mikrofon (Test USB rechts)'}
+  ]
   navigator.mediaDevices.getUserMedia=async constraints=>{
    if(!constraints.audio.echoCancellation)throw Error('Echofilter fehlt')
-   window.testCtx=new AudioContext({sampleRate:16000})
+   const id=constraints.audio.deviceId?.exact||'default'
+   opens.push(id)
+   if(id==='entfernt')throw new DOMException('Test','OverconstrainedError')
+   if(id==='belegt')throw new DOMException('Test','NotReadableError')
+   window.testCtx=new AudioContext({sampleRate:48000})
    await testCtx.resume()
    window.out=testCtx.createMediaStreamDestination()
+   window.channels=testCtx.createChannelMerger(2)
+   channels.connect(out)
+   out.stream.getAudioTracks()[0].getSettings=()=>({deviceId:id})
    return out.stream
   }
   const connect=AudioNode.prototype.connect
@@ -71,7 +83,8 @@ export default async ({cdp,goto,eval:ev,sleep,click,screenshot})=>{
   const src=testCtx.createBufferSource()
   src.buffer=testCtx.createBuffer(1,samples.length,rate)
   src.buffer.copyToChannel(samples,0)
-  src.connect(out)
+  // Auf dem ersten Kanal und dem Standardgerät bleibt es still.
+  if(opens.at(-1)==='usb')src.connect(channels,0,1)
   const last=samples.findLastIndex(x=>Math.abs(x)>.01)
   window.stopAt=performance.now()+last/rate*1000
   src.start()
@@ -88,15 +101,31 @@ export default async ({cdp,goto,eval:ev,sleep,click,screenshot})=>{
  },8)`)
  await cdp('Runtime.evaluate',{expression:"$('#microphone').click()",userGesture:true})
  await wait('$("#microphone").dataset.state==="ready"',50000)
+ await wait('$("#callStatus").classList.contains("error")&&$("#callStatus").textContent.includes("Kein Pegel")',8000)
+ assert.equal(await ev('$("#micLevel").getAttribute("aria-valuenow")'),'0')
+ await ev(`window.quiet=out.stream;$('#micDevice').value='usb';$('#micDevice').dispatchEvent(new Event('change'))`)
+ await wait('$("#microphone").dataset.state==="ready"&&$("#micDevice").value==="usb"')
+ assert.ok(await ev("quiet.getTracks().every(t=>t.readyState==='ended')"))
+ await cdp('Emulation.setDeviceMetricsOverride',{width:320,height:740,deviceScaleFactor:1,mobile:false})
+ assert.ok(await ev(`$('#micInput').getBoundingClientRect().right<=innerWidth&&
+  $('#microphone').getBoundingClientRect().right<$('#micInput').getBoundingClientRect().left`))
+ await cdp('Emulation.clearDeviceMetricsOverride')
  assert.ok(await ev(`['form','#magnify','#viewTools','#transport','#cast'].every(s=>!$(s).offsetWidth)&&$('.stage').offsetHeight===innerHeight`))
  if(process.env.MUNDSTUHL_DIREKT)await ev("$('#wordSync').checked=false")
  await ev("ask('Hallo, ich heiße Martin. Wie heißt du?')")
+ await wait('Number($("#micLevel").getAttribute("aria-valuenow"))>10')
+ await wait('$("#callStatus").textContent.includes("Martin")')
  await wait('times.length===1',60000)
  await wait('media.ended&&active.voice&&$("#microphone").dataset.state==="ready"',30000)
  const first=await ev('[active.voice.name,active.text,active.originalText,active.sections.map(s=>s.timing)]')
+ await ev(`$('#micDevice').value='';$('#micDevice').dispatchEvent(new Event('change'))`)
+ await wait('$("#microphone").dataset.state==="ready"&&$("#micDevice").value===""')
+ await ev(`$('#micDevice').value='usb';$('#micDevice').dispatchEvent(new Event('change'))`)
+ await wait('$("#microphone").dataset.state==="ready"&&$("#micDevice").value==="usb"')
  await ev("ask('Wie ist mein Name?')")
  await wait('times.length===2')
  const second=await ev('[active.voice.name,active.text]')
+ assert.match(second[1],/Martin/i)
  await ev("window.prior=media;ask('Erzähl mir eine kleine Geschichte über die Wüste.')")
  await wait('prior.paused&&$("#microphone").dataset.state==="hearing"')
  await wait('media!==prior&&!media.paused&&times.length===3')
@@ -104,6 +133,7 @@ export default async ({cdp,goto,eval:ev,sleep,click,screenshot})=>{
  const data=await ev('[times,events,errors,active.text]')
  await click('#microphone',{until:{hidden:'body.inCall'}})
  await wait('!document.body.classList.contains("inCall")')
+ assert.ok(await ev("$('#micInput').hidden&&$('#micLevel').getAttribute('aria-valuenow')==='0'"))
  assert.ok(await ev(`out.stream.getTracks().every(t=>t.readyState==='ended')&&active===before&&media.paused&&
   words.value==='Entwurf bleibt stehen'&&trials===$('#example').length&&$('#drama').value==='135'`))
  assert.deepEqual(data[2],[])
@@ -114,8 +144,18 @@ export default async ({cdp,goto,eval:ev,sleep,click,screenshot})=>{
  assert.ok(!first[1].includes('['))
  await cdp('Runtime.evaluate',{expression:"$('#microphone').click()",userGesture:true})
  await wait('$("#microphone").dataset.state==="ready"')
+ assert.equal(await ev('opens.at(-1)'),'usb')
  await ev("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))")
  assert.ok(await ev("!document.body.classList.contains('inCall')&&out.stream.getTracks().every(t=>t.readyState==='ended')"))
+ for(const unavailable of ['entfernt','belegt']){
+  await ev(`saveLocal('micDevice','${unavailable}')`)
+  await cdp('Runtime.evaluate',{expression:"$('#microphone').click()",userGesture:true})
+  await wait('$("#microphone").dataset.state==="ready"')
+  assert.deepEqual(await ev('opens.slice(-2)'),[unavailable,'default'])
+  assert.equal(await ev('readLocal("micDevice")'),'')
+  assert.ok(await ev('$("#callStatus").textContent.includes("Standardmikrofon aktiv")'))
+  await ev("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))")
+ }
  await ev(`navigator.mediaDevices.getUserMedia=async()=>{
   window.pendingStream=testCtx.createMediaStreamDestination().stream
   await new Promise(resolve=>window.releaseMic=resolve)
@@ -132,5 +172,6 @@ export default async ({cdp,goto,eval:ev,sleep,click,screenshot})=>{
  await ev("navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException('Test','NotAllowedError')};undefined")
  await click('#microphone',{until:'#callStatus.error'})
  assert.equal(await ev('document.body.classList.contains("inCall")'),false)
+ assert.deepEqual(await ev("errors"),[])
  return {sizes,first,second,data}
 }

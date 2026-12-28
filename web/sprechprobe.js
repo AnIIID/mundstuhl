@@ -577,7 +577,7 @@ function setupConversation(){
     for(const frame of session.lead)session.socket.send(frame)
     session.lead.length=0
     session.readyAt=session.signalAt=performance.now()
-    state('ready',session.fallback?'Gespeichertes Mikrofon fehlt. Standardmikrofon aktiv.':'Bereit · Sprich mit mir')
+    state('ready',session.fallback?'Mikrofon nicht verfügbar. Standardmikrofon aktiv.':'Bereit · Sprich mit mir')
     break
    case 'start':
     session.heard=true
@@ -640,7 +640,7 @@ function setupConversation(){
    let stream,fallback=false
    try{stream=await open(deviceId)}
    catch(e){
-    if(call!==session||!deviceId||!['OverconstrainedError','NotFoundError'].includes(e.name))throw e
+    if(call!==session||!deviceId||!['OverconstrainedError','NotFoundError','NotReadableError'].includes(e.name))throw e
     deviceId=''
     fallback=true
     stream=await open('')
