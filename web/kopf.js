@@ -445,6 +445,12 @@ async function createHead(canvas,overlay){
   float u=smoothstep(min(rest-1.04,lid-.42),lid,p.y);
   float v=1.-smoothstep(lower,bottom+.68,p.y);
   float above=min(rest-.09,p.y-delta*u);
+  if(layered){
+   // Die ganze Lidfalte gleichmäßig strecken. Eine einzelne Pixelreihe
+   // über der Wimpernkante würde beim Schließen zu Streifen verschmieren.
+   float crease=rest-1.25;
+   above=p.y<crease?p.y:mix(crease,rest-.20,clamp((p.y-crease)/max(.1,lid-crease),0.,1.));
+  }
   float below=max(bottom+.07,p.y+(bottom-lower)*v);
   vec3 skinTop=portraitSample(face,(center+vec2(p.x,above)*scale)/size).rgb;
   vec3 skinBottom=portraitSample(face,(center+vec2(p.x,below)*scale)/size).rgb;
