@@ -367,7 +367,7 @@ registerProcessor('mouth-input',MouthInput)`
 
 async function localDialog(messages,signal,format){
  const body={model:'qwen3:4b',think:false,stream:true,keep_alive:'10m',format,
-  options:{num_ctx:4096,num_predict:150,temperature:.45},messages}
+  options:{num_ctx:4096,num_predict:avatarIndex===0?240:150,temperature:avatarIndex===0?.48:.45},messages}
  const response=await fetch('http://127.0.0.1:11434/api/chat',{
   method:'POST',credentials:'omit',redirect:'error',headers:{'Content-Type':'application/json'},
   body:JSON.stringify(body),signal:AbortSignal.any([signal,AbortSignal.timeout(45000)])})
@@ -375,29 +375,124 @@ async function localDialog(messages,signal,format){
  return response
 }
 
-async function* dialogueLines(history,input,signal){
+// Die Replik gehört zum bestätigten Sprecherwechsel. Vorläufige
+// Transkripte dürfen weder die Reihenfolge noch die Laune fortschalten.
+const rostRetorts=[
+ 'Ey, unterbrich mich nicht, Glatthaut!',
+ 'Schon wieder? Ich war bei der guten Stelle!',
+ 'Lass mich doch mal ausreden!',
+ 'Ich hab noch drei Zähne. Lass mich die benutzen!',
+ 'Krieg ich auch mal Sendezeit?',
+ 'Meine Güte, du redest sogar dem Echo dazwischen!'
+]
+function rostRetort(input,cut){
+ if(!cut||avatarIndex!==0)return ''
+ // Kein Spruch bei einem Abbruchwunsch, einem Hilferuf oder einer Entschuldigung.
+ if(/\b(?:stopp?|halt|ruhe|still|schluss|aufhören|hör auf|hilfe|notfall|entschuldige|sorry|tut mir leid)\b/iu.test(input))return ''
+ return rostRetorts[cut.index%rostRetorts.length]
+}
+// Eigene kleine Erinnerungen für offene Erzählwünsche. Bei konkreten
+// Fragen oder unbekannten Themen bleibt die Antwort beim Sprachmodell.
+const rostStories=[
+ ['bunker',[
+  ['Ich hab mal Urlaub beantragt.','ruhig'],
+  ['Der Aufseher sagt, erst wenn meine Ablösung da ist.','genervt'],
+  ['Das war vor zweihundert Jahren.','ruhig'],
+  ['Wenn du also wegen der Stelle hier bist, du bist eingestellt.','fröhlich']]],
+ ['wüste',[
+  ['Mitten in der Wüste stand ein Parkautomat.','interessiert'],
+  ['Kein Auto, keine Straße, bloß dieser blöde Kasten.','misstrauisch'],
+  ['Ich lehn mich fünf Minuten dran.','ruhig'],
+  ['Komm ich wieder zu mir, hab ich eine Kralle am Fuß und einen Strafzettel am Ohr.','genervt']]],
+ ['bunker',[
+  ['Wir hatten eine Ratte im Vorratsraum.','ruhig'],
+  ['Der Chef hat ihr eine Falle hingestellt.','interessiert'],
+  ['Am nächsten Morgen lag meine Lohnabrechnung drin.','misstrauisch'],
+  ['Seitdem verhandle ich direkt mit der Ratte.','spöttisch']]],
+ ['wüste',[
+  ['Ich hab mal Schatten verkauft.','spöttisch'],
+  ['Ein Kronkorken für zehn Minuten unter meinem Sonnenschirm.','ruhig'],
+  ['Lief prima, bis der erste Kunde mit meinem Schirm abgehauen ist.','genervt'],
+  ['Heute vermiete ich nur noch den Schatten von meinem Kopf.','fröhlich']]],
+ ['bunker',[
+  ['Dienstags war immer Probealarm.','ruhig'],
+  ['Als dann wirklich die Welt unterging, saßen wir alle brav im Schutzraum.','interessiert'],
+  ['Nur der Hausmeister stand draußen und hat die Zeit gestoppt.','ruhig'],
+  ['Ja, Glatthaut. Ich war der Hausmeister.','widerwillig']]]
+]
+function rostStory(input,history){
+ const words=input.toLowerCase().match(/\p{L}+/gu)||[]
+ // Nur offene Wünsche. Schon ein zusätzlicher Eigenname oder ein
+ // verneintes „keine Geschichte“ muss die freie Antwort durchlassen.
+ const fillers=new Set('rost bitte kannst könntest du mir doch mal noch so eine ne kleine lustige andere kurze weitere aus über von vom dem der deinem den die'.split(' '))
+ const request=words.filter(w=>!fillers.has(w)).join(' ')
+ const match=request.match(/^(?:erzähl(?:e)? )?(?:geschichte|anekdote|was|etwas)(?: (bunker|vault|wüste|ödland))?(?: erzählen)?$/u)
+ if(!match||!words.some(w=>/^erzähl(?:e|en)?$/.test(w)))return
+ const topic=match[1]?.replace('vault','bunker').replace('ödland','wüste')
+ return rostStories.find(([where,lines])=>(!topic||where===topic)&&
+  !history.some(msg=>msg.role==='assistant'&&msg.content.includes(lines[0][0])))?.[1]
+}
+
+function heardPart(take,time){
+ // Nur bereits gehörte Wörter der abgebrochenen Antwort zum Kontext geben.
+ const heard=[]
+ for(const s of take.sections||[]){
+  if(s.start>=time)break
+  if(s.start+s.duration<=time){heard.push(s.part);continue}
+  const words=sectionWords(s)
+  if(words){
+   const marks=s.marks.filter(m=>m[1]==='|')
+   for(let i=1;i<marks.length&&s.start+marks[i][0]<=time;i++)heard.push(words[i-1])
+  }
+ }
+ return heard.join(' ')
+}
+
+async function* dialogueLines(history,input,signal,cut){
+ const rost=avatarIndex===0
  const role=[
-  'Du bist ein alter Ghul namens Rost aus dem Ödland. Du sprichst trocken, rau und mit einem Funken Humor.',
+  'Du bist Rost, ein alter Ghul aus einem unterirdischen Atombunker. Du warst dort Hausmeister, seit zweihundert Jahren ist deine Schicht offiziell noch nicht zu Ende. '+
+  'Du flickst im Ödland Wasserfilter gegen Kronkorken und trägst eine Lederjacke. Du bist ein liebenswerter Großschwätzer mit schwarzem Humor. '+
+  'Erzähl in der Ich-Form, schnoddrig und beiläufig. Nenn dein Gegenüber gelegentlich Glatthaut. '+
+  'Bei offenen Fragen und beim Plaudern erzähl eine kleine Begebenheit mit einem konkreten absurden Detail und einer trockenen Pointe. '+
+  'Zum Beispiel über den Bunkerwart, eine mutierte Ratte, den defekten Aufzug oder die Bürokratie nach dem Weltuntergang. Erfinde Neues. '+
+  'Bei ernsten Dingen sei ehrlich und zugewandt. Merke dir Namen und greife frühere Details wieder auf.',
   '', 'Du bist ein neugieriger, optimistischer Bunkerbewohner im Ödland.',
   'Du bist eine schlagfertige Ghul-Frau aus dem Ödland, mit trockenem Humor.'
  ][avatarIndex]
- const acting=sceneEnabled()
+ const acting=sceneEnabled(),retort=rostRetort(input,cut)
+ const line=(text,mimik)=>({text,original:acting&&directions.has(mimik)?'['+mimik+'] '+text:text})
+ if(retort)yield line(retort,'genervt')
+ const story=rost&&rostStory(input,history)
+ if(story){
+  for(const [text,mimik] of story)yield line(text,mimik)
+  return
+ }
+ const limit=rost?4:2
  const prompt=role+' Du sprichst direkt mit deinem Gegenüber auf Deutsch. Antworte konkret auf das Gesagte. '+
-  'Gib ein JSON-Array mit ein bis zwei kurzen Sätzen zurück, ein Objekt pro Satz. Erster Satz höchstens sechs Wörter. '+
-  'Antworte wie ein guter Gesprächspartner in natürlichem Deutsch. Bei einfachen Fragen reicht ein klarer Satz. '+
-  'Erfinde keine Motive meines Gegenübers und wechsle das Thema nicht. Die Stimmung ist normalerweise ruhig oder interessiert. '+
+  'Gib ein JSON-Array mit ein bis '+limit+' kurzen Sätzen zurück, ein Objekt pro Satz. Erster Satz höchstens sechs Wörter. '+
+  'Bei einfachen Fragen antworte mit genau einem kurzen Satz. Bei einer Bitte um Ruhe sag nur kurz okay. '+
+  'Erfinde keine Motive meines Gegenübers und wechsle das Thema nicht. '+
+  (retort?'Du wurdest unterbrochen und hast dich schon beschwert. Geh jetzt direkt auf den Einwurf ein. ':'')+
   'In "satz" steht ausschließlich dein gesprochener deutscher Satz, ohne Markdown oder Regieanweisung. /no_think'
  const properties={}
  if(acting)properties.mimik={type:'string',enum:['ruhig',...Object.values(actingProfiles).map(p=>p.name.toLowerCase())]}
  properties.satz={type:'string'}
- const format={type:'array',minItems:1,maxItems:2,items:{type:'object',properties,required:Object.keys(properties),additionalProperties:false}}
- const example=(satz,mimik='ruhig')=>JSON.stringify([{satz,...(acting?{mimik}:{})}])
+ const format={type:'array',minItems:1,maxItems:limit,items:{type:'object',properties,required:Object.keys(properties),additionalProperties:false}}
+ const example=(...lines)=>JSON.stringify(lines.map(([satz,mimik='ruhig'])=>({satz,...(acting?{mimik}:{})})))
  const messages=[{role:'system',content:prompt},
   {role:'user',content:'Kannst du mich hören?'},
-  {role:'assistant',content:example('Ja, laut und deutlich.')},
+  {role:'assistant',content:example(['Ja, laut und deutlich.'])},
   {role:'user',content:'Was machst du da draußen?'},
-  {role:'assistant',content:example('Ich suche Wasser. Hast du welches übrig?','interessiert')},
-  ...history,{role:'user',content:input+' /no_think'}]
+  {role:'assistant',content:rost?example(['Ich warte auf den Postboten.','ruhig'],
+   ['Gestern kam endlich mein Antrag auf Strahlenzulage zurück.','interessiert'],
+   ['Abgelehnt. Die Unterschrift war mir abgefallen.','spöttisch']):
+   example(['Ich suche Wasser. Hast du welches übrig?','interessiert'])},
+  ...history]
+ if(cut){
+  messages.push({role:'user',content:cut.input},{role:'assistant',content:cut.heard+' …'})
+ }
+ messages.push({role:'user',content:input+' /no_think'})
  const response=await localDialog(messages,signal,format)
  const reader=response.body.pipeThrough(new TextDecoderStream()).getReader()
  let pending='',json='',sent=0
@@ -418,15 +513,15 @@ async function* dialogueLines(history,input,signal){
     if(last<0)continue
     let list
     try{list=JSON.parse(json.slice(0,last+1)+']')}catch{continue}
-    while(sent<list.length&&sent<2){
+    while(sent<list.length&&sent<limit){
      const {mimik,satz}=list[sent++]
      if(typeof satz!=='string')continue
      const text=satz.replace(/\[[^\]]*\]|\*[^*]*\*/g,' ').trim()
      if(!/[\p{L}\d]/u.test(text))continue
-     yield {text,original:acting&&directions.has(mimik)?'['+mimik+'] '+text:text}
+     yield line(text,mimik)
     }
    }
-   if(done||sent>=2)break
+   if(done||sent>=limit)break
   }
  }finally{reader.cancel().catch(()=>{})}
 }
@@ -543,8 +638,19 @@ function setupConversation(){
   const turn=session.turn=new AbortController()
   turn.release=new Promise(resolve=>turn.allow=resolve)
   turn.input=input
-  const lines=dialogueLines(session.history,input,turn.signal)
-  turn.next=async()=>(await lines.next()).value
+  const cut=session.cut
+  const lines=dialogueLines(session.history,input,turn.signal,cut)
+  turn.signal.onabort=()=>lines.return().catch(()=>{})
+  // Während die Stimme einen Satz erzeugt, den nächsten schon lesen.
+  // Das gilt auch für die eigentliche Antwort hinter dem Zwischenruf.
+  let pending=lines.next()
+  turn.next=async()=>{
+   const line=await pending
+   if(line.done||turn.signal.aborted)return
+   pending=lines.next()
+   pending.catch(()=>{}) // Bei Abbruch gibt es keinen weiteren Leser.
+   return line.value
+  }
   turn.fail=e=>{
    if(session.turn===turn&&call===session){
     exit(e instanceof TypeError?'Lokales Qwen nicht erreichbar. Ollama prüfen.':e.message||'Stimme konnte nicht starten.')
@@ -552,6 +658,8 @@ function setupConversation(){
   }
   turn.started=take=>{
    turn.playing=true
+   if(rostRetort(input,cut))session.retorts++
+   session.cut=null
    state('talking')
    const end=media.onended
    media.onended=()=>{
@@ -579,13 +687,20 @@ function setupConversation(){
     session.readyAt=session.signalAt=performance.now()
     state('ready',session.fallback?'Mikrofon nicht verfügbar. Standardmikrofon aktiv.':'Bereit · Sprich mit mir')
     break
-   case 'start':
+   case 'start':{
     session.heard=true
     // Wenn noch kein Ton lief, war es eine Denkpause mitten im Beitrag.
-    session.prefix=session.turn&&!session.turn.playing?session.turn.input+' ':''
+    const speaking=session.turn?.playing
+    session.prefix=session.turn&&!speaking?session.turn.input+' ':''
+    if(speaking){
+     const t=media.currentTime
+     session.cut=avatarIndex===0&&t>=.14&&(!media.completed||t<media.speechEnd)
+      ?{index:session.retorts,input:session.turn.input,heard:heardPart(active,t)}:null
+    }
     interrupt()
     state('hearing','Ich höre Dich')
     break
+   }
    case 'resume':
     interrupt()
     state('hearing')
@@ -603,6 +718,7 @@ function setupConversation(){
     break
    }
    case 'empty':
+    session.cut=null
     interrupt()
     state('ready','Bitte noch einmal, ich habe Dich nicht verstanden.')
     break
@@ -625,7 +741,7 @@ function setupConversation(){
   media.pause()
   const session=call={take:active,time:media.currentTime,draft:words.value,preview,disabled:play.disabled,
    voice:voiceSelect.value,style:voiceSelect.value==='piper'?$('#voiceStyle').value:'klar',
-   history,prefix:'',rig:layers.rig,hint:$('#voiceHint').textContent,life:new AbortController(),
+   history,prefix:'',cut:null,retorts:0,rig:layers.rig,hint:$('#voiceHint').textContent,life:new AbortController(),
    archive:$('#archiveHint').textContent,lead:[]}
   if(session.rig)$('#skeleton').click()
   document.body.classList.add('inCall')

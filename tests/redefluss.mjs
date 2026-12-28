@@ -43,14 +43,15 @@ export default async ({cdp,goto,eval:ev,sleep})=>{
  await goto(new URL('web/ghoul.html?live=1&sprechprobe=1',base).href)
  await wait('!$("#microphone").disabled')
  await ev(`
+ window.originalLines=dialogueLines
  dialogueLines=async function*(){
   for(const text of ['Klar, Glatthaut.','Im Bunker hatte ich eine zahme Ratte.','Die hat mir die Miete erhöht.'])
    yield {text,original:'[spöttisch] '+text}
  }
- window.frames=[]
+ window.poses=[]
  const draw=render
  render=Object.assign(function(n,p,...args){
-  frames.push([performance.now(),p.yaw,p.pitch,p.roll,p.breath,media.currentTime,active.text])
+  poses.push([performance.now(),p.yaw,p.pitch,p.roll,p.breath,media.currentTime,active.text])
   return draw(n,p,...args)
  },draw)
  undefined`)
@@ -61,6 +62,7 @@ export default async ({cdp,goto,eval:ev,sleep})=>{
  await wait('starts.length&&media.ended&&$("#microphone").dataset.state==="ready"')
  await sleep(250)
  const result=await ev(`(()=>{
+  const frames=poses
   const gaps=starts.slice(1).map(([at],i)=>Math.round(1000*(at-starts[i][1])))
   const i=frames.findIndex(f=>f[0]>begin&&f[6])
   const diff=frames.slice(i).map((f,j)=>[f[0]-frames[i+j-1][0],Math.hypot(...f.slice(1,4).map((v,k)=>(v-frames[i+j-1][k+1])*180/Math.PI)),Math.abs(f[4]-frames[i+j-1][4]),f[5]])
@@ -69,7 +71,37 @@ export default async ({cdp,goto,eval:ev,sleep})=>{
    firstMs:Math.round(frames[i][0]-begin),startAngle:max(1,diff.slice(0,4)),startBreath:max(2,diff.slice(0,4)),
    maxAngle:max(1),frameMs:max(0),over50:diff.filter(d=>d[0]>50).length,frames:diff.length,errors}
  })()`)
+ if(voice==='piper'){
+  // Gleicher Sprachausgang, kontrollierte Sprechgrenzen statt Modellzufall.
+  const checks=await ev(`(()=>{
+   dialogueLines=originalLines
+   const first=rostStory('Erzähl mir eine Geschichte aus dem Bunker.',[])
+   const next=rostStory('Erzähl mir noch eine Geschichte aus dem Bunker.',[{role:'assistant',content:first[0][0]}])
+   const stop=['Stopp!','Hör auf!','Hilfe!','Sorry!'].every(text=>!rostRetort(text,{index:0}))
+   return [first!==next,!!next,stop,!rostStory('Erzähl mir eine Geschichte über meinen Hund.',[]),
+    !rostStory('Erzähl mir keine Geschichte.',[]),
+    heardPart({sections:[{part:'Du bist nett.',start:0,marks:[[0,'|'],[.2,'|'],[.4,'|']]}]},.34)]
+  })()`)
+  assert.deepEqual(checks,[true,true,true,true,true,'Du'])
+  await ev(`window.say=text=>{ws.msg('start');ws.msg('draft',text);ws.msg('end')}
+   say('Erzähl mir was aus dem Bunker.')`)
+  await wait('!media.paused&&media.currentTime>.4')
+  await ev(`ws.msg('start');ws.msg('draft','Erzähl mir eine Geschichte.');ws.msg('resume')`)
+  await sleep(350)
+  assert.ok(await ev("media.paused"))
+  await ev(`ws.msg('draft','Erzähl mir was aus der Wüste.');ws.msg('end')`)
+  await wait('!media.paused&&media.currentTime>.4')
+  assert.ok(await ev('active.text.startsWith(rostRetorts[0])'))
+  await ev("say('Erzähl mir was aus dem Bunker.')")
+  await wait('!media.paused&&media.currentTime>.4')
+  assert.ok(await ev('active.text.startsWith(rostRetorts[1])'))
+  await ev("ws.msg('start');ws.msg('empty');say('Erzähl mir was aus der Wüste.')")
+  await wait('!media.paused&&media.currentTime>.3')
+  assert.ok(await ev('active.text.startsWith("Mitten in der Wüste")'))
+  result.interruptions=checks
+ }
  await ev("$('#microphone').click()")
+ assert.deepEqual(await ev('errors'),[])
  assert.deepEqual(result.errors,[])
  assert.equal(result.sections.length,3)
  assert.deepEqual(result.gaps,[],'Lücken im Web-Audio-Zeitplan')
