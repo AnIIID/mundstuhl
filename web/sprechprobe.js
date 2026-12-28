@@ -331,16 +331,32 @@ const micProcessor=String.raw`
 class MouthInput extends AudioWorkletProcessor {
  constructor(){
   super()
-  this.frame=new Int16Array(512)
+  this.frames=[]
+  this.energy=[]
   this.pos=0
  }
  process(inputs){
-  const samples=inputs[0]?.[0]
-  if(samples)for(const v of samples){
-   this.frame[this.pos++]=Math.round(32767*Math.max(-1,Math.min(1,v)))
-   if(this.pos===512){
-    this.port.postMessage(this.frame.buffer,[this.frame.buffer])
-    this.frame=new Int16Array(512)
+  // Mono ist nur ein Wunsch an den Treiber. Bei Stereo kann ausschließlich
+  // rechts das Mikrofon liegen. Eine Summe könnte gegenphasigen Ton löschen.
+  const channels=inputs[0]
+  if(!channels.length)return true
+  if(channels.length!==this.frames.length){
+   this.frames=channels.map(()=>new Float32Array(512))
+   this.energy=channels.map(()=>0)
+   this.pos=0
+  }
+  for(let i=0;i<channels[0].length;i++){
+   for(let c=0;c<channels.length;c++){
+    const v=channels[c][i]
+    this.frames[c][this.pos]=v
+    this.energy[c]+=v*v
+   }
+   if(++this.pos===512){
+    const best=this.energy.indexOf(Math.max(...this.energy))
+    const pcm=new Int16Array(512)
+    for(let j=0;j<512;j++)pcm[j]=Math.round(32767*Math.max(-1,Math.min(1,this.frames[best][j])))
+    this.port.postMessage(pcm.buffer,[pcm.buffer])
+    this.energy.fill(0)
     this.pos=0
    }
   }
@@ -417,9 +433,55 @@ async function* dialogueLines(history,input,signal){
 
 function setupConversation(){
  const mic=$('#microphone'),status=$('#callStatus')
+ const devices=$('#micDevice'),meter=$('#micLevel'),picker=$('#micInput')
  let call=null,hide
+ function level(value){
+  meter.style.setProperty('--level',value)
+  meter.setAttribute('aria-valuenow',Math.round(100*value))
+ }
+ async function listInputs(session){
+  const sources=await navigator.mediaDevices.enumerateDevices?.().catch(()=>[])??[]
+  if(call!==session)return
+  const track=session.mic.getAudioTracks()[0]
+  const inputs=sources.filter(x=>x.kind==='audioinput'&&x.deviceId)
+  const current=session.deviceId||track.getSettings().deviceId
+  const label=inputs.find(x=>x.deviceId==='default')?.label||(!session.deviceId&&track.label)
+  devices.replaceChildren(new Option(label||'Standardmikrofon',''))
+  for(const d of inputs){
+   if(d.deviceId!=='default')devices.add(new Option(d.label||'Eingang '+devices.length,d.deviceId))
+  }
+  devices.value=inputs.some(d=>d.deviceId===current)&&current!=='default'?current:''
+  devices.title=track.label||devices.selectedOptions[0].text
+  if(!inputs.length)devices.options[0].text=devices.title
+  devices.disabled=false
+ }
+ function monitor(session,data){
+  let peak=0
+  for(const x of new Int16Array(data))peak=Math.max(peak,Math.abs(x))
+  const now=session.lastFrame=performance.now()
+  if(peak>32){
+   session.signalAt=now
+   if(session.warning==='quiet'&&mic.dataset.state==='ready')state('ready','Signal da · Sprich mit mir')
+  }
+  level(clamp((20*Math.log10(Math.max(1,peak)/32768)+60)/54))
+ }
+ function checkInput(session){
+  if(call!==session||!session.ready||mic.dataset.state!=='ready'||session.warning)return
+  const now=performance.now()
+  const track=session.mic.getAudioTracks()[0]
+  const stalled=now-session.lastFrame>2500
+  const quiet=now-session.signalAt>=3500
+  if(!track.muted&&!stalled&&(session.heard||!quiet&&now-session.readyAt<9000))return
+  if(stalled)level(0)
+  state('ready',track.muted?'Mikrofon stumm. Stummschaltung prüfen oder Eingang wechseln.':
+   stalled?'Kein Audiostream. Oben ein anderes Mikrofon wählen.':
+   quiet?'Kein Pegel. Sprich kurz oder wähle oben ein anderes Mikrofon.':
+   'Ton kommt an, aber noch keine Sprache. Prüfe das Mikrofon oben.',true)
+  session.warning=quiet||stalled||track.muted?'quiet':'speech'
+ }
  function state(key,label='',error=false){
   clearTimeout(hide)
+  if(call)call.warning=false
   mic.dataset.state=key
   mic.title=key==='off'?'Gespräch starten':({
    loading:'Mikrofon verbinden',ready:'Hört zu',hearing:'Hört Dich',thinking:'Antwort wird vorbereitet',talking:'Spricht'
@@ -429,7 +491,8 @@ function setupConversation(){
   status.hidden=!label
   status.classList.toggle('error',error)
   status.textContent=label
-  if(label&&key!=='loading')hide=setTimeout(()=>status.hidden=true,error?9000:1600)
+  if(label&&key!=='loading'&&key!=='thinking'&&!(key==='ready'&&error))
+   hide=setTimeout(()=>status.hidden=true,error?9000:2000)
  }
  function rest(){
   const blank=pcmPlayer(null,0)
@@ -452,6 +515,9 @@ function setupConversation(){
   interrupt()
   call=null
   old.life.abort()
+  clearInterval(old.watch)
+  picker.hidden=true
+  level(0)
   old.socket?.close()
   old.mic?.getTracks().forEach(t=>t.stop())
   old.node?.port.close()
@@ -510,13 +576,15 @@ function setupConversation(){
     session.ready=true
     for(const frame of session.lead)session.socket.send(frame)
     session.lead.length=0
-    state('ready','Ich höre zu')
+    session.readyAt=session.signalAt=performance.now()
+    state('ready',session.fallback?'Gespeichertes Mikrofon fehlt. Standardmikrofon aktiv.':'Bereit · Sprich mit mir')
     break
    case 'start':
+    session.heard=true
     // Wenn noch kein Ton lief, war es eine Denkpause mitten im Beitrag.
     session.prefix=session.turn&&!session.turn.playing?session.turn.input+' ':''
     interrupt()
-    state('hearing')
+    state('hearing','Ich höre Dich')
     break
    case 'resume':
     interrupt()
@@ -527,6 +595,8 @@ function setupConversation(){
     // Die letzte bestätigte Fassung entscheidet. Bei einer Korrektur
     // verfallen sowohl die vorläufige Antwort als auch ihr Ton.
     const input=(session.prefix+msg.text).slice(-2000)
+    session.lastWords=msg.text
+    state('hearing',msg.text)
     if(session.turn?.input===input)break
     if(session.turn)interrupt()
     if(msg.event==='draft'||/[!?]$/.test(input))answer(session,input)
@@ -534,17 +604,17 @@ function setupConversation(){
    }
    case 'empty':
     interrupt()
-    state('ready')
+    state('ready','Bitte noch einmal, ich habe Dich nicht verstanden.')
     break
    case 'end':
     if(session.turn){
-     state('thinking')
+     state('thinking','„'+session.lastWords+'“ · Antwort wird vorbereitet …')
      session.turn.allow()
     }else state('ready')
     break
   }
  }
- async function enter(){
+ async function enter(deviceId=readLocal('micDevice',''),history=[]){
   if(!navigator.mediaDevices?.getUserMedia){
    state('off','Mikrofon braucht eine sichere lokale Browseradresse.',true)
    return
@@ -555,7 +625,7 @@ function setupConversation(){
   media.pause()
   const session=call={take:active,time:media.currentTime,draft:words.value,preview,disabled:play.disabled,
    voice:voiceSelect.value,style:voiceSelect.value==='piper'?$('#voiceStyle').value:'klar',
-   history:[],prefix:'',rig:layers.rig,hint:$('#voiceHint').textContent,life:new AbortController(),
+   history,prefix:'',rig:layers.rig,hint:$('#voiceHint').textContent,life:new AbortController(),
    archive:$('#archiveHint').textContent,lead:[]}
   if(session.rig)$('#skeleton').click()
   document.body.classList.add('inCall')
@@ -565,10 +635,25 @@ function setupConversation(){
    audioEngine??=new AudioContext()
    const input=session.input=new AudioContext({sampleRate:16000})
    const resumed=Promise.all([audioEngine.resume(),input.resume()]).catch(()=>false)
-   const stream=await navigator.mediaDevices.getUserMedia({video:false,audio:{
-    channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
+   const open=id=>navigator.mediaDevices.getUserMedia({video:false,audio:{
+    deviceId:id?{exact:id}:undefined,channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
+   let stream,fallback=false
+   try{stream=await open(deviceId)}
+   catch(e){
+    if(call!==session||!deviceId||!['OverconstrainedError','NotFoundError'].includes(e.name))throw e
+    deviceId=''
+    fallback=true
+    stream=await open('')
+   }
    if(call!==session){stream.getTracks().forEach(t=>t.stop());return}
    session.mic=stream
+   session.deviceId=deviceId
+   session.fallback=fallback
+   saveLocal('micDevice',deviceId)
+   devices.disabled=true
+   picker.hidden=false
+   listInputs(session)
+   navigator.mediaDevices.addEventListener('devicechange',()=>listInputs(session),{signal:session.life.signal})
    stream.getAudioTracks()[0].onended=()=>{if(call===session)exit('Mikrofon getrennt.')}
    const socket=session.socket=new WebSocket('ws://127.0.0.1:8786/hoeren')
    socket.onclose=e=>{
@@ -589,8 +674,12 @@ function setupConversation(){
    }finally{URL.revokeObjectURL(url)}
    if(call!==session)return
    const node=session.node=new AudioWorkletNode(input,'mouth-input')
+   node.onprocessorerror=()=>{if(call===session)exit('Mikrofonverarbeitung unterbrochen. Gespräch erneut starten.')}
+   session.lastFrame=performance.now()
+   session.watch=setInterval(()=>checkInput(session),500)
    node.port.onmessage=e=>{
     if(call!==session)return
+    monitor(session,e.data)
     // Beim ersten Laden von Parakeet den Anfang der Frage behalten.
     if(!session.ready){
      if(session.lead.length>=625)return exit('Spracherkennung lädt zu lange. Bitte erneut starten.')
@@ -601,18 +690,28 @@ function setupConversation(){
     if(socket.bufferedAmount>768000)return exit('Spracherkennung kommt nicht nach. Bitte erneut starten.')
     socket.send(e.data)
    }
-   input.createMediaStreamSource(stream).connect(node).connect(input.destination)
+   session.source=input.createMediaStreamSource(stream)
+   session.source.connect(node).connect(input.destination)
   }catch(e){
    if(call===session)exit(e.name==='NotAllowedError'?'Mikrofonzugriff blockiert. Im Browser für Mundstuhl zulassen.':
+    e.name==='NotFoundError'?'Kein Mikrofon gefunden. Gerät anschließen und erneut starten.':
+    e.name==='NotReadableError'?'Mikrofon nicht lesbar. Andere Audioanwendungen und Windows-Eingang prüfen.':
     'Mikrofon konnte nicht starten. Eingabegerät prüfen.')
   }
  }
  mic.onclick=()=>call?exit():enter()
+ devices.onchange=()=>{
+  if(!call)return
+  const {history}=call,id=devices.value
+  // Angefangene Äußerung und Audiopuffer verwerfen, abgeschlossene Runden behalten.
+  exit()
+  enter(id,history)
+ }
  mic.disabled=false
  document.addEventListener('keydown',e=>{
   if(!call)return
   if(e.key==='Escape'){e.preventDefault();exit()}
-  if(e.target!==mic&&['Space','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault()
+  if(e.target!==mic&&e.target!==devices&&['Space','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault()
   e.stopPropagation()
  },true)
  document.addEventListener('visibilitychange',()=>{if(document.hidden)exit()})
