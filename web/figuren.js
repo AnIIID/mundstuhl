@@ -11,7 +11,7 @@ const figures={
   // Neun Stützstellen der Lippennaht in Porträtpixeln.
   seamFrom:486,seamTo:660,
   seam:[657,654,648,646,646,645,645,649,652],
-  eyes:[[466,408.5],[638.5,404.5]],iris:[463.6,405.8,638.7,401.1],eyeSize:[39,14],slope:[.10,-.18],
+  eyes:[[466,408.5],[638.5,404.5]],iris:[463.6,405.8,638.7,401.1],eyeSize:[39,14],slope:[.10,-.18],pores:[548,745,.25],
   ears:[369,735,488],
   // Schmalere, etwas hellere Zähne in einem kleineren Kiefer.
   teeth:{size:[.86,.94,.62,.93],tint:[.83,.70,.51]},
@@ -33,7 +33,7 @@ const figures={
   // Größere Iris im kleineren Auge, glattes Augenweiß ohne Äderchen.
   globe:[1.26,43,.04],
   // Iris sitzt näher an der Nase. Die Braue beginnt dicht über dem Lid.
-  lid:[5.5,-2.5,.5],nose:[528,30],
+  lid:[5.5,-2.5,.5],pores:[640,745,.8],nose:[528,30],
   ears:[386,736,496],
   teeth:{size:[1.22,1.12,.22,1.2],tint:[.93,.87,.74]},
   hems:[794,800],

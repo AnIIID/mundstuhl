@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import {writeFileSync} from 'node:fs'
 
-const names=(process.env.FIGUR||'ghoul,ghulfrau').split(',')
+const names=(process.env.FIGUR||'ghoul,ghulfrau,fiete').split(',')
 export default async ({cdp,goto,sleep,eval:ev})=>{
  await cdp('Page.addScriptToEvaluateOnNewDocument',{source:"Object.defineProperty(window,'localStorage',{value:sessionStorage})"})
  const all={}

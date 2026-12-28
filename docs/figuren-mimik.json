@@ -1,0 +1,53 @@
+{
+ "ghoul": {
+  "stamp": 1.7958124999999998,
+  "moods": {
+   "reluctant": 17.93,
+   "doubt": 19.94,
+   "mock": 24.65,
+   "curious": 17.49,
+   "tired": 14.39,
+   "threat": 21.29,
+   "joy": 26.41,
+   "shock": 20.11,
+   "sad": 14.29,
+   "angry": 26.9,
+   "fear": 17.59
+  },
+  "glError": 0
+ },
+ "ghulfrau": {
+  "stamp": 1.7958124999999998,
+  "moods": {
+   "reluctant": 18.02,
+   "doubt": 20.18,
+   "mock": 25.19,
+   "curious": 17.72,
+   "tired": 14.55,
+   "threat": 21.83,
+   "joy": 26.85,
+   "shock": 20.32,
+   "sad": 15.16,
+   "angry": 27.57,
+   "fear": 17.82
+  },
+  "glError": 0
+ },
+ "fiete": {
+  "stamp": 1.7958124999999998,
+  "moods": {
+   "reluctant": 17.92,
+   "doubt": 19.82,
+   "mock": 27.38,
+   "curious": 18.06,
+   "tired": 14.6,
+   "threat": 21.91,
+   "joy": 27.98,
+   "shock": 20.04,
+   "sad": 15.51,
+   "angry": 27.61,
+   "fear": 17.84
+  },
+  "glError": 0
+ }
+}

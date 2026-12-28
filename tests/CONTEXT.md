@@ -1,6 +1,7 @@
 # Browserprüfungen
 
 - figuren.mjs prüft Ghul, Ghul-Frau und Fiete gleich (FIGUR wählt eine). Lider, Zähne, M/B/P, Haare, Kleidung, Kulisse.
+- figuren-mimik.mjs legt je Figur eine Tafel mit allen Stimmungen und Grenzhaltungen nach ergebnis/vergleich/.
 - ghoul-mesh.mjs prüft Büsten, Player und Wechsel zu Haut V2.
 - konversation.mjs wie bildrig.mjs mit lokalem Piper-Zeitmodell und GNM. MUNDSTUHL_ERIC=1 testet zusätzlich Qwen.
 - freisprechen.mjs nutzt ein Testmikrofon, lokale Modelle und MUNDSTUHL_DIALOG (piper oder qwen:aiden).

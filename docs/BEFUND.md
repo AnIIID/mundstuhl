@@ -549,5 +549,7 @@ Die Ghul-Frau lief mit einem Porträt, das zeilenweise auf die Anker des Ghuls g
 - Augenmaß, Irisgröße, Lidfalte, Zahnform, Haaransatz, freie Strähnen und Kieferzug stehen je Figur in `web/figuren.js`.
 - `tests/figuren.mjs` prüft alle drei gleich: 18 von 18 M-, B- und P-Verschlüssen, keine Irisbewegung bei geschlossenem Lid, keine Bewegung der Kulisse, starre Zahnreihen.
 - Der Ghul ist in acht festen Haltungen pixelgleich mit dem Stand vor dem Umbau.
+- Geschlossene Lider zeigten gedehnte Fotofalten. Jetzt bleibt die Lidfalte stehen, die Lidhaut darunter entsteht aus gemitteltem Farbton und unverzerrten Poren (`pores` je Figur). Der Ghul ist dabei in sechs Lidstellungen pixelgleich geblieben.
+- `tests/figuren-mimik.mjs` zeigt elf Stimmungen und sieben Grenzhaltungen je Figur. Der größte Hub je Stimmung liegt bei allen drei zwischen 14 und 28 Rigpixeln.
 
-Grenzen: `ghul-kontakt.mjs` und `bildrig.mjs` schlagen auch ohne diese Änderungen fehl. Stimme und Persönlichkeit der beiden Figuren sind nicht auf Rosts Umfang ausgebaut. Bei Drehungen weit über den Sprechbewegungen fehlen weiterhin Seitenflächen.
+Grenzen: `ghul-kontakt.mjs` und `bildrig.mjs` schlagen auch ohne diese Änderungen fehl. `ghul-mimik.mjs` findet einen zusätzlichen Spott-Akzent, mit altem und neuem Lid gleich. Stimme und Persönlichkeit der beiden Figuren sind nicht auf Rosts Umfang ausgebaut. Bei Drehungen weit über den Sprechbewegungen fehlen weiterhin Seitenflächen.
