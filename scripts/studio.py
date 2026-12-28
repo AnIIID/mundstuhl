@@ -51,7 +51,7 @@ for sample in ("eric", "ryan", "klar", "betont", "einzeln"):
 # Only these public extracts are served. Private laboratory runs stay local.
 assets.update("/_tools/riglabor/ghoul/" + filename for filename in (
     "motion.json", "Diego0.wav", "Diego1.wav", "Diego2.wav", "Gereon0.wav", "Carolin0.wav"))
-assets.update({"/web/ghoul.html", "/web/nrmlz_bg.wasm", "/web/studio.css", "/quelle/vault-boy.png", "/quelle/ghoul-lederjacke.png", "/quelle/ghul-frau.png"})
+assets.update({"/web/ghoul.html", "/web/nrmlz_bg.wasm", "/web/studio.css", "/quelle/vault-boy.png", "/quelle/ghoul-lederjacke.png", "/quelle/ghul-frau.png", "/quelle/fiete-funk.png"})
 assets.update("/quelle/ebenen/" + p.name for p in (ROOT / "quelle/ebenen").glob("*.webp"))
 assets.update({"/web/transfer.html", "/lehrer/morgen.mp4", "/_tools/face_landmarker.task"})
 vision = "/_tools/transfer/node_modules/@mediapipe/tasks-vision/"

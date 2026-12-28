@@ -12,6 +12,8 @@
 - transfer.html nutzt createNora.transfer mit der Videouhr (25 Hz). Ton nur im Studio-Clip.
 - laute.js verbindet Gruppen und Profile, lautdiagnose.js zeigt Paare. Skriptreihenfolge beachten.
 - ghoul.html über Studio. nora.js vermisst Videos. kopf.js nutzt Porträtpixel und Radiant.
+- figuren.js beschreibt Figuren mit eigenen Ebenen (ghulfrau, fiete). Gewichte rechnen im Rigraum des Ghuls, k und mouth legen ihn ins Porträt. Fotos nie auf Ghul-Anker ziehen.
+- layered trennt Kulisse, Körper und Kopf. front legt den Kragen vor das Kinn. Neue Figur: Eintrag in figures, avatarIds, Knopf und Option.
 - figur=vault nutzt in kopf.js die 1199×1312-Kontur mit Haarmaske und fester Kulisse.
 - schaedel.js glättet bei 25 Hz. jawRotation dreht Kinn und Zahnanker um die 3D-Achse. Lippenspalt separat, Seitenspur optional, kein Vorschub.
 - DiegoGNM behält Ghul oder Vault. indexAt/timeAt für Bildzeiten. Konturwahl ändert nur den Spalt. Kein Lernclip.

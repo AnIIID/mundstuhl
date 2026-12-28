@@ -539,3 +539,15 @@ Die Mikrofonprobe in `D:\Projekte\mundstuhl\tests\freisprechen.mjs` misst den er
 Rost hat fünf geschriebene Erinnerungen und sechs wechselnde Konter. Freie Fragen beantwortet weiter das lokale Sprachmodell. Es hat in mehreren Versuchen grammatisch oder inhaltlich schwache Geschichten geliefert. Deshalb haben offene Erzählwünsche zu Bunker und Wüste eigene Szenen mit festgelegter Mimik. Bekannte Varianten der Erkennung wie „Erzählen wir“ werden dabei berücksichtigt. Die Konter gelten nur bei einem Einwurf während laufender Ausgabe nach mindestens 140 ms. Ein vorläufiges Transkript schaltet den nächsten Spruch nicht frei.
 
 Die Prüfung erfasst weder Raumhall noch Rückkopplungen am echten Mikrofon. Fällt die Liefergeschwindigkeit erst nach Wiedergabebeginn stark ab, können weiterhin Lücken entstehen.
+
+## Ghul-Frau und Fiete Funk auf dem Stand des Ghuls (28.12.2026)
+
+Die Ghul-Frau lief mit einem Porträt, das zeilenweise auf die Anker des Ghuls gezogen war. Ihre Augen lagen dadurch neben den Lidmasken, der Blick bewegte sich kaum und die Kulisse drehte sich mit dem Kopf.
+
+- Jede Figur hat ein eigenes Netz im Maßstab ihres Porträts (Ghul-Frau 1,29, Fiete 1,60). Muskelzüge, Kiefer und Lippenphysik rechnen weiter im Rigraum des Ghuls.
+- Kulisse, Körper und Kopf sind getrennte Ebenen mit Haarmaske. Fietes Rollkragen liegt vor dem Kinn.
+- Augenmaß, Irisgröße, Lidfalte, Zahnform, Haaransatz, freie Strähnen und Kieferzug stehen je Figur in `web/figuren.js`.
+- `tests/figuren.mjs` prüft alle drei gleich: 18 von 18 M-, B- und P-Verschlüssen, keine Irisbewegung bei geschlossenem Lid, keine Bewegung der Kulisse, starre Zahnreihen.
+- Der Ghul ist in acht festen Haltungen pixelgleich mit dem Stand vor dem Umbau.
+
+Grenzen: `ghul-kontakt.mjs` und `bildrig.mjs` schlagen auch ohne diese Änderungen fehl. Stimme und Persönlichkeit der beiden Figuren sind nicht auf Rosts Umfang ausgebaut. Bei Drehungen weit über den Sprechbewegungen fehlen weiterhin Seitenflächen.

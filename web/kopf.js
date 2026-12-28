@@ -240,6 +240,8 @@ async function createHead(canvas,overlay){
  uniform bool layered,bodyFront;
  // Größe der Iris, ihr Radius im Foto und die Zeichnung im Augenweiß.
  uniform vec3 globeShape;
+ // Abstand der Iris zur Augenmitte je Seite, Höhe der Lidfalte.
+ uniform vec3 lidShape;
  uniform vec3 placed,strandDark,strandLight,enamelTint;
  uniform vec4 irisAt,dental;
  uniform vec2 hems;
@@ -368,7 +370,7 @@ async function createHead(canvas,overlay){
  // Lidhaut, Augenwinkel und Schatten bleiben am Schädel.
  vec3 eyeball(vec2 q,vec2 size,vec2 center,vec2 scale,vec3 original,bool left){
   float radius=scale.x*1.08;
-  vec2 origin=center+vec2(0.,-.19*scale.y);
+  vec2 origin=center+vec2(left?lidShape.x:lidShape.y,-.19*scale.y);
   vec2 xy=(q-origin)/radius;
   float z=sqrt(max(0.,1.-dot(xy,xy)));
   vec2 s=sin(gaze),c=cos(gaze);
@@ -451,11 +453,20 @@ async function createHead(canvas,overlay){
   if(layered){
    // Die ganze Lidfalte gleichmäßig strecken. Eine einzelne Pixelreihe
    // über der Wimpernkante würde beim Schließen zu Streifen verschmieren.
-   float crease=rest-1.25;
-   above=p.y<crease?p.y:mix(crease,rest-.20,clamp((p.y-crease)/max(.1,lid-crease),0.,1.));
+   float crease=rest-lidShape.z;
+   above=p.y<crease?p.y:mix(crease,rest-.16*lidShape.z,clamp((p.y-crease)/max(.1,lid-crease),0.,1.));
   }
   float below=max(bottom+.07,p.y+(bottom-lower)*v);
   vec3 skinTop=portraitSample(face,(center+vec2(p.x,above)*scale)/size).rgb;
+  if(layered&&lidShape.z<.8){
+   // Unter tiefen Brauen ist kaum Lidhaut im Foto. Glatte Haut vom
+   // Unterlid ergänzen, damit keine Faltenschatten gedehnt werden.
+   float t=clamp((p.y-rest+lidShape.z)/max(.1,lid-rest+lidShape.z),0.,1.);
+   vec2 bag=vec2(.72*p.x,bottom+mix(.95,.42,t));
+   vec3 plain=portraitSample(face,(center+bag*scale)/size).rgb*(1.02-.16*t*t);
+   float reach=smoothstep(rest-.30,rest+.22,p.y)*smoothstep(0.,.5,lid-rest);
+   skinTop=mix(skinTop,plain,reach);
+  }
   vec3 skinBottom=portraitSample(face,(center+vec2(p.x,below)*scale)/size).rgb;
   float boundary=mix(lid,lower,.5);
   vec3 cover=mix(skinTop,skinBottom,smoothstep(boundary-edge,boundary+edge,p.y));
@@ -585,7 +596,7 @@ async function createHead(canvas,overlay){
   if(leather&&rigPixel.y>530.)screen=garment(rigPixel,screen,light);
   float neck=(1.-smoothstep(655.,800.,screen.y))*(1.-smoothstep(104.,150.,abs(screen.x-561.)));
   // Der Strick gibt dem Kinn nur teilweise nach.
-  if(bodyFront)neck=.55*(1.-smoothstep(700.,815.,screen.y))*(1.-smoothstep(195.,235.,abs(screen.x-561.)));
+  if(bodyFront)neck=.85*(1.-smoothstep(700.,815.,screen.y))*(1.-smoothstep(195.,235.,abs(screen.x-561.)));
   screen-=neck*neckMotion;
   vec4 body=portraitSample(bodyPlate,screen/size);
   body.rgb*=1.+light*(.42+body.r);
@@ -752,7 +763,7 @@ async function createHead(canvas,overlay){
  noraBase.src=noraProfile.portrait
  await noraBase.decode()
  const portraitTexture=texture(noraBase)
- const uniforms=Object.fromEntries(['shoulderL','shoulderR','leather','apertureDelta','forehead','fixedTeeth','upperRow','lowerRow','vault','inspect','showStrain','showBinding','jawSide','gaze','eyeLeft','eyeRight','lids','chinDelta','neckMotion','nora','bodyPlate','fringe','plateCount','photoPose','layered','bodyFront','globeShape','placed','strandDark','strandLight','enamelTint','irisAt','dental','hems','upperShift'].map(name=>[name,gl.getUniformLocation(program,name)]))
+ const uniforms=Object.fromEntries(['shoulderL','shoulderR','leather','apertureDelta','forehead','fixedTeeth','upperRow','lowerRow','vault','inspect','showStrain','showBinding','jawSide','gaze','eyeLeft','eyeRight','lids','chinDelta','neckMotion','nora','bodyPlate','fringe','plateCount','photoPose','layered','bodyFront','globeShape','lidShape','placed','strandDark','strandLight','enamelTint','irisAt','dental','hems','upperShift'].map(name=>[name,gl.getUniformLocation(program,name)]))
  gl.uniform1i(uniforms.bodyPlate,1)
  gl.uniform1i(uniforms.fringe,2)
  // Körper, Kopf und Kulisse einer Figur. Netz und Haare erst beim ersten Laden.
@@ -1144,6 +1155,7 @@ async function createHead(canvas,overlay){
   gl.uniform1i(ghoulEyes,!!fig||!isNora&&!stack.length&&portraitBase===ghoulTexture)
   gl.uniform1i(uniforms.layered,!!fig)
   gl.uniform1i(uniforms.bodyFront,!!fig?.front)
+  gl.uniform3fv(uniforms.lidShape,fig?.lid||[0,0,1.25])
   gl.uniform3fv(uniforms.globeShape,fig?.globe||[1,41,.28])
   gl.uniform3f(uniforms.placed,ox,oy,k)
   gl.uniform1f(uniforms.upperShift,fig?.lift||0)

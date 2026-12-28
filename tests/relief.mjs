@@ -63,7 +63,7 @@ export default async ({cdp,goto,eval:ev,sleep,click})=>{
   report[avatar]=result
  }
  await load()
- assert.deepEqual(await ev('shapes.map(s=>s.earLeft)'),[34,-40,0])
+ assert.deepEqual(await ev('shapes.slice(0,3).map(s=>s.earLeft)'),[34,-40,0])
  return report
 }
 

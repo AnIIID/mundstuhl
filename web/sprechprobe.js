@@ -147,7 +147,7 @@ function setupProbes(){
  }
  function freezeBlink(){
   const eyes=eyeProfiles[avatarIndex],seed=expressionSeed(active.text)
-  const quiet=avatarIndex===0&&expression.value!=='old'
+  const quiet=isActor()&&expression.value!=='old'
   const times=[]
   let closed=false
   for(let ms=0;ms<media.duration*1000;ms+=5){
@@ -459,7 +459,8 @@ async function* dialogueLines(history,input,signal,cut){
   'Zum Beispiel über den Bunkerwart, eine mutierte Ratte, den defekten Aufzug oder die Bürokratie nach dem Weltuntergang. Erfinde Neues. '+
   'Bei ernsten Dingen sei ehrlich und zugewandt. Merke dir Namen und greife frühere Details wieder auf.',
   '', 'Du bist ein neugieriger, optimistischer Bunkerbewohner im Ödland.',
-  'Du bist eine schlagfertige Ghul-Frau aus dem Ödland, mit trockenem Humor.'
+  'Du bist eine schlagfertige Ghul-Frau aus dem Ödland, mit trockenem Humor.',
+  'Du bist Fiete Funk, Moderator eines winzigen Hafenradios. Du bist gemütlich, neugierig und norddeutsch trocken. Du magst Seewetter, Fischbrötchen und seltsame Höreranrufe.'
  ][avatarIndex]
  const acting=sceneEnabled(),retort=rostRetort(input,cut)
  const line=(text,mimik)=>({text,original:acting&&directions.has(mimik)?'['+mimik+'] '+text:text})

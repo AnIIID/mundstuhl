@@ -29,9 +29,11 @@ const figures={
   k:1.6,mouth:[566,660],lift:38,front:true,
   seamFrom:441,seamTo:691,
   seam:[660,661,660,658,659,658,658,660,661],
-  eyes:[[504.5,435.5],[622,435.5]],iris:[504.5,434.5,622,434.5],eyeSize:[29.5,15.5],slope:[.02,-.02],
+  eyes:[[499,435.5],[624.5,435.5]],iris:[504.5,434.5,622,434.5],eyeSize:[32,15.5],slope:[.02,-.02],
   // Größere Iris im kleineren Auge, glattes Augenweiß ohne Äderchen.
-  globe:[1.36,43,.04],nose:[528,30],
+  globe:[1.26,43,.04],
+  // Iris sitzt näher an der Nase. Die Braue beginnt dicht über dem Lid.
+  lid:[5.5,-2.5,.5],nose:[528,30],
   ears:[386,736,496],
   teeth:{size:[1.22,1.12,.22,1.2],tint:[.93,.87,.74]},
   hems:[794,800],

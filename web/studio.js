@@ -75,13 +75,13 @@ function notice(message,error=false){
   if(probeMode&&error)$('#archiveHint').textContent=message
  }
 }
-const avatarIds=['ghoul','nora','vault','ghulfrau']
+const avatarIds=['ghoul','nora','vault','ghulfrau','fiete']
 let avatarIndex=0
 // Der Ghul und alle Figuren mit eigenen Ebenen spielen Mimik, Haare und Kleidung.
 const figureId=()=>typeof figures!=='undefined'&&figures[avatarIds[avatarIndex]]?avatarIds[avatarIndex]:null
 const isActor=()=>avatarIndex===0||!!figureId()
-function selectAvatar(value,vault=false,female=false){
- const next=value?1:vault?2:female?3:0
+function selectAvatar(value,vault=false,female=false,figure=null){
+ const next=figure?avatarIds.indexOf(figure):value?1:vault?2:female?3:0
  const changed=avatarIndex!==next
  if(changed){stopAnalysis();endLidTest();configureRig.end()}
  if(next!==0&&humanActive)$('#humanToggle').click()
@@ -109,7 +109,7 @@ function selectAvatar(value,vault=false,female=false){
  }
  if(!studioMode){
   $('#liveAvatar').value=avatarIds[next]
-  words.placeholder=next===3?'Was soll die Ghul-Frau sagen?':next===2?'Was soll Vault Boy sagen?':'Was soll der Ghul sagen?'
+  words.placeholder=next===4?'Was soll Fiete Funk sagen?':next===3?'Was soll die Ghul-Frau sagen?':next===2?'Was soll Vault Boy sagen?':'Was soll der Ghul sagen?'
  }
  $('.stage').setAttribute('aria-label',name)
  $('.subtitle').textContent=value?'Archiv · Nora':name
@@ -279,6 +279,7 @@ function configure(){
  configureView()
  $('#vault').onclick=()=>selectAvatar(false,true)
  $('#ghulfrau').onclick=()=>selectAvatar(false,false,true)
+ $('#fiete').onclick=()=>selectAvatar(false,false,false,'fiete')
  $('#ghoul').onclick=()=>selectAvatar(false)
  $('#nora').onclick=()=>selectAvatar(true)
  $('#nora img').src=noraProfile.portrait
@@ -800,7 +801,7 @@ function ghoulJaw(p,section,t,drive){
  }
  const edge=clamp(((section?.duration??Infinity)-t)/.16)
  // Seite und Stärke des Kieferzugs gehören zur Figur, nicht zum Laut.
- const own=figures?.[figureId()]?.acting||{side:-6.6,open:1,snarl:1,smirk:1}
+ const own=(figureId()&&figures[figureId()].acting)||{side:-6.6,open:1,snarl:1,smirk:1}
  const pull=(p.jawPull??clamp(p.gap/16))*edge*edge*(3-2*edge)*drive
  const open=clamp((p.gap-3)/10)*(1-(p.labiodental||0))
  p.jawSide+=own.side*pull
@@ -1494,7 +1495,7 @@ function configureModes(){
   button.after(link)
  }
  $('#speaker').append(voiceSelect,$('#voiceHint'))
- $('#liveAvatar').onchange=e=>selectAvatar(false,e.target.value==='vault',e.target.value==='ghulfrau')
+ $('#liveAvatar').onchange=e=>selectAvatar(false,e.target.value==='vault',e.target.value==='ghulfrau',e.target.value==='fiete'?'fiete':null)
  voiceSelect.setAttribute('aria-label','Stimme')
  $('#generate span').textContent='Sprechen'
  $('#generate').title='Sprechen mit Enter'
@@ -1536,6 +1537,10 @@ async function init(){
   $('#liveAvatar option[value=ghulfrau]').disabled=false
   $('#liveAvatar').disabled=false
  }).catch(()=>notice('Ghul-Frau konnte nicht geladen werden',true))
+ const fieteReady=loadFigure('fiete').then(()=>{
+  $('#fiete').disabled=false
+  $('#liveAvatar option[value=fiete]').disabled=false
+ }).catch(()=>notice('Fiete Funk konnte nicht geladen werden',true))
  const requestedVault=new URLSearchParams(location.search).get('figur')==='vault'
  const ready=vault.querySelector('img').decode().then(()=>{
   render.loadVault(vault.querySelector('img'))
@@ -1547,6 +1552,10 @@ async function init(){
  if(new URLSearchParams(location.search).get('figur')==='ghulfrau'){
   await womanReady
   if(!$('#ghulfrau').disabled)selectAvatar(false,false,true)
+ }
+ if(new URLSearchParams(location.search).get('figur')==='fiete'){
+  await fieteReady
+  if(!$('#fiete').disabled)selectAvatar(false,false,false,'fiete')
  }
  if(requestedVault){
   await ready

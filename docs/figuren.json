@@ -1,4 +1,17 @@
 {
+ "ghoul": {
+  "closedIris": 0,
+  "openIris": 2680,
+  "scenery": 0,
+  "toothDrift": 9.947598300641403e-14,
+  "maxGap": 24.45308220386505,
+  "seals": 18,
+  "sealed": 18,
+  "hair": 3.2179198094620265,
+  "jacket": 14307,
+  "msPerFrame": 25.5,
+  "glError": 0
+ },
  "ghulfrau": {
   "closedIris": 0,
   "openIris": 4516,
@@ -9,7 +22,7 @@
   "sealed": 18,
   "hair": 3.2179198094620265,
   "jacket": 14361,
-  "msPerFrame": 29.1,
+  "msPerFrame": 7.9,
   "glError": 0
  }
 }
