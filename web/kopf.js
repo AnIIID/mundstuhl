@@ -37,7 +37,7 @@ function hairMotion(t,pose,air,fine=false){
 
 // Lose Härchen vor der Kontur. Jede Kurve ist am Kopfnetz verwurzelt.
 // Die Tangenten der Segmente drehen sich, ihre räumliche Länge bleibt fest.
-function makeFlyaways(gl,fine=false){
+function makeFlyaways(gl,fine=false,fig=null){
  // Kubische Leitkurven, von der Wurzel zur Spitze, in Porträtpixeln.
  const guides=[
   [0,349,224,297,267,255,339,249,401],
@@ -57,7 +57,10 @@ function makeFlyaways(gl,fine=false){
  ]
  // Kurze Gegenbögen am Ohr, auslaufende Nackenlocken und feine
  // Deckhaare. Erste Punkte auf der Haarseite, nie auf der Ohrmuschel.
- if(fine)guides.push(
+ // Eigene Leitkurven im Rigraum, die Länge im Maßstab des Porträts.
+ const scale=fig?.k||1
+ if(fig)guides.splice(0,Infinity,...figureGuides(fig))
+ else if(fine)guides.push(
   [4,304,432,286,479,344,490,318,533],
   [4,323,485,350,527,308,534,354,560],
   [4,365,520,332,540,393,543,345,579],
@@ -131,7 +134,7 @@ function makeFlyaways(gl,fine=false){
    const twist=s.flex*.014*drift.z
    for(let n=0;n<=segments;n++){
     const t=n/segments
-    const [dx,dy,dz]=s.steps[Math.max(0,n-1)]
+    const [dx,dy,dz]=s.steps[Math.max(0,n-1)].map(d=>d*scale)
     // Der Ansatz folgt dem Netz. Entlang der Faser wird die
     // langsamere Biegung der Spitzen zunehmend wirksam.
     const tip=fine&&s.mode<2?p.hair[4+s.mode]:drift
@@ -233,6 +236,12 @@ async function createHead(canvas,overlay){
  uniform bool leather;
  uniform int plateCount;
  uniform bool nora,vault,ghoulEyes;
+ // Figuren mit eigenen Ebenen. placed: Versatz und Maßstab vom Rig ins Bild.
+ uniform bool layered;
+ uniform vec3 placed,strandDark,strandLight,enamelTint;
+ uniform vec4 irisAt,dental;
+ uniform vec2 hems;
+ uniform float upperShift;
  // Augen und Lippen des Vault Boy im gemeinsamen Rig ausrichten.
  // Am Metallrahmen bleibt die Abbildung unverändert.
  const vec2 vaultSize=vec2(1199.,1312.);
@@ -245,6 +254,8 @@ async function createHead(canvas,overlay){
   return p/vec2(1122.,1402.);
  }
  vec4 portraitSample(sampler2D source,vec2 coord){
+  const vec2 size=vec2(1122.,1402.);
+  if(layered)return texture(source,(coord*size*placed.z+placed.xy)/size);
   return texture(source,vault?vaultUV(coord):coord);
  }
  // Der rote Kanal enthält die Kontur. Nur im grünen Randstreifen der
@@ -313,17 +324,17 @@ async function createHead(canvas,overlay){
  // Nur für das eingebaute Porträt. Die Abtastorte im Foto sind fest,
  // auch wenn im Rig Öffnung, Größe oder Sitz der Augen geändert werden.
  vec3 ghoulEye(vec2 size,bool left,vec2 xy,vec2 local,float z){
-  vec2 source=left?vec2(475.8,393.):vec2(646.5,393.);
+  vec2 source=left?irisAt.xy:irisAt.zw;
   float r=length(local);
   // Das Original enthält am Oberlid bereits einen Schlagschatten und
   // im Zentrum Glanzlichter. Nur den freien unteren Irisring verwenden.
   vec2 radial=local/max(.001,r);
   vec2 ring=vec2(radial.x,abs(radial.y))*clamp(41.*r,5.8,14.);
   ring.y=max(ring.y,1.8);
-  vec3 iris=texture(face,(source+ring)/size).rgb;
+  vec3 iris=portraitSample(face,(source+ring)/size).rgb;
   vec2 tangent=normalize(vec2(-ring.y,ring.x))*1.45;
-  vec3 mean=.5*(texture(face,(source+ring+tangent)/size).rgb+
-                texture(face,(source+ring-tangent)/size).rgb);
+  vec3 mean=.5*(portraitSample(face,(source+ring+tangent)/size).rgb+
+                portraitSample(face,(source+ring-tangent)/size).rgb);
   iris+=clamp(.85*(iris-mean),vec3(-.055),vec3(.055));
   iris*=.84+.16*smoothstep(-.32,.16,local.y);
   iris*=1.-.29*smoothstep(.278,.352,r);
@@ -333,10 +344,10 @@ async function createHead(canvas,overlay){
   // ortsfeste Kopie der Iris im frei werdenden Teil des Auges stehen lassen.
   // Grundton aus beiden Augenwinkeln. Die feine Zeichnung läuft auf
   // der Kugel in Originalgröße mit, damit Flecken nicht zu Streifen werden.
-  vec3 a=texture(face,(source+vec2(-20.,6.))/size).rgb;
-  vec3 b=texture(face,(source+vec2(19.,6.))/size).rgb;
+  vec3 a=portraitSample(face,(source+vec2(-20.,6.))/size).rgb;
+  vec3 b=portraitSample(face,(source+vec2(19.,6.))/size).rgb;
   vec2 tile=abs(mod(42.*local,vec2(18.,16.))-vec2(9.,8.));
-  vec3 grain=texture(face,(source+vec2(17.,1.)+tile)/size).rgb;
+  vec3 grain=portraitSample(face,(source+vec2(17.,1.)+tile)/size).rgb;
   vec3 white=mix(a,b,smoothstep(-.57,.57,xy.x));
   white+=clamp(grain-b,vec3(-.12),vec3(.12))*.28;
   white*=.54+.49*z-.22*smoothstep(.19,.42,xy.y);
@@ -388,18 +399,20 @@ async function createHead(canvas,overlay){
   return globe;
  }
  vec4 skinAt(vec2 size){
-  vec4 original=portraitSample(face,uv);
-  vec2 q=uv*size;
+  vec2 at=layered?(uv*size-placed.xy)/placed.z/size:uv;
+  vec4 original=portraitSample(face,at);
+  vec2 q=at*size;
+  float fy=q.y-upperShift;
   // Falten an der vorhandenen Textur vertiefen. Die lokale Helligkeit
   // entscheidet, wo Licht auf den Wulst und Schatten in die Furche fällt.
-  if(q.y>214.&&q.y<380.&&abs(q.x-562.)<140.&&any(notEqual(forehead,vec3(0.)))){
+  if(fy>214.&&fy<380.&&abs(q.x-562.)<140.&&any(notEqual(forehead,vec3(0.)))){
    float dx=q.x-562.;
    float lift=max(0.,mix(forehead.x,forehead.y,smoothstep(-38.,38.,dx)));
-   float front=lift*smoothstep(214.,262.,q.y)*(1.-smoothstep(316.,350.,q.y))*
+   float front=lift*smoothstep(214.,262.,fy)*(1.-smoothstep(316.,350.,fy))*
     (1.-smoothstep(87.,140.,abs(dx)));
-   float furrow=forehead.z*(1.-smoothstep(12.,56.,abs(dx)))*smoothstep(278.,334.,q.y)*(1.-smoothstep(354.,380.,q.y));
+   float furrow=forehead.z*(1.-smoothstep(12.,56.,abs(dx)))*smoothstep(278.,334.,fy)*(1.-smoothstep(354.,380.,fy));
    vec2 axis=vec2(2.6*furrow,3.2*front)/size;
-   vec3 mean=.5*(portraitSample(face,uv+axis).rgb+portraitSample(face,uv-axis).rgb);
+   vec3 mean=.5*(portraitSample(face,at+axis).rgb+portraitSample(face,at-axis).rgb);
    original.rgb+=clamp((original.rgb-mean)*(.68*front+.86*furrow),vec3(-.085),vec3(.064));
   }
   vec2 a=(q-eyeLeft.xy)/eyeLeft.zw,b=(q-eyeRight.xy)/eyeRight.zw;
@@ -473,12 +486,12 @@ async function createHead(canvas,overlay){
   vec2 panel=unturn(pixel-a.xy,root,a.z);
   float h=panel.y;
   float width=abs(panel.x-561.);
-  float frame=smoothstep(29.,92.,min(pixel.x,1122.-pixel.x))*(1.-smoothstep(1220.,1340.,h));
+  float frame=layered?1.:smoothstep(29.,92.,min(pixel.x,1122.-pixel.x))*(1.-smoothstep(1220.,1340.,h));
   float cloth=frame*smoothstep(546.+.60*max(0.,d-190.),610.+.60*max(0.,d-190.),h)
    *smoothstep(24.,85.,d)*smoothstep(95.,163.,d+.38*max(0.,h-850.));
   float arm=smoothstep(365.,432.,width+.29*(h-936.));
   vec2 sleeve=unturn(panel,root+vec2(side*125.,32.),a.w+.42*a.z);
-  float hem=(side<0.?803.:866.)-.21*(width-260.);
+  float hem=(side<0.?hems.x:hems.y)-.21*(width-260.);
   float lapel=(1.-smoothstep(hem-6.,hem+14.,h))*smoothstep(125.,166.,width)
    *(1.-smoothstep(318.,387.,width));
   vec2 flap=unturn(panel,vec2(561.+side*163.,627.),-1.6*a.w+1.15*a.z);
@@ -522,18 +535,18 @@ async function createHead(canvas,overlay){
  // schneiden das Bild aus, ihre UVs bestimmen keine Zahnkante.
  vec3 crown(vec3 base,vec2 q,float lower){
   float side=abs(q.x);
-  float u=q.x/mix(16.8,13.3,lower)+lower*.26;
+  float u=q.x/(dental.x*mix(16.8,13.3,lower))+lower*.26;
   float x=abs(fract(u)-.5)*2.;
   float tooth=floor(u);
-  float stain=fract(sin(tooth*31.7+lower+1.7)*41.3);
+  float stain=dental.z*fract(sin(tooth*31.7+lower+1.7)*41.3);
   float y=mix(-q.y,q.y,lower);
   float arc=side*side*.00135;
   float edge=y-arc-stain*1.65-1.6*pow(x,4.);
-  float root=mix(18.,12.,lower)-y;
+  float root=dental.y*mix(18.,12.,lower)-y;
   float coverage=smoothstep(-.55,.55,min(edge,root))
-    *(1.-smoothstep(.85,1.,x))*(1.-smoothstep(51.,65.,side));
+    *(1.-smoothstep(.85,1.,x))*(1.-smoothstep(51.*dental.w,65.*dental.w,side));
   float bevel=1.-.33*x*x-.2*exp(-abs(edge))-.28*smoothstep(3.,16.,y);
-  vec3 enamel=vec3(.79,.62,.42)*bevel*(1.-.26*lower-.18*stain-.004*min(side,65.));
+  vec3 enamel=enamelTint*bevel*(1.-.26*lower-.18*stain-.004*min(side,65.));
   return mix(base,enamel,coverage);
  }
  vec4 mouth(){
@@ -554,10 +567,25 @@ async function createHead(canvas,overlay){
   teeth=mix(vec3(.135,.045,.028),teeth,exposed);
   return vec4(teeth*(.25+.75*shade)*(1.-.38*purse),1.);
  }
+ // Kulisse steht, der Körper folgt Atmung und Schultern, der Kopf liegt mit
+ // eigener Deckung darüber. Kein Bildteil wird über eine Kante gezogen.
+ vec3 figure(vec2 pixel,vec2 size){
+  vec2 rigPixel=(pixel-placed.xy)/placed.z;
+  vec2 screen=rigPixel-bodyOffset/placed.z;
+  float light=0.;
+  if(leather&&rigPixel.y>530.)screen=garment(rigPixel,screen,light);
+  float neck=(1.-smoothstep(655.,800.,screen.y))*(1.-smoothstep(104.,150.,abs(screen.x-561.)));
+  screen-=neck*neckMotion;
+  vec4 body=portraitSample(bodyPlate,screen/size);
+  body.rgb*=1.+light*(.42+body.r);
+  vec4 head=skinAt(size);
+  vec3 scene=mix(texture(fringe,pixel/size).rgb,body.rgb,body.a);
+  return mix(scene,strainMap(head.rgb),head.a);
+ }
  void main(){
   if(regionId< -1.5){
-   if(gl_FragCoord.y>1354.)discard;
-   vec3 tint=mix(vec3(.64,.39,.22),vec3(1.,.61,.21),oral.x);
+   if(!layered&&gl_FragCoord.y>1354.)discard;
+   vec3 tint=mix(strandDark,strandLight,oral.x);
    color=vec4(tint,uv.y*(1.-smoothstep(.0,1.,abs(uv.x))));
    return;
   }
@@ -569,7 +597,7 @@ async function createHead(canvas,overlay){
    // Ableitungen der tatsächlich projizierten Dreiecke liefern die Normale.
    vec3 pos=vec3(gl_FragCoord.xy,surface.x);
    vec3 normal=normalize(cross(dFdx(pos),dFdy(pos)));
-   vec2 xy=nora?(uv*512.-vec2(-94.44,7.12))/.62:uv*vec2(1122.,1402.);
+   vec2 xy=nora?(uv*512.-vec2(-94.44,7.12))/.62:layered?(uv*vec2(1122.,1402.)-placed.xy)/placed.z:uv*vec2(1122.,1402.);
    vec2 grid=(xy-vec2(282.,126.))/24.;
    vec2 dist=abs(fract(grid+.5)-.5)/max(fwidth(grid),vec2(.0001));
    if(surface.y<0.)discard;
@@ -588,6 +616,10 @@ async function createHead(canvas,overlay){
    // lokale Kopfdrehung dürfen die Jacke nicht zusätzlich ziehen.
    vec2 pixel=vec2(gl_FragCoord.x,size.y-gl_FragCoord.y);
    vec2 screen=pixel-bodyOffset;
+   if(layered){
+    color=vec4(figure(pixel,size),1.);
+    return;
+   }
    // Der obere Metallrand liegt vor dem bewegten Haar. Beim Nicken
    // darf er weder mitwandern noch ein zweites Mal im Bild erscheinen.
    if(vault){
@@ -707,24 +739,25 @@ async function createHead(canvas,overlay){
  noraBase.src=noraProfile.portrait
  await noraBase.decode()
  const portraitTexture=texture(noraBase)
- const uniforms=Object.fromEntries(['shoulderL','shoulderR','leather','apertureDelta','forehead','fixedTeeth','upperRow','lowerRow','vault','inspect','showStrain','showBinding','jawSide','gaze','eyeLeft','eyeRight','lids','chinDelta','neckMotion','nora','bodyPlate','fringe','plateCount','photoPose'].map(name=>[name,gl.getUniformLocation(program,name)]))
+ const uniforms=Object.fromEntries(['shoulderL','shoulderR','leather','apertureDelta','forehead','fixedTeeth','upperRow','lowerRow','vault','inspect','showStrain','showBinding','jawSide','gaze','eyeLeft','eyeRight','lids','chinDelta','neckMotion','nora','bodyPlate','fringe','plateCount','photoPose','layered','placed','strandDark','strandLight','enamelTint','irisAt','dental','hems','upperShift'].map(name=>[name,gl.getUniformLocation(program,name)]))
  gl.uniform1i(uniforms.bodyPlate,1)
  gl.uniform1i(uniforms.fringe,2)
- let womanTexture
- render.loadWoman=source=>{
-  // Augen, Lippen und Kinn auf die bestehenden Ghul-Anker legen.
-  const canvas=document.createElement('canvas')
-  canvas.width=1122
-  canvas.height=1402
-  const ctx=canvas.getContext('2d')
-  const rows=[[0,0],[406,396],[619,573],[762,680],[1020,1010],[1402,1402]]
-  for(let i=1;i<rows.length;i++){
-   const [a,b]=rows[i-1],[c,d]=rows[i]
-   ctx.drawImage(source,0,a,1122,c-a,-10,b,1122,d-b)
-   ctx.drawImage(source,1121,a,1,c-a,1112,b,10,d-b)
-  }
-  womanTexture=texture(canvas)
+ // Körper, Kopf und Kulisse einer Figur. Netz und Haare erst beim ersten Laden.
+ render.loadFigure=(id,images)=>{
+  const fig=figures[id],m=grid(false,fig)
+  m.fig=fig
+  m.skin=createGhoulSkin(m)
+  m.surface=cheekSurface(m)
+  m.locks=figureLocks(fig,m.vertices)
+  m.strands=makeFlyaways(gl,true,fig)
+  // makeFlyaways bindet eigene Puffer, danach wieder das Gesichtsnetz.
+  gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
+  m.textures=images.map(texture)
+  if(gl.getError()!==gl.NO_ERROR)throw Error('Ebenen passen nicht in den Grafikspeicher.')
+  figureModels.set(id,m)
+  model=null
  }
+ const figureModels=new Map()
  let vaultTexture,vaultMask
  render.loadVault=image=>{
   vaultTexture=texture(image)
@@ -850,24 +883,30 @@ async function createHead(canvas,overlay){
   return [...v,n]
  }
  // Gemeinsamer Raum, Nora hat eine andere Bildgröße und eine engere Kadrierung.
- function grid(isNora){
-  const w=isNora?512:1122,h=isNora?512:1402,k=isNora ? .62 : 1
-  const ox=isNora?254-562*k:0,oy=isNora?363-574*k:0
-  const xs=isNora?axis(w,184,324,5):axis(w,442,682,4)
-  const ys=isNora?axis(h,300,420,5):axis(h,502,646,4)
-  const cut=isNora?-1:ys.indexOf(574)
-  if(cut>=0)ys.splice(cut,0,574)
+ function grid(isNora,fig){
+  const w=isNora?512:1122,h=isNora?512:1402,k=fig?fig.k:isNora ? .62 : 1
+  const ox=fig?fig.mouth[0]-562*k:isNora?254-562*k:0,oy=fig?fig.mouth[1]-574*k:isNora?363-574*k:0
+  // Das feine Raster muss genau auf der Lippennaht liegen.
+  const line=fig?.mouth[1],mid=fig?.mouth[0]
+  const xs=fig?axis(w,mid-155,mid+155,5):isNora?axis(w,184,324,5):axis(w,442,682,4)
+  const ys=fig?axis(h,line-95,line+95,5):isNora?axis(h,300,420,5):axis(h,502,646,4)
+  const cut=isNora?-1:ys.indexOf(line??574)
+  if(cut>=0)ys.splice(cut,0,line??574)
   const vertices=[],indices=[],cols=xs.length
   function vertex(x,y,side,oral=-1){
    const u=(x-ox)/k,v=(y-oy)/k
-   const sy=v+(isNora?0:seam(u)*smooth(1-Math.abs(v-574)/62))
+   const curve=fig?figureSeam(fig,x)*smooth((103-Math.abs(u-562))/27):isNora?0:seam(u)
+   const sy=v+(isNora?0:curve*smooth(1-Math.abs(v-574)/62))
+   // Augen und Stirn auf die Muskelzonen des Ghuls beziehen.
+   const face=fig?fig.lift*smooth((540-sy)/90):0,fv=sy-face
    const dx=u-561
    // Erst außerhalb von Scheitel, Ohren und losen Strähnen zum
    // Hintergrund übergehen. Die Randzeilen bleiben auf dem Canvas.
    const ax=Math.abs(dx)
-   const top=unit(y/(isNora?42:48+66*smooth((ax-150)/160)))
-   const sideFade=smooth(((isNora?402:480)-ax)/(isNora?118:160))
-   const bottom=820-165*smooth((ax-130)/128)
+   const top=unit(y/(fig?24:isNora?42:48+66*smooth((ax-150)/160)))
+   // Mit eigener Kopfebene müssen nur noch die Bildränder ruhen.
+   const sideFade=fig?smooth(Math.min(x,w-x)/60):smooth(((isNora?402:480)-ax)/(isNora?118:160))
+   const bottom=(fig?880:820)-(fig?70:165)*smooth((ax-130)/128)
    const jaw=jawWeight(u-562,v-574)
    // Das Gewebe vor dem Kiefer gleitet nach unten. In der Tiefe
    // verteilt sich sein Zug vom Kinn bis unter das Jochbein.
@@ -878,14 +917,15 @@ async function createHead(canvas,overlay){
    const mask=Math.max(jaw,sideFade*top*smooth((bottom-v)/116))
    // Die Nasenspitze und der Haaransatz sind feste Grenzen der Mimik.
    const mouth=smooth((v-498+78*smooth((ax-32)/52))/62)*smooth((184-ax)/34)
-   const brow=1.9*bell((Math.abs(u-562)-94)/67,(v-350)/34)*
-    smooth((v-272)/32)*smooth((420-v)/38)*smooth((155-ax)/36)
+   const bv=v-face
+   const brow=1.9*bell((Math.abs(u-562)-94)/67,(bv-350)/34)*
+    smooth((bv-272)/32)*smooth((420-bv)/38)*smooth((155-ax)/36)
    // Ellipsoid mit Stirn, Augenhöhlen, Jochbein, Nasenrücken und Kinn.
    // Das Tiefenfeld wird nur einmal aufgebaut, die Regler skalieren es live.
    const skullWidth=215-35*smooth((sy-480)/156)
    const head=1-(dx/skullWidth)**2-((sy-387)/304)**2
-   const left=dx<0,earX=isNora?(left?370:759):(left?348:756)
-   const earY=isNora?435:left?450:448
+   const left=dx<0,earX=fig?fig.ears[left?0:1]:isNora?(left?370:759):(left?348:756)
+   const earY=fig?fig.ears[2]:isNora?435:left?450:448
    const ex=(u-earX+(left?-1:1)*(sy-earY)*.38)/(isNora?31:45),ey=(sy-earY)/76
    const ear=1-ex*ex-ey*ey
    const auricle=smooth((ear+.92)/1.58)
@@ -910,7 +950,7 @@ async function createHead(canvas,overlay){
    }
    const throat=!isNora&&sy>687&&sy<865&&axM<131?
     bell((axM-58)/35,(sy-762)/56)*smooth((sy-687)/42)*smooth((865-sy)/48)*smooth((131-axM)/41):0
-   vertices.push({throat,u,v:sy,torso,jaw,glide,mouth,brow,pads,strain:0,localY:v-574,side,mask,z,edge,auricle,left,s: x/w,t:(sy*k+oy)/h,oral})
+   vertices.push({throat,u,v:sy,fv,torso,jaw,glide,mouth,brow,pads,strain:0,localY:v-574,side,mask,z,edge,auricle,left,s: x/w,t:(sy*k+oy)/h,oral})
   }
   function quad(i,n){indices.push(i,i+1,i+n,i+1,i+n+1,i+n)}
   ys.forEach((y,j)=>xs.forEach((x,i)=>{
@@ -950,7 +990,7 @@ async function createHead(canvas,overlay){
   const crest=smooth((y-55)/26)*smooth((123-y)/38)*smooth((260-d)/130)
   if(loose+bang+crest)locks.push({point,side:left?0:1,loose,bang,crest})
  }
- const skin=createGhoulSkin(models[0])
+ models[0].skin=createGhoulSkin(models[0])
  for(const m of models)m.surface=cheekSurface(m)
  const flyaways=makeFlyaways(gl),fineStrands=makeFlyaways(gl,true)
  const buffer=gl.createBuffer()
@@ -1049,7 +1089,8 @@ async function createHead(canvas,overlay){
   }
  }
  function render(isNora,p,layers){
-  const m=models[+isNora]
+  const fig=p.figure&&figureModels.get(p.figure)?.fig
+  const m=fig?figureModels.get(p.figure):models[+isNora]
   if(model!==m){
    model=m
    overlay.width=canvas.width=m.w
@@ -1082,31 +1123,46 @@ async function createHead(canvas,overlay){
   const neck=bindings.neck||[561,691]
   const neckX=neck[0]+shift('neck',0)/k,neckY=neck[1]+shift('neck',1)/k
   const {roll,yaw,pitch,gap,width,tilt,brow,chin,cheek,corner,round}=p
-  const stack=isNora||p.vault||p.female?[]:plates
-  const portraitBase=p.vault?vaultTexture:p.female?womanTexture:ghoulTexture
-  gl.uniform1i(ghoulEyes,!isNora&&!stack.length&&portraitBase===ghoulTexture)
+  const stack=isNora||p.vault||fig?[]:plates
+  const portraitBase=p.vault?vaultTexture:fig?m.textures[1]:ghoulTexture
+  gl.uniform1i(ghoulEyes,!!fig||!isNora&&!stack.length&&portraitBase===ghoulTexture)
+  gl.uniform1i(uniforms.layered,!!fig)
+  gl.uniform3f(uniforms.placed,ox,oy,k)
+  gl.uniform1f(uniforms.upperShift,fig?.lift||0)
+  gl.uniform4fv(uniforms.irisAt,fig?.iris||[475.8,393,646.5,393])
+  gl.uniform4fv(uniforms.dental,fig?.teeth.size||[1,1,1,1])
+  gl.uniform3fv(uniforms.enamelTint,fig?.teeth.tint||[.79,.62,.42])
+  gl.uniform2fv(uniforms.hems,fig?.hems||[803,866])
+  gl.uniform3fv(uniforms.strandDark,fig?.strands.dark||[.64,.39,.22])
+  gl.uniform3fv(uniforms.strandLight,fig?.strands.light||[1,.61,.21])
   gl.uniform1i(uniforms.vault,!!p.vault)
   const expressive=p.knit!=null&&!isNora
   gl.uniform2f(uniforms.apertureDelta,Math.min(7,p.accent?.open||0),Math.min(5,p.accent?.cheek||0))
   gl.uniform3f(uniforms.forehead,expressive?p.brows[0]/5:0,expressive?p.brows[1]/5:0,p.knit||0)
   const {left:eyeL,right:eyeR}=p.eyes
   function eyeRegion(uniform,anchor,eye,x,y){
+   if(fig){
+    // Augen liegen hier im Rigraum, der Shader rechnet den Maßstab ein.
+    if(anchor)[x,y]=anchor
+    gl.uniform4f(uniform,x+eye.x/k,y+eye.y/k,fig.eyeSize[0]*eye.width/100,fig.eyeSize[1]*eye.height/100)
+    return
+   }
    if(anchor){x=anchor[0]*k+ox;y=anchor[1]*k+oy}
    gl.uniform4f(uniform,x+eye.x,y+eye.y,(isNora?26:39)*eye.width/100,(isNora?10:14)*eye.height/100)
   }
-  eyeRegion(uniforms.eyeLeft,bindings.f1,eyeL,isNora?202:476,isNora?249:396)
-  eyeRegion(uniforms.eyeRight,bindings.f2,eyeR,isNora?308:647,isNora?249:396)
+  eyeRegion(uniforms.eyeLeft,bindings.f1,eyeL,fig?fig.eyes[0][0]:isNora?202:476,fig?fig.eyes[0][1]:isNora?249:396)
+  eyeRegion(uniforms.eyeRight,bindings.f2,eyeR,fig?fig.eyes[1][0]:isNora?308:647,fig?fig.eyes[1][1]:isNora?249:396)
   // Kleine Gegenrotation hält den Blick bei Kopfbewegungen vorn.
   gl.uniform2f(uniforms.gaze,clamp(.24*p.lookX-.65*yaw,-.29,.29),
    clamp(.145*p.lookY-.55*pitch,-.18,.18))
   gl.uniform4f(uniforms.lids,(p.perEye?.[0]??p.blink)*eyeL.strength/100,(p.perEye?.[1]??p.blink)*eyeR.strength/100,
-   .1+eyeL.slope/100,-.1+eyeR.slope/100)
+   (fig?fig.slope[0]:.1)+eyeL.slope/100,(fig?fig.slope[1]:-.1)+eyeR.slope/100)
   gl.uniform1i(uniforms.nora,+isNora)
   gl.uniform1i(uniforms.plateCount,stack.length)
   gl.activeTexture(gl.TEXTURE2)
-  gl.bindTexture(gl.TEXTURE_2D,p.vault?vaultMask:stack[2]||portraitBase)
+  gl.bindTexture(gl.TEXTURE_2D,p.vault?vaultMask:fig?m.textures[2]:stack[2]||portraitBase)
   gl.activeTexture(gl.TEXTURE1)
-  gl.bindTexture(gl.TEXTURE_2D,isNora?portraitTexture:stack[0]||portraitBase)
+  gl.bindTexture(gl.TEXTURE_2D,isNora?portraitTexture:fig?m.textures[0]:stack[0]||portraitBase)
   gl.activeTexture(gl.TEXTURE0)
   if(isNora){
    nora.transfer({gap,width:noraProfile.samples[0][1]+width,tilt,chin,cheek,corner,round,tissue:p.tissue,jawWeight})
@@ -1149,7 +1205,7 @@ async function createHead(canvas,overlay){
    const mid=bones.neck[1]
    gl.uniform2f(uniforms.neckMotion,mid[0]-neckX-bones.torso.dx+64*sy,mid[1]-neckY-bones.torso.dy+46*sp)
   }
-  render.cheekShift=bones&&!p.v2?skin(p,bones,p.regulate):null
+  render.cheekShift=bones&&!p.v2?m.skin(p,bones,p.regulate):null
   const [px,py,pz]=bones?.pivot||[neckX,neckY,0]
   const [topX,topY,tz]=bones?.top||[px,py,pz]
   // Nur die lokale Rotation auf den Kopf anwenden. Die Translation des
@@ -1222,8 +1278,8 @@ async function createHead(canvas,overlay){
   function project(v){
    if(bones){
     const {carry,spread}=v.torso,{dx,dy,widen,tilt}=bones.torso
-    v.rigX=carry*dx+(1-v.mask)*spread*widen
-    v.rigY=carry*dy+(1-v.mask)*spread*tilt
+    v.rigX=(carry*dx+(1-v.mask)*spread*widen)*k
+    v.rigY=(carry*dy+(1-v.mask)*spread*tilt)*k
    }else v.rigX=v.rigY=0
    v.neckFreedom=1
    if(!depth){
@@ -1254,7 +1310,8 @@ async function createHead(canvas,overlay){
    const {kind,driver,angle,parent}=p.nodes[i]
    return angles[i]??=rotation(parent)+(kind==='joint'?drivers[driver]*angle*Math.PI/180:0)
   }
-  const torsoPoints=bones?[...bones.shoulders,bones.neck[0],bones.sternum]:[]
+  const place=([x,y,z])=>[x*k+ox,y*k+oy,z]
+  const torsoPoints=bones?[...bones.shoulders,bones.neck[0],bones.sternum].map(place):[]
   function dockShift(id){
    const h=controlsById.get(id)
    if(!h)return
@@ -1263,7 +1320,7 @@ async function createHead(canvas,overlay){
     if(bindings[id])return projected(m,[u,v],true)
     return at(locationOf(h,isNora),true)
    }
-   const source=id==='neck'?(bones?.neck[1]||[neckX*k+ox,neckY*k+oy]):torsoPoints[+id[4]]
+   const source=id==='neck'?(bones?place(bones.neck[1]):[neckX*k+ox,neckY*k+oy]):torsoPoints[+id[4]]
    if(source)return [source[0]-u*k-ox,source[1]-v*k-oy]
   }
   function applyTools(){
@@ -1325,22 +1382,22 @@ async function createHead(canvas,overlay){
   // verteilen. Manuelle Griffkorrekturen behalten ihren eigenen Radius.
   for(const v of m.vertices){
    if(v.brow){
-    const browFade=1-(p.accent?.strength||0)*smooth((v.v-359)/25)
+    const browFade=1-(p.accent?.strength||0)*smooth((v.fv-359)/25)
     v.ty-=v.brow*(brow*(p.quiet&&v.u>562?.32:1)+browFade*(p.brows?.[v.left?0:1]||0))
    }
-   if(p.accent&&v.v>250&&v.v<420){
+   if(p.accent&&v.fv>250&&v.fv<420){
     const a=p.accent,ax=Math.abs(v.u-562)
-    const inner=bell((ax-47)/37,(v.v-341)/36)
-    const outer=bell((ax-116)/36,(v.v-342)/32)
-    const arch=(a.inner*inner+a.outer*outer)*smooth((v.v-250)/35)
-    v.ty-=arch*smooth((384-v.v)/26)
+    const inner=bell((ax-47)/37,(v.fv-341)/36)
+    const outer=bell((ax-116)/36,(v.fv-342)/32)
+    const arch=(a.inner*inner+a.outer*outer)*smooth((v.fv-250)/35)
+    v.ty-=arch*smooth((384-v.fv)/26)
    }
-   if(expressive&&v.v>205&&v.v<384&&Math.abs(v.u-562)<148){
+   if(expressive&&v.fv>205&&v.fv<384&&Math.abs(v.u-562)<148){
     const dx=v.u-562,ax=Math.abs(dx)
     const lift=p.brows[0]+(p.brows[1]-p.brows[0])*smooth((dx+36)/72)
-    const front=smooth((v.v-205)/84)*smooth((359-v.v)/55)*smooth((148-ax)/55)
-    const pinch=bell((ax-32)/28,(v.v-345)/33)*smooth((384-v.v)/22)
-    v.ty-=lift*front*(.89+.15*Math.sin(.24*v.v+.012*dx))
+    const front=smooth((v.fv-205)/84)*smooth((359-v.fv)/55)*smooth((148-ax)/55)
+    const pinch=bell((ax-32)/28,(v.fv-345)/33)*smooth((384-v.fv)/22)
+    v.ty-=lift*front*(.89+.15*Math.sin(.24*v.fv+.012*dx))
     v.tx-=dx/38*pinch*4.3*p.knit
     v.ty+=pinch*2.35*p.knit
     v.tz+=(front*lift*.5+pinch*p.knit*3)*curve/100
@@ -1413,7 +1470,14 @@ async function createHead(canvas,overlay){
    v.tx+=drive*a[2]/k
    v.ty+=drive*a[3]/k
   }
-  if(p.hair&&!stack.length){
+  if(p.hair&&fig){
+   for(const {point:v,side,loose,crest,bang} of m.locks){
+    const a=p.hair[side],b=p.hair[2],c=p.hair[3]
+    v.tx+=a.x*loose+b.x*bang+c.x*crest
+    v.ty+=a.y*loose+b.y*bang+c.y*crest
+    v.tz+=(a.z*loose+b.z*bang+c.z*crest)*curve/100
+   }
+  }else if(p.hair&&!stack.length){
    for(const {point:v,side,loose,bang,crest} of locks){
     const a=p.hair[side],b=p.hair[2],c=p.hair[3]
     if(p.fineHair){
@@ -1432,7 +1496,7 @@ async function createHead(canvas,overlay){
     v.tz+=(a.z*loose+b.z*bang+c.z*crest)*curve/100
    }
   }
-  if(p.fineHair&&!stack.length)for(const {point:v,mode,w} of nape){
+  if(p.fineHair&&!fig&&!stack.length)for(const {point:v,mode,w} of nape){
    const a=p.hair[mode]
    v.tx+=a.x*w
    v.ty+=a.y*w
@@ -1442,7 +1506,7 @@ async function createHead(canvas,overlay){
   for(const v of m.vertices)project(v)
   applyTools()
   // Erst nach den Verformungen die unabhängige Inspektionskamera anwenden.
-  const scale=depth?(isNora?1.04:1.55):1
+  const scale=depth?(fig?1.55/k:isNora?1.04:1.55):1
   render.cameraScale=scale
   const ay=orbit*Math.PI/180,ax=elevation*Math.PI/180
   const co=Math.cos(ay),so=Math.sin(ay),ce=Math.cos(ax),se=Math.sin(ax)
@@ -1458,8 +1522,8 @@ async function createHead(canvas,overlay){
    inspect(v)
    return [v.x,v.y]
   }
-  const headPoint=([x,y,z])=>depth?reference(...rig.head([x,y,z])):
-   [photoX+ca*x-sa*y,photoY+sa*x+ca*y]
+  const headPoint=([x,y,z])=>depth?reference(...place(rig.head([x,y,z]))):
+   [(photoX+ca*x-sa*y)*k+ox,(photoY+sa*x+ca*y)*k+oy]
   const fixed=bones&&!p.vault&&!p.legacyTeeth
   gl.uniform1i(uniforms.fixedTeeth,!!fixed)
   if(fixed){
@@ -1497,7 +1561,7 @@ async function createHead(canvas,overlay){
   gl.uniform1f(aperture,opening)
   gl.uniform1f(purse,rounding)
   gl.drawElements(gl.TRIANGLES,m.indices.length,gl.UNSIGNED_SHORT,0)
-  if(p.hair&&!stack.length&&!depth)(p.fineHair?fineStrands:flyaways)(p,xy=>projected(m,xy),buffer)
+  if(p.hair&&!stack.length&&!depth)(fig?m.strands:p.fineHair?fineStrands:flyaways)(p,xy=>projected(m,xy),buffer)
   pen.clearRect(0,0,w,h)
   render.targets=[]
   render.radiusGrip=null
@@ -1540,7 +1604,7 @@ async function createHead(canvas,overlay){
   const gridEdit=p.showRig&&(p.mode==='grid'||custom&&(p.keepGrid||layers.net))
   const camera=([x,y,z])=>depth?reference(x,y,z):[x,y]
   const pivot=depth&&p.placing?grip('neck',[561,691]):
-   bones?camera(bones.neck[1]):camera([neckX*k+ox,neckY*k+oy,0])
+   bones?camera(place(bones.neck[1])):camera([neckX*k+ox,neckY*k+oy,0])
   function register(handle,[x,y]){
    const {id,label}=handle
    render.targets.push({id,label,x,y})
@@ -1579,20 +1643,20 @@ async function createHead(canvas,overlay){
     else if(!p.showRig&& (layers.net||moved))register(handle,q)
    }
   }
-  const root=bones?[...bones.shoulders,bones.neck[0]].map(camera):restShoulders.map(([x,y])=>[x*k+ox,y*k+oy])
+  const root=bones?[...bones.shoulders,bones.neck[0]].map(q=>camera(place(q))):restShoulders.map(([x,y])=>[x*k+ox,y*k+oy])
   if(!depth&&(layers.rig||faceEdit)){
    path([root[0],root[2],root[1]],'#fbe5b9',4)
-   if(bones)path([root[2],camera(bones.sternum)],'#fbe5b9',4)
+   if(bones)path([root[2],camera(place(bones.sternum))],'#fbe5b9',4)
    for(const q of root)dot(q,'#ffce67',10)
    if(bones){
-    dot(camera(bones.sternum),'#ffce67',10)
+    dot(camera(place(bones.sternum)),'#ffce67',10)
     if(faceEdit)torsoGrips.forEach((handle,i)=>register(handle,camera(torsoPoints[i])))
    }
   }
   if(layers.rig&&bones){
    const project=headPoint
    const mint='#96f6da'
-   const neckLine=bones.neck.map(camera)
+   const neckLine=bones.neck.map(q=>camera(place(q)))
    neckLine[2]=project(bones.pivot)
    path(neckLine,'#102321bb',15)
    path(neckLine,mint,5)

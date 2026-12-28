@@ -77,6 +77,9 @@ function notice(message,error=false){
 }
 const avatarIds=['ghoul','nora','vault','ghulfrau']
 let avatarIndex=0
+// Der Ghul und alle Figuren mit eigenen Ebenen spielen Mimik, Haare und Kleidung.
+const figureId=()=>typeof figures!=='undefined'&&figures[avatarIds[avatarIndex]]?avatarIds[avatarIndex]:null
+const isActor=()=>avatarIndex===0||!!figureId()
 function selectAvatar(value,vault=false,female=false){
  const next=value?1:vault?2:female?3:0
  const changed=avatarIndex!==next
@@ -87,7 +90,7 @@ function selectAvatar(value,vault=false,female=false){
  if(value&&meshActive)$('#meshToggle').click()
  $('#meshToggle').disabled=value
  avatarIndex=next
- $('#expressionRow').hidden=studioMode||next!==0
+ $('#expressionRow').hidden=studioMode||!isActor()
  refreshDirections()
  isNora=value
  $('#v2Toggle').disabled=next!==0
@@ -384,7 +387,7 @@ const ripple=$('#ripple'),mood=$('#mood'),actingLabel=$('#actingLabel')
 for(const [id,profile] of Object.entries(actingProfiles))mood.add(new Option(profile.name,id))
 const useContext=$('#useContext')
 let analysisJob=null,sceneTimer,submission=0,waitingScene=false
-const sceneEnabled=()=>!studioMode&&avatarIndex===0&&ghoulActing()&&mood.value==='auto'&&useContext.checked
+const sceneEnabled=()=>!studioMode&&isActor()&&ghoulActing()&&mood.value==='auto'&&useContext.checked
 function stopAnalysis(){
  clearTimeout(sceneTimer)
  if(waitingScene){
@@ -467,7 +470,7 @@ function refreshDirections(){
  panel.hidden=studioMode
  if(studioMode)return
  const box=$('#directionBox')
- box.hidden=avatarIndex!==0
+ box.hidden=!isActor()
  $('#dramaRow').hidden=box.hidden||!ghoulActing()||mood.value==='off'
  if(box.hidden)return
  const raw=words.value.trim()
@@ -582,7 +585,7 @@ function breathPose(t,clock){
 function watchful(t,clock){
  // Nachgelieferte Sätze dürfen Blick und Lidschlag nicht neu auslosen.
  const seedText=active.firstLine??active.text
- const eyes=eyeProfiles[0],seed=expressionSeed(seedText)
+ const eyes=eyeProfiles[avatarIndex],seed=expressionSeed(seedText)
  const f=quietFace(clock,clock,eyes,seedText)
  const label=act(f,t,clock,active,mood.value,eyes,+drama.value/100)
  const [left,right]=f.brows||[0,0]
@@ -648,8 +651,8 @@ function hairPose(clock,limit=clock){
  const quiet=expression.value!=='old'
  if(alive)f=watchful(t,clock)
  else if(quiet){
-  f=quietFace(t,t,eyeProfiles[0],active.firstLine??active.text)
-  if(ghoulActing())act(f,t,t,active,mood.value,eyeProfiles[0])
+  f=quietFace(t,t,eyeProfiles[avatarIndex],active.firstLine??active.text)
+  if(ghoulActing())act(f,t,t,active,mood.value,eyeProfiles[avatarIndex])
  }else if(active.gestures)sampleHead(f,active.gestures,t)
  else{
   const section=active.sections?.findLast(s=>s.start<=t)
@@ -736,7 +739,7 @@ function driveLips(section,local,p,t){
  let gain=media.speechGain(t)
  if(section&&section.timing!=='letters'&&artMode!=='alt'){
   const elastic=artMode==='gewebe'||artMode==='druck'
-  const contact=(elastic||artMode==='kontakt')&&avatarIndex===0
+  const contact=(elastic||artMode==='kontakt')&&isActor()
   articulation.anticipate(section,local,p,contact)
   if(elastic&&contact&&section.marks.length){
    articulation.elastic(section,local,p,learner.enabled(active)?learner.model:null,
@@ -770,7 +773,7 @@ function driveLips(section,local,p,t){
  if(p.tissue)p.tissue.gap*=gain
  // Qwen kann vor dem ersten Wort hörbar ausatmen. Hier gibt es
  // noch keine Zielphoneme. Vor dem Anlaut vollständig ausblenden.
- if(section?.timing==='ctc-ipa'&&avatarIndex===0&&artMode==='druck'){
+ if(section?.timing==='ctc-ipa'&&isActor()&&artMode==='druck'){
   const first=section.marks[1]?.[0]
   if(first>.5&&local<first-.2){
    const breath=media.breathAt(t).amplitude*clamp((first-local-.2)/.14)*clamp(local/.12)
@@ -796,20 +799,22 @@ function ghoulJaw(p,section,t,drive){
   p.round=clamp(p.round+stretch*.55)
  }
  const edge=clamp(((section?.duration??Infinity)-t)/.16)
+ // Seite und Stärke des Kieferzugs gehören zur Figur, nicht zum Laut.
+ const own=figures?.[figureId()]?.acting||{side:-6.6,open:1,snarl:1,smirk:1}
  const pull=(p.jawPull??clamp(p.gap/16))*edge*edge*(3-2*edge)*drive
  const open=clamp((p.gap-3)/10)*(1-(p.labiodental||0))
- p.jawSide-=6.6*pull
- p.sourceAngle=clamp(p.sourceAngle+.024*pull*open,0,.39)
- p.tilt+=1.55*pull*settings.tilt
- p.snarl=clamp(1.6*pull+(p.curl||0))*open*settings.tilt
- p.smirk=(p.lift||0)*settings.tilt
+ p.jawSide+=own.side*pull
+ p.sourceAngle=clamp(p.sourceAngle+.024*own.open*pull*open,0,.39)
+ p.tilt+=1.55*own.side/-6.6*pull*settings.tilt
+ p.snarl=own.snarl*clamp(1.6*pull+(p.curl||0))*open*settings.tilt
+ p.smirk=own.smirk*(p.lift||0)*settings.tilt
  if(p.mouthAct){
   // Bei großem Spalt sind die Wangen gespannt. Ein weiteres Senken
   // der Ecken würde die Zahnkante dreieckig freilegen.
   const stretch=clamp(p.gap/12)
   p.mouthAct=p.mouthAct.map((x,i)=>x*settings.tilt*(i<2&&x<0?1-.53*stretch:1))
  }
- if(p.curl)p.jawSide=Math.max(-6.6*drive,p.jawSide-2.5*p.curl*drive)
+ if(p.curl)p.jawSide=clamp(p.jawSide+Math.sign(own.side)*2.5*p.curl*drive,-Math.abs(own.side)*drive,Math.abs(own.side)*drive)
 }
 function paint(t=media?.currentTime||0,eyeTime=t){
  if(arguments.length===0&&idleClock!=null)eyeTime=idleClock
@@ -843,12 +848,12 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  p.lookX=gazeTarget.x
  p.lookY=gazeTarget.y
  // Messspuren, manuelle Prüfposen und andere Figuren unangetastet lassen.
- const quiet=!studioMode&&avatarIndex===0&&!preview&&!neutral&&!humanActive&&expression.value!=='old'
+ const quiet=!studioMode&&isActor()&&!preview&&!neutral&&!humanActive&&expression.value!=='old'
  const alive=quiet&&expression.value==='alive'
  if(quiet){
-  const face=alive?watchful(t,eyeTime):quietFace(t,eyeTime,eyeProfiles[0],active.firstLine??active.text)
+  const face=alive?watchful(t,eyeTime):quietFace(t,eyeTime,eyeProfiles[avatarIndex],active.firstLine??active.text)
   if(ghoulActing()){
-   const label=(alive?face.label:act(face,t,eyeTime,active,mood.value,eyeProfiles[0],+drama.value/100))||'Ruhig'
+   const label=(alive?face.label:act(face,t,eyeTime,active,mood.value,eyeProfiles[avatarIndex],+drama.value/100))||'Ruhig'
    if(actingLabel.value!==label)actingLabel.value=label
   }
   if($('#trackEyes').getAttribute('aria-pressed')==='true'){
@@ -875,14 +880,14 @@ function paint(t=media?.currentTime||0,eyeTime=t){
   const label=p.breath==null?'Freier Rhythmus':p.air>.08?'Einatmen':eyeTime===t&&media.speechGain?.(t)>.2?'Ausatmen':'Ruhe'
   if(breathState.value!==label)breathState.value=label
  }
- if(!studioMode&&avatarIndex===0&&!preview&&!neutral&&!humanActive&&!meshActive&&hairMode.value!=='fixed'){
+ if(!studioMode&&isActor()&&!preview&&!neutral&&!humanActive&&!meshActive&&hairMode.value!=='fixed'){
   p.fineHair=hairMode.value==='fine'
   p.hair=hairMotion(eyeTime,u=>hairPose(u,t),hairMode.value==='air',p.fineHair)
  }
  p.regulate=$('#regulateSkin').checked
  p.limitStretch=$('#limitStretch').checked
  p.legacyTeeth=probeMode&&$('#legacyTeeth').checked
- p.female=avatarIndex===3
+ p.figure=figureId()
  p.vault=avatarIndex===2
  p.eyes=eyeProfiles[avatarIndex]
  if(lidTest){
@@ -1001,7 +1006,7 @@ function playing(on){
  resetSkinStats()
  if(on){
   endLidTest()
-  if(!active.conversation&&idleClock!=null&&expression.value==='alive'&&media.currentTime<.62&&!studioMode&&avatarIndex===0){
+  if(!active.conversation&&idleClock!=null&&expression.value==='alive'&&media.currentTime<.62&&!studioMode&&isActor()){
    entryPose={...watchful(0,idleClock),clock:idleClock}
   }
   stopIdle()
@@ -1061,7 +1066,7 @@ function activate(take){
   media.onplay=media.onpause=media.onended=media.onseeked=null
  }
  stopIdle()
- entryPose=take.conversation&&expression.value==='alive'&&avatarIndex===0?lastFace:null
+ entryPose=take.conversation&&expression.value==='alive'&&isActor()?lastFace:null
  lastFace=null
  active=take
  if(!take.gestures)schaedel.match(take)
@@ -1496,6 +1501,16 @@ function configureModes(){
  configureDirections()
  count()
 }
+// Körper, Kopf und Kulisse gemeinsam laden, sonst bliebe ein leerer Kopf stehen.
+async function loadFigure(id){
+ const images=await Promise.all(figures[id].layers.map(async name=>{
+  const image=new Image()
+  image.src='../quelle/ebenen/'+name+'.webp'
+  await image.decode()
+  return image
+ }))
+ render.loadFigure(id,images)
+}
 async function init(){
  configureModes()
  configure()
@@ -1513,9 +1528,7 @@ async function init(){
  configureRig.end(true)
  configurePlates()
  const vault=$('#vault')
- const woman=$('#ghulfrau img')
- const womanReady=woman.decode().then(()=>{
-  render.loadWoman(woman)
+ const womanReady=loadFigure('ghulfrau').then(()=>{
   $('#ghulfrau').disabled=false
   $('#liveAvatar option[value=ghulfrau]').disabled=false
   $('#liveAvatar').disabled=false
@@ -1536,7 +1549,7 @@ async function init(){
   await ready
   if(!vault.disabled)selectAvatar(false,true)
  }
- $('#expressionRow').hidden=studioMode||avatarIndex!==0
+ $('#expressionRow').hidden=studioMode||!isActor()
  updateFaceControls()
  if(studioMode){
   const first=register({...paarTest[0],lab:schaedel.sentences[0]},'Guten Morgen')
@@ -2623,8 +2636,8 @@ function stopIdle(){
 function startIdle(){
  stopIdle()
  if(lidTest||!$('#idle').checked||!media?.paused||preview||editing)return
- const continueBlink=media.ended&&!studioMode&&avatarIndex===0&&expression.value!=='old'
- const origin=performance.now()+(continueBlink||!studioMode&&avatarIndex===0&&expression.value==='alive'?0:900)
+ const continueBlink=media.ended&&!studioMode&&isActor()&&expression.value!=='old'
+ const origin=performance.now()+(continueBlink||!studioMode&&isActor()&&expression.value==='alive'?0:900)
  function tick(){
   if(!media.paused||editing||preview)return stopIdle()
   if(performance.now()>=origin&&!document.hidden&&!busy&&(settings.blink||settings.lookX||settings.lookY)){
