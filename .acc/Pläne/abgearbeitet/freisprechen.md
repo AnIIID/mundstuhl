@@ -4,4 +4,4 @@
 - [x] Sprechproben als Einstieg, links die Figuren, oben das Mikrofon anbieten.
 - [x] Lokale Spracheingabe, Kontext, vorgezogene Antwort und Unterbrechen verbinden.
 - [x] Mit synthetischen Teststimmen im Browser messen, Abbruch, Rückkehr und Datenschutz prüfen.
-- [ ] Prüfbericht sichern und Git-Stand verifizieren.
+- [x] Prüfbericht sichern und Git-Stand verifizieren.

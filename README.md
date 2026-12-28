@@ -1,19 +1,29 @@
 # Mundstuhl
 
-Unter Windows öffnet `D:\Projekte\mundstuhl\Mundstuhl.cmd` **Diego GNM** mit dem lokalen Vergleich. Fehlt der Export, startet eine Studioaufnahme mit Hinweis. **Experimente** bündelt das Aufnahmestudio und die Versuche zu Haut und 3D.
+Unter Windows öffnet `D:\Projekte\mundstuhl\Mundstuhl.cmd` die Sprechproben und startet den lokalen Sprachdienst. Die früheren Experimente bleiben im [Aufnahmestudio](http://127.0.0.1:8766/web/ghoul.html?studio=1) erreichbar. Den Port bei Bedarf an das geöffnete Studio anpassen.
+
+## Freisprechen
+
+1. Links die Figur wählen. Rechts Stimme, Mimik und Lippenbewegung einstellen. Der Ghul stellt sich als Rost vor.
+2. Oben auf das Mikrofon klicken, im Browser den Zugriff erlauben und bei „Ich höre zu“ sprechen. Der grüne Ring zeigt erkannte Sprache. Du kannst jederzeit dazwischenreden.
+3. Das Mikrofon erneut anklicken, Esc drücken oder den Tab verlassen. Damit endet das Gespräch. Der Entwurf und die bisherige Probe bleiben erhalten.
+
+Mundstuhl verarbeitet das Mikrofon auf diesem Rechner. Die Spracheingabe läuft über WebSocket auf 127.0.0.1:8786. Der lokale Ollama-Dienst auf 127.0.0.1:11434 benötigt Qwen3 4B. Der Browser behält bis zu sechs abgeschlossene Gesprächsrunden im Arbeitsspeicher. Gesprächston und Antworten werden nicht als Sprechproben archiviert. Bei Lautsprecherecho helfen Kopfhörer.
+
+Die Erkennung nutzt die Sopro-Umgebung aus `D:\Projekte\ACC Tauri\output\tts-hoertest\sopro`, die lokalen Modelle und zwei Hilfsmodule aus `D:\Projekte\Isacc\Isacc`. Über MUNDSTUHL_OHR_PY, LOTSE_ISACC_HOME und MUNDSTUHL_PARAKEET lassen sich Python-Programm, Isacc-Stamm und Modellordner einstellen. Smart Turn muss lokal im Hugging-Face-Cache liegen. Der Isacc-Server muss dafür nicht laufen.
 
 ## Ghul · Sprechproben
 
-1. `D:\Projekte\mundstuhl\Mundstuhl.cmd` starten. **Experimente → Ghul · Sprechproben** öffnen. „Sie und Schuh“ ist vorgeladen.
+1. „Sie und Schuh“ ist vorgeladen.
 2. **Anhören** spielt die ausgewählte Aufnahme. Mit **A · Bisher**, **B · Vorlauf** und **C · Kontur** die Lippen am laufenden oder pausierten Bild vergleichen. Der Ton bleibt gleich. Die Zoomanzeige wechselt zwischen Nahaufnahme und Ganzbild.
 3. Unter **Aussprache** die archivierten Stimmenfassungen wechseln. Für Termin, Messwerte und Abkürzungen gibt es zusätzlich „Nur Sprechform“. Unter **Sprechform und Hörprobe** stehen für Projektaufnahmen zwei automatische Mitschriften. Beide können sich irren.
 4. Eigenen deutschen Text einfügen und **Neu sprechen** wählen. Nach der Erzeugung erscheint die Aufnahme im Menü unter **Eigene Aufnahmen**. Ton, Text und Lautmarken liegen in IndexedDB dieses Browserprofils für genau diese Adresse und diesen Port. Löschen der Websitedaten entfernt diese Aufnahmen. Abgebrochene Durchläufe werden nicht archiviert.
 
 Die 30 Projektproben in `D:\Projekte\mundstuhl\ergebnis\vergleich` sind unabhängig vom Browserspeicher. High verwendet bei Neuberechnung das optionale Modell aus `D:\Projekte\mundstuhl\scripts\piper_high.py` und kann langsamer als die Wiedergabe sein. „Deutlich“ und Kontur C sind die Voreinstellung der Live-Konversation mit Piper. Die Systemstimmen verwenden weiterhin Wortzeiten.
 
-## Konversation
+## Frühere Textkonversation
 
-1. Oben **Konversation · Live** wählen. Rechts die Stimme auswählen, etwa **Qwen · Eric** oder **Piper · Thorsten**. Die Auswahl bleibt in diesem Browser gespeichert.
+1. [Textkonversation](http://127.0.0.1:8766/web/ghoul.html?live=1) öffnen. Rechts die Stimme auswählen, etwa **Qwen · Eric** oder **Piper · Thorsten**. Die Auswahl bleibt in diesem Browser gespeichert.
 2. Text einfügen und **Sprechen** oder Enter drücken. Umschalt + Enter fügt einen Absatz ein. Ein neuer Text unterbricht den alten. Unter dem Porträt lassen sich Wiedergabe und Erzeugung stoppen. Auf schmalen Bildschirmen wandert die Eingabe nach unten.
 3. Der Browser zerlegt auch lange Texte nach der Zahlenaussprache. Ein einzelner Qwen-Auftrag hat weiterhin eine Grenze von 500 Zeichen. Im Live-Modus kommen kürzere Abschnitte direkt in den Player. Der Speicherbedarf für erneute Wiedergabe wächst mit der Dauer. Der separate Tonabgleich im Aufnahmestudio verarbeitet bis zu 500 Zeichen und 90 Sekunden.
 

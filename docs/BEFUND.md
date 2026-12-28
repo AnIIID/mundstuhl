@@ -480,3 +480,25 @@ Im eingebauten Porträt wanderte beim Blick nach unten der fotografierte Oberlid
 - `D:\Projekte\mundstuhl\ergebnis\vergleich\ghul-augen-vorher.png` und `D:\Projekte\mundstuhl\ergebnis\vergleich\ghul-augen.png` zeigen oben das Original, dann Mitte, links, rechts, oben, unten und drei Lidstellungen. Die verdeckte Iris ist aus der sichtbaren Hälfte ergänzt. Bei extremer Vergrößerung begrenzt das Foto die Details.
 - `D:\Projekte\mundstuhl\tests\ghul-uebergaenge.mjs` mit MUNDSTUHL_ALT=-augen. Über 21 Lidstellungen sinkt die Zahl veränderter Pixel beim Blickwechsel von 2037 auf 0.
 - `D:\Projekte\mundstuhl\tests\ghul-regie.mjs` mit MUNDSTUHL_REGIE_NAME=ghul-regie-augen. Alle elf Haltungen bei 160 Prozent mit geschlossenem Lid ohne sichtbare Blickänderung. Bei den 30 Kontaktproben bleiben 167 Lippenverschlüsse und 126 Zahnkontakte erhalten. `D:\Projekte\mundstuhl\tests\anker-augen.mjs` bestand bei Ghul und Nora.
+
+## Freisprechen mit der gewählten Figur
+
+`D:\Projekte\mundstuhl\tests\freisprechen.mjs` speist in einem eigenen Tab gesprochene Piper-Fragen über ein virtuelles Mikrofon ein. Der Worklet liefert 512 PCM16-Samples bei 16 kHz. Die Lautsprecherausgabe geht stumm durch einen Analyser. Parakeet, Silero, Smart Turn, Qwen3 4B und die beiden Ausgabestimmen liefen lokal. Das reale Raumverhalten bleibt offen.
+
+Die Messung beginnt am letzten Eingangssample über 0,01 Amplitude und endet am ersten beobachteten Ausgangspegel über 0,004. Die Werte enthalten die Pausenerkennung. Audiohardware, Erlaubnisdialog und erstmaliges Laden der Modelle sind nicht enthalten. Die drei Spalten entsprechen Vorstellung, Namensfrage und einem Einwurf während der Antwort.
+
+| Durchlauf | Vorstellung | Rückfrage | Einwurf |
+|---|---:|---:|---:|
+| Aiden mit vollständigem Abgleich vor dem Sprechen, warm | 3571 ms | 4232 ms | 4246 ms |
+| Aiden mit laufendem Abgleich, warm | 1228 ms | 1532 ms | 1785 ms |
+| Aiden mit laufendem Abgleich, Wiederholung | 1699 ms | 1776 ms | 1967 ms |
+| Thorsten mit Lautdauern, warm | 1480 ms | 1110 ms | 1550 ms |
+
+Die Antworten variieren. Die Messreihe erlaubt keine feste Latenzzusage. Beim ersten Versuch mit kaltem Abgleich brach der Test nach 17 Sekunden ohne Audio ab. Im Gespräch startet Qwen jetzt mit geschätzten Zeiten. Für Abschnitte mit mindestens 200 ms Restzeit versucht der Player den Abgleich mit 600 ms Zeitbudget. Bereits gezeigte Lautziele bleiben stehen. Ist die GPU belegt, bleibt die Schätzung. Die archivierten Sprechproben verwenden weiter den bisherigen vollständigen Abgleich.
+
+Silero erkennt den Beginn nach vier Sprachblöcken. Parakeet liefert Zwischenstände und nach 160 ms Pause einen Entwurf. Nach etwa 416 oder 1248 ms Stille gibt Smart Turn die Wiedergabe frei. Nach spätestens 24 Sekunden zusammenhängendem Eingang wird ein Abschnitt abgeschlossen. Ein noch ungesprochener Beitrag kann mit der Fortsetzung zusammengeführt werden. Der Text der ersten automatischen Mitschrift war gelegentlich falsch. Beide Stimmen beantworteten die Namensfrage mit „Martin“. Freie Modellausgabe lieferte im ersten Versuch englische Kommentare. Die Synthese übernimmt jetzt nur vollständige Satzfelder aus dem strukturierten Antwortstrom.
+
+Geprüft wurden alle drei Figuren in der Auswahl, 1440, 390 und 320 Pixel Fensterbreite, Entwurf und Aufnahme nach Rückkehr, Abbruch beim Einwurf, Mikrofon aus per Taste und Esc, verspätete Freigabe bei simuliertem Tabwechsel sowie verweigerter Zugriff. Die bisherige Prüfung über 30 Proben traf 167 von 167 geplanten Verschlüssen und 86 von 113 unabhängigen Marken. Der 2024-Zeichen-Test lieferte 45 Abschnitte und 317 geprüfte Verschlüsse ohne Spalt.
+
+- `D:\Projekte\mundstuhl\ergebnis\vergleich\ghul-figurenauswahl.png` zeigt den Einstieg.
+- `D:\Projekte\mundstuhl\ergebnis\vergleich\ghul-freisprechen.png` zeigt das Gespräch.
