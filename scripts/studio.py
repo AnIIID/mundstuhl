@@ -1,6 +1,7 @@
 """Lokales Avatarstudio mit Qwen-Streaming und getrennten Prozessen für Aufnahmen."""
 import base64
 import gc
+import hashlib
 from concurrent.futures import ThreadPoolExecutor
 import http.client
 import json
@@ -22,8 +23,10 @@ os.chdir(ROOT)
 os.environ.update(HF_HUB_OFFLINE="1", PYTHONUTF8="1")
 PORTS = (8775, 8764, 8766, 8767, 8768, 8769, 8770, 8771, 8772, 8773, 8774,)
 busy = threading.Lock()
-assets = {"/" + p.relative_to(ROOT).as_posix()
-          for folder in ("web", "daten") for p in (ROOT / folder).glob("*.js")}
+# Neue Figuren können bei laufendem Studio hinzukommen. Nur einzelne
+# öffentliche Skripte und Ebenen zulassen, keine Unterordner oder Rohbilder.
+public_file = re.compile(r"/(?:(?:web|daten)/[a-zA-Z0-9_-]+\.js|quelle/ebenen/[a-zA-Z0-9_-]+\.webp)")
+assets = set()
 three = "/_tools/humanoit/node_modules/three/"
 assets.update(three + file for file in (
     "build/three.module.js", "build/three.core.js", "examples/jsm/loaders/GLTFLoader.js",
@@ -41,7 +44,6 @@ assets.update("/ergebnis/" + name + ".mp4" for name in (
 assets.add("/_tools/gnm/diego-labor.json")
 assets.add("/_tools/phonetik/thorsten.onnx")
 assets.add("/_tools/phonetik/thorsten-high.onnx")
-assets.add("/web/sprechprobe.js")
 # Nur kuratierte Hörproben, keine beliebigen Dateien im Vergleichsordner.
 for sample in ("kontakt", "rundung", "frage", "umlaut", "karte", "zahlen", "einheiten", "kuerzel", "alltag"):
     for style in ("", "-neu", "-klar", "-hoch"):
@@ -52,7 +54,6 @@ for sample in ("eric", "ryan", "klar", "betont", "einzeln"):
 assets.update("/_tools/riglabor/ghoul/" + filename for filename in (
     "motion.json", "Diego0.wav", "Diego1.wav", "Diego2.wav", "Gereon0.wav", "Carolin0.wav"))
 assets.update({"/web/ghoul.html", "/web/nrmlz_bg.wasm", "/web/studio.css", "/quelle/vault-boy.png", "/quelle/ghoul-lederjacke.png", "/quelle/ghul-frau.png", "/quelle/fiete-funk.png"})
-assets.update("/quelle/ebenen/" + p.name for p in (ROOT / "quelle/ebenen").glob("*.webp"))
 assets.update({"/web/transfer.html", "/lehrer/morgen.mp4", "/_tools/face_landmarker.task"})
 vision = "/_tools/transfer/node_modules/@mediapipe/tasks-vision/"
 assets.add(vision + "vision_bundle.mjs")
@@ -173,7 +174,8 @@ def stream_voice(handler, speaker, text):
 
 
 class Studio(SimpleHTTPRequestHandler):
-    server_version = "Mundstuhl/21"
+    # Auch ein neu freigegebenes Vorschaubild erfordert die aktuelle Liste.
+    server_version = "Mundstuhl/22-" + hashlib.sha256("\n".join(sorted(assets)).encode()).hexdigest()[:12]
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map,
                       ".mjs": "text/javascript", ".wasm": "application/wasm"}
 
@@ -208,7 +210,11 @@ class Studio(SimpleHTTPRequestHandler):
             import io
             return io.BytesIO(payload)
         if self.path not in assets:
-            return self.send_error(404)
+            if not public_file.fullmatch(self.path):
+                return self.send_error(404)
+            file = ROOT / self.path[1:]
+            if not file.is_file() or file.resolve() != file:
+                return self.send_error(404)
         return super().send_head()
 
     def do_POST(self):
@@ -348,7 +354,7 @@ def ready(port):
     try:
         conn.request("HEAD", "/web/ghoul.html")
         response = conn.getresponse()
-        return response.status == 200 and response.getheader("Server", "").startswith("Mundstuhl/21 ")
+        return response.status == 200 and response.getheader("Server", "").startswith(Studio.server_version + " ")
     except (OSError, http.client.HTTPException):
         return False
     finally:

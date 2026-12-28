@@ -8,7 +8,7 @@
 - wiedergabe.js folgt dem Ton mit 25 Hz. Live-Zeiten geschätzt.
 - puppe.js steuert Puppe, avatar.js wählt aus acht Kandidaten. gesichtsnetz.js nutzt WebGL 2.
 - mundstuhl.html setzt #renderer und #jawMode. Verflüssigen 1 = jawMode aus (wie a62a668), 2 = Kiefermodus.
-- studio.py liest Skriptfreigaben nur beim Start.
+- Das Studio prüft JS unter web und daten sowie WebP direkt unter quelle/ebenen pro Abruf. Neue PNG-Vorschauen in scripts/studio.py freigeben und das Studio aktualisieren.
 - transfer.html nutzt createNora.transfer mit der Videouhr (25 Hz). Ton nur im Studio-Clip.
 - laute.js verbindet Gruppen und Profile, lautdiagnose.js zeigt Paare. Skriptreihenfolge beachten.
 - ghoul.html über Studio. nora.js vermisst Videos. kopf.js nutzt Porträtpixel und Radiant.
