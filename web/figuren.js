@@ -21,6 +21,24 @@ const figures={
    count:74,from:-3.62,to:.48,fringe:[[505,205,548,262],[560,180,585,240]]},
   // Eigener Sprechcharakter. Beim Ghul zieht der Kiefer mit -6,6 nach links.
   acting:{side:3.4,open:.72,snarl:.42,smirk:1.15}
+ },
+ // Breiter Mund, enge Augen, große Nase. Das Kinn steckt im Rollkragen,
+ // deshalb liegt der Körper hier vor dem Kopf.
+ fiete:{
+  layers:['fiete-funk-koerper','fiete-funk-kopf','fiete-funk-kulisse'],
+  k:1.6,mouth:[566,660],lift:38,front:true,
+  seamFrom:441,seamTo:691,
+  seam:[660,661,660,658,659,658,658,660,661],
+  eyes:[[504.5,435.5],[622,435.5]],iris:[504.5,434.5,622,434.5],eyeSize:[29.5,15.5],slope:[.02,-.02],
+  // Größere Iris im kleineren Auge, glattes Augenweiß ohne Äderchen.
+  globe:[1.36,43,.04],nose:[528,30],
+  ears:[386,736,496],
+  teeth:{size:[1.22,1.12,.22,1.2],tint:[.93,.87,.74]},
+  hems:[794,800],
+  strands:{dark:[.045,.20,.26],light:[.23,.55,.60]},
+  hair:{center:[565,360],root:[222,205],reach:.72,stiff:1.12,low:640,curl:3.4,length:[38,96],
+   count:46,from:-3.35,to:.2,fringe:[[545,262,512,325]]},
+  acting:{side:-2.4,open:.85,snarl:.12,smirk:1.6}
  }
 }
 function figureSeam(fig,x){
@@ -37,7 +55,7 @@ function figureLocks(fig,vertices,smooth=smoothStep){
   const x=(point.u-562)*k+mouth[0],y=(point.v-574)*k+mouth[1]
   const r=Math.hypot((x-cx)/rx,(y-cy)/ry)
   const ear=smooth(1.6-Math.hypot((point.u-(point.left?fig.ears[0]:fig.ears[1]))/36,(point.v-fig.ears[2])/68))
-  const loose=stiff*smooth((r-1)/reach)*smooth((735-y)/60)*(1-ear)
+  const loose=stiff*smooth((r-1)/reach)*smooth(((fig.hair.low||735)-y)/60)*(1-ear)
   const crest=smooth((cy-.72*ry-y)/70)
   let bang=0
   for(const [a,b,c,d] of fringe){
@@ -57,7 +75,7 @@ function figureGuides(fig){
  return Array.from({length:count},(_,i)=>{
   const a=from+(to-from)*(i+.7*rnd())/count,out=1.10+.13*rnd()
   const x=cx+rx*out*Math.cos(a),y=cy+ry*out*Math.sin(a)
-  const len=min+(max-min)*rnd(),bend=(rnd()-.5)*1.5
+  const len=min+(max-min)*rnd(),bend=(rnd()-.5)*(fig.hair.curl||1.5)
   // Vom Ansatz nach außen, an den Seiten unter der Schwerkraft nach unten.
   const d=t=>{
    const b=a+bend*t

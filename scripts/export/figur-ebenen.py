@@ -21,8 +21,36 @@ FIGURES = {
     "ghul-frau": dict(drop=28, hair=(0, 730), neck=(392, 716), nape=705, warm=True,
         # Schulterlinie in Porträtpixeln. Der Flicken hat die Farbe der Kulisse.
         torso=[(0, 1000), (45, 965), (110, 945), (200, 915), (270, 880), (300, 800), (390, 765), (712, 775),
-               (790, 850), (830, 885), (930, 915), (1010, 965), (1060, 1040), (1094, 1130), (1107, 1240), (1110, 1401), (0, 1401)]),
+               (790, 850), (830, 885), (930, 915), (1010, 965), (1060, 1040), (1094, 1130), (1107, 1240), (1110, 1401), (0, 1401)]),    # Der Rollkragen liegt vor dem Kinn. collar trennt Strick und Haut.
+    "fiete-funk": dict(drop=0, hair=(0, 640), front=True,
+        torso=[(0, 985), (55, 940), (65, 915), (200, 860), (245, 785), (247, 735), (262, 700), (298, 684), (826, 684),
+               (860, 700), (876, 745), (876, 795), (915, 850), (1050, 915), (1062, 950), (1121, 990), (1121, 1401), (0, 1401)],
+        collar=[(298, 684), (302, 720), (315, 770), (345, 805), (400, 845), (460, 870), (530, 885), (600, 887), (660, 878),
+                (720, 855), (775, 815), (810, 770), (822, 720), (826, 684)]),
+
 }
+
+
+def flat_matte(image, solid):
+    """Einfarbige Kulisse als glatte Fläche schätzen. Die Abweichung davon ist die Deckung."""
+    y, x = np.mgrid[:H, :W].astype(np.float32)
+    known = cv2.dilate(solid, np.ones((3, 3), np.uint8)) == 0
+    known &= (y < 24) | ((y < 820) & ((x < 115) | (x > 1000)))
+    u, v = x / W - .5, y / H - .5
+    terms = np.stack([np.ones_like(u), u, v, u * u, v * v, u * v], -1)
+    fit = np.linalg.lstsq(terms[known], image[known].astype(np.float32), rcond=None)[0]
+    noise = np.random.default_rng(7).normal(0, 1, (H, W, 1))
+    back = terms @ fit + noise
+    distance = np.linalg.norm(cv2.GaussianBlur(image, (0, 0), .7) - terms @ fit, axis=-1)
+    alpha = np.clip((distance - 9) / 26, 0, 1)
+    # Dunkle Stellen im Inneren gehören zur Figur, Lücken am Rand zur Kulisse.
+    filled = cv2.morphologyEx((alpha > .3).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
+    _, parts, stats, _ = cv2.connectedComponentsWithStats(1 - filled)
+    filled |= (stats[parts, cv2.CC_STAT_AREA] < 900).astype(np.uint8)
+    core = cv2.erode(filled, np.ones((9, 9), np.uint8))
+    _, islands, sizes, _ = cv2.connectedComponentsWithStats((alpha > .12).astype(np.uint8))
+    alpha *= sizes[islands, cv2.CC_STAT_AREA] > 60
+    return back, np.maximum(alpha, core)
 
 
 def soft(mask, sigma):
@@ -140,8 +168,15 @@ def main(name):
     solid[:drop] = 0
     back = backdrop(image, solid, drop)
     image[:drop] = np.clip(back[:drop], 0, 255).astype(np.uint8)
-    alpha = matte(image, back, solid, spec["hair"])
+    if spec.get("front"):
+        back, alpha = flat_matte(image, solid)
+    else:
+        alpha = matte(image, back, solid, spec["hair"])
     alpha[:drop] = 0
+
+    if spec.get("front"):
+        layers = front_collar(image, back, alpha, spec)
+        return save(name, layers, back, image, points)
 
     # Kopf über der Kieferkante, dazu Ohren und Haare außerhalb des Halses.
     jaw = points[OVAL]
@@ -170,12 +205,58 @@ def main(name):
     body_alpha = np.clip(np.where(hidden > 0, neck, torso), 0, 1)
     body_alpha = np.maximum(body_alpha, torso * (y > jaw[:, 1].max()))
 
-    out = ROOT / "quelle/ebenen"
-    out.mkdir(exist_ok=True)
     head_alpha = alpha * head
     layers = {"kulisse": np.clip(back, 0, 255),
               "koerper": np.dstack([bleed(body, body_alpha), body_alpha * 255]),
               "kopf": np.dstack([bleed(image, np.where(head > .5, alpha, 0)) if spec["warm"] else image, head_alpha * 255])}
+    save(name, layers, back, image, points)
+
+
+def front_collar(image, back, alpha, spec):
+    """Kragen vor dem Kinn. Die Haut läuft darunter weiter."""
+    line = np.array(spec["collar"], np.int32)
+    body = np.zeros((H, W), np.uint8)
+    outline = [p for p in spec["torso"] if p != (826, 684)]
+    at = outline.index(spec["collar"][0])
+    cv2.fillPoly(body, [np.array(outline[:at] + spec["collar"] + outline[at + 1:], np.int32)], 1)
+    # Genaue Strickkante in einem schmalen Band suchen.
+    band = np.zeros((H, W), np.uint8)
+    cv2.polylines(band, [line], False, 1, 25)
+    mask = np.where(body > 0, cv2.GC_FGD, cv2.GC_BGD).astype(np.uint8)
+    mask[(band > 0) & (body > 0)] = cv2.GC_PR_FGD
+    mask[(band > 0) & (body == 0)] = cv2.GC_PR_BGD
+    cut = (slice(640, 940), slice(230, 900))
+    part = mask[cut].copy()
+    cv2.grabCut(image[cut].copy(), part, None, np.zeros((1, 65)), np.zeros((1, 65)), 5, cv2.GC_INIT_WITH_MASK)
+    mask[cut] = part
+    knit = np.isin(mask, (cv2.GC_FGD, cv2.GC_PR_FGD)).astype(np.uint8)
+    knit = cv2.morphologyEx(cv2.morphologyEx(knit, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8)), cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8))
+    body_alpha = soft(knit, 1.2) * np.maximum(alpha, soft(knit, 1.2))
+    # Unter der Kante die Haut spiegeln und in den Kragenschatten auslaufen lassen.
+    x = np.arange(W)
+    edge = np.where(knit.any(0), knit.argmax(0), H).astype(np.float32)
+    inside = (x > line[0, 0] + 4) & (x < line[-1, 0] - 4)
+    edge = np.interp(x, x[inside], edge[inside]).astype(np.float32)
+    edge = cv2.GaussianBlur(edge.reshape(1, -1), (0, 0), 3).ravel() - 5
+    y = np.arange(H)[:, None]
+    under = np.maximum(0, y - edge[None])
+    skin = cv2.remap(image.astype(np.float32), np.broadcast_to(x, (H, W)).astype(np.float32),
+                     (y - np.minimum(under * 1.6, under + 40)).astype(np.float32), cv2.INTER_LINEAR)
+    skin *= (1 - .5 * np.clip(under / 45, 0, 1))[..., None]
+    width = np.clip((x - line[0, 0] - 2) / 3, 0, 1) * np.clip((line[-1, 0] - 2 - x) / 3, 0, 1)
+    hidden = width[None] * np.clip((70 - under) / 6, 0, 1) * (under > 0)
+    head_alpha = np.maximum(alpha * (1 - soft(cv2.dilate(knit, np.ones((3, 3), np.uint8)), 1)), hidden)
+    head_alpha[: line[:, 1].min() - 6] = alpha[: line[:, 1].min() - 6] * (knit[: line[:, 1].min() - 6] == 0)
+    low = y > line[:, 1].min() - 6
+    head_alpha = np.where(low & ((x < line[0, 0] - 1) | (x > line[-1, 0] + 1)), 0, head_alpha)
+    return {"kulisse": np.clip(back, 0, 255),
+            "koerper": np.dstack([bleed(image, body_alpha), body_alpha * 255]),
+            "kopf": np.dstack([bleed(np.where(under[..., None] > 0, skin, image), head_alpha), head_alpha * 255])}
+
+
+def save(name, layers, back, image, points):
+    out = ROOT / "quelle/ebenen"
+    out.mkdir(exist_ok=True)
     for key, data in layers.items():
         file = out / f"{name}-{key}.webp"
         cv2.imwrite(str(file), np.clip(data, 0, 255).astype(np.uint8), [cv2.IMWRITE_WEBP_QUALITY, 96])

@@ -237,7 +237,9 @@ async function createHead(canvas,overlay){
  uniform int plateCount;
  uniform bool nora,vault,ghoulEyes;
  // Figuren mit eigenen Ebenen. placed: Versatz und Maßstab vom Rig ins Bild.
- uniform bool layered;
+ uniform bool layered,bodyFront;
+ // Größe der Iris, ihr Radius im Foto und die Zeichnung im Augenweiß.
+ uniform vec3 globeShape;
  uniform vec3 placed,strandDark,strandLight,enamelTint;
  uniform vec4 irisAt,dental;
  uniform vec2 hems;
@@ -325,11 +327,12 @@ async function createHead(canvas,overlay){
  // auch wenn im Rig Öffnung, Größe oder Sitz der Augen geändert werden.
  vec3 ghoulEye(vec2 size,bool left,vec2 xy,vec2 local,float z){
   vec2 source=left?irisAt.xy:irisAt.zw;
+  local/=globeShape.x;
   float r=length(local);
   // Das Original enthält am Oberlid bereits einen Schlagschatten und
   // im Zentrum Glanzlichter. Nur den freien unteren Irisring verwenden.
   vec2 radial=local/max(.001,r);
-  vec2 ring=vec2(radial.x,abs(radial.y))*clamp(41.*r,5.8,14.);
+  vec2 ring=vec2(radial.x,abs(radial.y))*clamp(globeShape.y*r,5.8,14.);
   ring.y=max(ring.y,1.8);
   vec3 iris=portraitSample(face,(source+ring)/size).rgb;
   vec2 tangent=normalize(vec2(-ring.y,ring.x))*1.45;
@@ -349,7 +352,7 @@ async function createHead(canvas,overlay){
   vec2 tile=abs(mod(42.*local,vec2(18.,16.))-vec2(9.,8.));
   vec3 grain=portraitSample(face,(source+vec2(17.,1.)+tile)/size).rgb;
   vec3 white=mix(a,b,smoothstep(-.57,.57,xy.x));
-  white+=clamp(grain-b,vec3(-.12),vec3(.12))*.28;
+  white+=clamp(grain-b,vec3(-.12),vec3(.12))*globeShape.z;
   white*=.54+.49*z-.22*smoothstep(.19,.42,xy.y);
   float edge=smoothstep(.338,.387,r);
   vec3 globe=mix(iris,white,edge);
@@ -373,7 +376,7 @@ async function createHead(canvas,overlay){
   vec3 local=vec3(xy.x*c.x-d*s.x,xy.y*c.y-z*s.y,xy.x*s.x+d*c.x);
   if(ghoulEyes){
    vec3 globe=ghoulEye(size,left,xy,local.xy,z);
-   float corner=smoothstep(.445,.77,abs(xy.x))*smoothstep(.355,.445,length(local.xy));
+   float corner=smoothstep(.445,.77,abs(xy.x))*smoothstep(.355,.445,length(local.xy)/globeShape.x);
    return mix(globe,original,corner);
   }
   float r=length(local.xy);
@@ -581,11 +584,15 @@ async function createHead(canvas,overlay){
   float light=0.;
   if(leather&&rigPixel.y>530.)screen=garment(rigPixel,screen,light);
   float neck=(1.-smoothstep(655.,800.,screen.y))*(1.-smoothstep(104.,150.,abs(screen.x-561.)));
+  // Der Strick gibt dem Kinn nur teilweise nach.
+  if(bodyFront)neck=.55*(1.-smoothstep(700.,815.,screen.y))*(1.-smoothstep(195.,235.,abs(screen.x-561.)));
   screen-=neck*neckMotion;
   vec4 body=portraitSample(bodyPlate,screen/size);
   body.rgb*=1.+light*(.42+body.r);
   vec4 head=skinAt(size);
-  vec3 scene=mix(texture(fringe,pixel/size).rgb,body.rgb,body.a);
+  vec3 scene=texture(fringe,pixel/size).rgb;
+  if(bodyFront)return mix(mix(scene,strainMap(head.rgb),head.a),body.rgb,body.a);
+  scene=mix(scene,body.rgb,body.a);
   return mix(scene,strainMap(head.rgb),head.a);
  }
  void main(){
@@ -745,7 +752,7 @@ async function createHead(canvas,overlay){
  noraBase.src=noraProfile.portrait
  await noraBase.decode()
  const portraitTexture=texture(noraBase)
- const uniforms=Object.fromEntries(['shoulderL','shoulderR','leather','apertureDelta','forehead','fixedTeeth','upperRow','lowerRow','vault','inspect','showStrain','showBinding','jawSide','gaze','eyeLeft','eyeRight','lids','chinDelta','neckMotion','nora','bodyPlate','fringe','plateCount','photoPose','layered','placed','strandDark','strandLight','enamelTint','irisAt','dental','hems','upperShift'].map(name=>[name,gl.getUniformLocation(program,name)]))
+ const uniforms=Object.fromEntries(['shoulderL','shoulderR','leather','apertureDelta','forehead','fixedTeeth','upperRow','lowerRow','vault','inspect','showStrain','showBinding','jawSide','gaze','eyeLeft','eyeRight','lids','chinDelta','neckMotion','nora','bodyPlate','fringe','plateCount','photoPose','layered','bodyFront','globeShape','placed','strandDark','strandLight','enamelTint','irisAt','dental','hems','upperShift'].map(name=>[name,gl.getUniformLocation(program,name)]))
  gl.uniform1i(uniforms.bodyPlate,1)
  gl.uniform1i(uniforms.fringe,2)
  // Körper, Kopf und Kulisse einer Figur. Netz und Haare erst beim ersten Laden.
@@ -894,8 +901,9 @@ async function createHead(canvas,overlay){
   const ox=fig?fig.mouth[0]-562*k:isNora?254-562*k:0,oy=fig?fig.mouth[1]-574*k:isNora?363-574*k:0
   // Das feine Raster muss genau auf der Lippennaht liegen.
   const line=fig?.mouth[1],mid=fig?.mouth[0]
-  const xs=fig?axis(w,mid-155,mid+155,5):isNora?axis(w,184,324,5):axis(w,442,682,4)
-  const ys=fig?axis(h,line-95,line+95,5):isNora?axis(h,300,420,5):axis(h,502,646,4)
+  const near=5*Math.round(24*k),tall=5*Math.round(14.7*k)
+  const xs=fig?axis(w,mid-near,mid+near,5):isNora?axis(w,184,324,5):axis(w,442,682,4)
+  const ys=fig?axis(h,line-tall,line+tall,5):isNora?axis(h,300,420,5):axis(h,502,646,4)
   const cut=isNora?-1:ys.indexOf(line??574)
   if(cut>=0)ys.splice(cut,0,line??574)
   const vertices=[],indices=[],cols=xs.length
@@ -922,7 +930,9 @@ async function createHead(canvas,overlay){
     smooth((218-Math.abs(dx))/90)*smooth((793-v)/109))
    const mask=Math.max(jaw,sideFade*top*smooth((bottom-v)/116))
    // Die Nasenspitze und der Haaransatz sind feste Grenzen der Mimik.
-   const mouth=smooth((v-498+78*smooth((ax-32)/52))/62)*smooth((184-ax)/34)
+   // Eine große Nase bleibt beim Sprechen fest am Schädel.
+   const [noseY,noseX]=fig?.nose||[498,0]
+   const mouth=smooth((v-noseY+78*smooth((ax-32-noseX)/52))/62)*smooth((184-ax)/34)
    const bv=v-face
    const brow=1.9*bell((Math.abs(u-562)-94)/67,(bv-350)/34)*
     smooth((bv-272)/32)*smooth((420-bv)/38)*smooth((155-ax)/36)
@@ -1133,6 +1143,8 @@ async function createHead(canvas,overlay){
   const portraitBase=p.vault?vaultTexture:fig?m.textures[1]:ghoulTexture
   gl.uniform1i(ghoulEyes,!!fig||!isNora&&!stack.length&&portraitBase===ghoulTexture)
   gl.uniform1i(uniforms.layered,!!fig)
+  gl.uniform1i(uniforms.bodyFront,!!fig?.front)
+  gl.uniform3fv(uniforms.globeShape,fig?.globe||[1,41,.28])
   gl.uniform3f(uniforms.placed,ox,oy,k)
   gl.uniform1f(uniforms.upperShift,fig?.lift||0)
   gl.uniform4fv(uniforms.irisAt,fig?.iris||[475.8,393,646.5,393])
