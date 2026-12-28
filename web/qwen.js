@@ -531,6 +531,30 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
   // Im Gespräch darf die Synthese schon in der Denkpause anlaufen.
   // Erst ein bestätigtes Satzende gibt das vorbereitete Audio frei.
   let queued=false
+  // Die Antwortgeschwindigkeit hängt stark von der gemeinsamen GPU ab.
+  // Erst zwei echte Lieferintervalle beobachten. Ein langsamer Start
+  // soll nicht die gesamte Geschichte blockieren. Auch spätere Blöcke
+  // zählen für die Reserve, einschließlich der Kosten für Satzwechsel.
+  let firstPacket,afterFirst=0,intervals=0,slow=false
+  const speed=+$('#speed').value
+  function readyForSpeech(){
+   if(!dialog||piper||queued)return true
+   if(firstPacket==null){
+    firstPacket=performance.now()
+    afterFirst=player.bufferedTime
+    return false
+   }
+   if(++intervals<2||player.bufferedTime<.60)return false
+   const produced=(player.bufferedTime-afterFirst)/speed
+   const cost=(performance.now()-firstPacket)/(produced*1000)
+   if(!slow&&cost<=.90)return true
+   if(!slow)dialog.buffering()
+   slow=true
+   // Bei knapper Leistung etwa eine Satzlänge vorhalten, dazu den
+   // beobachteten Rückstand für die nächsten zwölf Sekunden Sprache.
+   const reserve=2.2+12*Math.max(0,cost-1)
+   return player.bufferedTime/speed>=reserve
+  }
   function start(){
    if(!dialog)return publish()
    if(queued)return
@@ -637,9 +661,7 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
      seen=pauses.length
      adjust()
     }
-    // Der erste Qwen-Block kann nach dem Vorlauf fast leer sein.
-    // Etwa zwei Blöcke vorhalten, bevor die Audiouhr losläuft.
-    if(direct&&!sync&&(!dialog||piper||player.bufferedTime>=.48))start()
+    if(direct&&!sync&&readyForSpeech())start()
    }
    if(piper){
     // Die deutsche eSpeak-Stimme liest „Megabyte“ sonst als „Megabüte“.
@@ -659,7 +681,6 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
    }else await qwenRequest(id,part,stream.signal,receive)
    stream.signal.throwIfAborted()
    if(buffer.bufferedTime<=base)throw Error('Stimme hat keinen Ton geliefert.')
-   if(dialog)start() // Auch eine sehr kurze, fertige Antwort freigeben.
    const length=buffer.bufferedTime-base
    // Jede Passage beginnt am tatsächlichen Ende der vorherigen.
    // Bereits gezeigte Lautzentren bei der Korrektur stehen lassen.
@@ -671,7 +692,7 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
     section.cues=[[length,'X']]
    }
    section.duration=length
-   if(align&&dialog&&section.timing==='pairs'&&length-elapsed>.85){
+   if(align&&dialog&&section.timing==='pairs'&&((player.bufferedTime-player.currentTime)/speed>.95||slow&&!queued)){
     // Während des Gesprächs nie den ersten Ton auf CTC warten lassen.
     // Bereits gezeigte Lautziele bleiben stehen. Nur den Rest korrigieren.
     // CTC und Synthese teilen sich die GPU. Bei knapper Reserve
@@ -680,7 +701,7 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
     stream.signal.throwIfAborted()
     try{
      const fitted=await alignSection(section,samples,AbortSignal.any([stream.signal,AbortSignal.timeout(600)]))
-     const shown=player.currentTime-startTime+.045
+     const shown=player.paused?-1:player.currentTime-startTime+.045
      if(shown<length){
       section.marks=fitted.marks.map((mark,i)=>{
        const old=section.marks[i]

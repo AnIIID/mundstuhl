@@ -510,3 +510,32 @@ Im Browser lieferte eine virtuelle Stereoquelle mit 48 kHz und einem Prüfton au
 `D:\Projekte\mundstuhl\tests\freisprechen.mjs` beginnt mit einem stummen Standardgerät. Nach dem Hinweis wechselt der Test auf die rechte Spur, stellt Martin vor, wechselt zweimal den Eingang, fragt nach dem Namen und unterbricht die Antwort. In der ersten vollständigen Messung lieferte Thorsten nach 1.896, 1.020 und 1.525 ms Antwortton, Aiden nach 1.421, 1.417 und 2.063 ms. Beide nannten Martin. Messpunkte wie oben, Ausgabe vor dem Lautsprecher abgegriffen.
 
 Bei einem verschwundenen oder belegten gespeicherten Gerät versucht der Browser einmal den Standard. Bei verweigerter Freigabe endet der Versuch. Die Prüfungen verwenden virtuelle Eingänge. Welches Signal am realen Mikrofon im betroffenen Tab anlag, lässt sich daraus nicht ableiten.
+
+### Rost im Freisprechmodus
+
+Der Browser hat beim Übergang vom Zuhören zum Sprechen die Atemstellung verworfen, mehrere Bilder synchron gezeichnet und die Zufallsfolge für Blick und Kopf aus dem wachsenden Antworttext abgeleitet. Jetzt gilt die letzte gezeigte Pose als Anfangswert. Der erste Satz bleibt die Grundlage für den Blick. Beim Abbruch klingt die Stimme über 12 ms aus.
+
+Für die Vergleichsreihe verwendet `D:\Projekte\mundstuhl\tests\redefluss.mjs` ein simuliertes Gespräch mit derselben dreiteiligen Antwort. Der Test misst die Änderung des Atemwerts und den euklidischen Abstand der drei Kopfwinkel zwischen benachbarten Bildern über die ersten vier Zeichenvorgänge. Der Bildabstand misst Renderaufrufe im Browser, nicht die tatsächliche Bildausgabe am Bildschirm. Die Tonprüfung vergleicht Startzeiten und Dauern aufeinanderfolgender Web-Audio-Quellen. Stille in den Samples zählt nicht als Lücke.
+
+Im Ausgangszustand hatte Aiden bei der ersten Messung Lücken von 25, 51 und 42 ms, bei der zweiten 22 ms. Die maximale Änderung des Atemwerts am Anfang betrug 1,41 bzw. 1,40. Bei Thorsten lag sie bei 1,27 ohne Lücke im Ton. Die erste Korrektur mit 480 ms Vorrat bestand die kurze Probe, im längeren Mikrofontest brach der Puffer mehrfach ein, einmal um 1.160 ms. Das vollständige Vorladen der Antwort vermied diese Lücken, verzögerte den ersten Ton aber einmal um 18,9 Sekunden.
+
+Qwen schätzt deshalb aus zwei Lieferintervallen das Verhältnis von Rechenzeit zu erzeugter Tondauer. Bei gutem Durchsatz reichen mindestens 600 ms Ton nach drei Paketen, sonst wächst die Reserve mit dem Rückstand. Ist die Antwort vorher fertig, kann sie direkt starten. Im Gespräch hat bei knapper Reserve das nächste Stück Sprache Vorrang vor dem nachträglichen Lautabgleich. Die normalen Sprechproben behalten ihr Verfahren.
+
+| Feste Antwort mit drei Sätzen | Tonblöcke | Lücken über 1 ms | Max. Atemänderung am Start | Max. Winkeländerung am Start | Größter Bildabstand |
+|---|---:|---:|---:|---:|---:|
+| Aiden | 22 | 0 | 0,106 | 0,034° | 34,6 ms |
+| Thorsten | 3 | 0 | 0,110 | 0,021° | 37,7 ms |
+| Simulierter Engpass | 15 | 0 | 0,017 | 0,020° | 33,6 ms |
+
+Beim Engpass mit `MUNDSTUHL_LANGSAM=1` trifft alle 260 ms ein Testblock für 200 ms ein. Erst nach allen 15 Paketen begann die Wiedergabe. Bei der echten Aiden-Probe blieben zwei der drei Abschnitte mit nachträglichem Lautabgleich, einer lief mit geschätzten Paarzeiten.
+
+Die Mikrofonprobe in `D:\Projekte\mundstuhl\tests\freisprechen.mjs` misst den ersten Ton nach der Eingabe am Ausgang des Kompressors. Die Wiedergabe ist im Test stummgeschaltet. Das virtuelle Mikrofon liefert Sprache rechts. Der Ablauf umfasst Vorstellung, Gerätewechsel, Namensfrage, Unterbrechung und einen Erzählwunsch. Die Messwerte stammen aus einzelnen lokalen Durchläufen.
+
+- Aiden brauchte 1.737, 2.215 und 1.586 ms. In einem weiteren Durchlauf waren es 2.377, 2.103 und 5.514 ms. Die Texte und Rechenlast unterschieden sich.
+- Thorsten brauchte 1.215, 1.403 und 883 ms.
+- In den abschließenden sechs Antworten gab es keine gemessenen Lücken über 1 ms. Beide Stimmen nannten Martin, stoppten beim Einwurf und erzählten nach „Ey, unterbrich mich nicht, Glatthaut!“ die Geschichte vom Parkautomaten. Zwei aufeinanderfolgende Einwürfe, eine zurückgenommene Mitschrift und eine leere Erkennung wurden zusätzlich mit kontrollierten Sprecherwechseln geprüft.
+- Die 30 archivierten Proben behielten 167 geplante Verschlüsse und 86 von 113 unabhängigen Zeitmarken. Speichern und Wiederabspielen der Browserprobe bestanden.
+
+Rost hat fünf geschriebene Erinnerungen und sechs wechselnde Konter. Freie Fragen beantwortet weiter das lokale Sprachmodell. Es hat in mehreren Versuchen grammatisch oder inhaltlich schwache Geschichten geliefert. Deshalb haben offene Erzählwünsche zu Bunker und Wüste eigene Szenen mit festgelegter Mimik. Bekannte Varianten der Erkennung wie „Erzählen wir“ werden dabei berücksichtigt. Die Konter gelten nur bei einem Einwurf während laufender Ausgabe nach mindestens 140 ms. Ein vorläufiges Transkript schaltet den nächsten Spruch nicht frei.
+
+Die Prüfung erfasst weder Raumhall noch Rückkopplungen am echten Mikrofon. Fällt die Liefergeschwindigkeit erst nach Wiedergabebeginn stark ab, können weiterhin Lücken entstehen.

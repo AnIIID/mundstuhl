@@ -37,6 +37,17 @@ export default async ({cdp,goto,eval:ev,sleep,click,screenshot})=>{
    out.stream.getAudioTracks()[0].getSettings=()=>({deviceId:id})
    return out.stream
   }
+  window.audioGaps=[]
+  const start=AudioBufferSourceNode.prototype.start
+  AudioBufferSourceNode.prototype.start=function(at,skip=0,...rest){
+   if(this.context===window.meter?.context){
+    const end=at+(this.buffer.duration-skip)/this.playbackRate.value
+    if(window.lastMedia===media&&at-lastEnd>.001)audioGaps.push(Math.round(1000*(at-lastEnd)))
+    window.lastMedia=media
+    window.lastEnd=end
+   }
+   return start.call(this,at,skip,...rest)
+  }
   const connect=AudioNode.prototype.connect
   AudioNode.prototype.connect=function(dest,...args){
    if(dest===this.context.destination&&this instanceof DynamicsCompressorNode){
@@ -126,22 +137,31 @@ export default async ({cdp,goto,eval:ev,sleep,click,screenshot})=>{
  await wait('times.length===2')
  const second=await ev('[active.voice.name,active.text]')
  assert.match(second[1],/Martin/i)
+ await wait('media.currentTime>.25&&!media.paused')
  await ev("window.prior=media;ask('Erzähl mir eine kleine Geschichte über die Wüste.')")
  await wait('prior.paused&&$("#microphone").dataset.state==="hearing"')
  await wait('media!==prior&&!media.paused&&times.length===3')
  await screenshot('D:/Projekte/mundstuhl/_tools/freisprechen.png')
- const data=await ev('[times,events,errors,active.text]')
+ const interruption=await ev('[active.text,active.originalText]')
+ assert.match(interruption[0],/^Ey, unterbrich mich nicht, Glatthaut!/)
+ assert.match(interruption[1],/^\[genervt\]/)
+ await wait('active.sections.length>=2')
+ await wait('media.ended&&$("#microphone").dataset.state==="ready"',45000)
+ const data=await ev('[times,events,errors,active.text,audioGaps]')
+ assert.ok(data[3].length>50,'Nach dem Spruch auf die Frage eingehen')
  await click('#microphone',{until:{hidden:'body.inCall'}})
  await wait('!document.body.classList.contains("inCall")')
  assert.ok(await ev("$('#micInput').hidden&&$('#micLevel').getAttribute('aria-valuenow')==='0'"))
  assert.ok(await ev(`out.stream.getTracks().every(t=>t.readyState==='ended')&&active===before&&media.paused&&
   words.value==='Entwurf bleibt stehen'&&trials===$('#example').length&&$('#drama').value==='135'`))
  assert.deepEqual(data[2],[])
+ assert.deepEqual(data[4],[],'Pufferunterlauf während der Antworten')
  assert.ok(data[1].some(([,msg])=>msg.event==='partial'))
  assert.ok(data[1].filter(([,msg])=>msg.event==='end').length>=3)
  assert.equal(first[0],await ev("voiceSelect.selectedOptions[0].textContent"))
  assert.equal(second[0],first[0])
  assert.ok(!first[1].includes('['))
+ assert.ok(!first[1].includes('unterbrich')&&!second[1].includes('unterbrich'))
  await cdp('Runtime.evaluate',{expression:"$('#microphone').click()",userGesture:true})
  await wait('$("#microphone").dataset.state==="ready"')
  assert.equal(await ev('opens.at(-1)'),'usb')
