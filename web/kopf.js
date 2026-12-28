@@ -128,7 +128,7 @@ function makeFlyaways(gl,fine=false,fig=null){
   let k=0
   for(const s of strands){
    let [x,y]=anchor([s.x,s.y])
-   const drift=p.hair[s.mode]
+   const drift=p.hair[s.mode]??p.hair[s.mode%2]
    // Freie Spitzen weichen weiter aus als das kompakte Deckhaar.
    const bend=s.flex*(s.mode===3?-.021*drift.y-.017*drift.x:.014*drift.x)
    const twist=s.flex*.014*drift.z
@@ -137,7 +137,7 @@ function makeFlyaways(gl,fine=false,fig=null){
     const [dx,dy,dz]=s.steps[Math.max(0,n-1)].map(d=>d*scale)
     // Der Ansatz folgt dem Netz. Entlang der Faser wird die
     // langsamere Biegung der Spitzen zunehmend wirksam.
-    const tip=fine&&s.mode<2?p.hair[4+s.mode]:drift
+    const tip=fine&&s.mode<2?(p.hair[4+s.mode]??drift):drift
     const arc=fine?t*(.58+.42*t)*(1+.17*Math.sin(s.phase+5*t)):t
     const delay=fine?.014*s.flex*t*t*(tip.x-drift.x):0
     const a=p.roll-arc*bend-delay,b=p.pitch+arc*twist
@@ -1553,7 +1553,14 @@ async function createHead(canvas,overlay){
    v.tx+=drive*a[2]/k
    v.ty+=drive*a[3]/k
   }
-  if(p.hair&&fig){
+  if(p.hair&&fig?.hair.tufts){
+   for(const {point:v,mode,weight} of m.locks){
+    const a=p.hair[mode]??p.hair[mode%2]
+    v.tx+=a.x*weight
+    v.ty+=a.y*weight
+    v.tz+=a.z*weight*curve/100
+   }
+  }else if(p.hair&&fig){
    for(const {point:v,side,loose,crest,bang} of m.locks){
     const a=p.hair[side],b=p.hair[2],c=p.hair[3]
     v.tx+=a.x*loose+b.x*bang+c.x*crest

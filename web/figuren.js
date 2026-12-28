@@ -17,8 +17,44 @@ const figures={
   teeth:{size:[.86,.94,.62,.93],tint:[.83,.70,.51]},
   overall:true,
   strands:{dark:[.40,.105,.035],light:[.93,.36,.13]},
-  hair:{center:[565,408],root:[214,262],reach:.40,stiff:.86,length:[34,82],
-   count:74,from:-3.62,to:.48,fringe:[[505,205,548,262],[560,180,585,240]]},
+  // Haarbüschel in Bildkoordinaten. Modus, Wurzel, zwei Tangentenpunkte,
+  // Spitze. Kurven folgen den vorhandenen Wirbeln, auch vor der Stirn.
+  hair:{tufts:[
+   [0,391,178,331,122,292,171,258,209],
+   [6,393,175,339,160,301,145,288,191],
+   [0,354,202,299,188,306,268,255,219],
+   [4,341,216,301,284,256,247,211,326],
+   [0,325,246,272,259,275,326,222,336],
+   [6,311,297,267,302,274,357,241,390],
+   [0,310,321,279,361,272,418,248,430],
+   [4,308,397,297,441,254,459,245,493],
+   [6,327,353,316,385,341,410,311,445],
+   [4,314,573,275,603,306,627,285,653],
+   [4,342,608,310,662,357,672,327,713],
+   [0,350,616,334,672,372,682,344,700],
+   [3,439,134,404,103,377,119,349,142],
+   [0,472,120,409,97,420,70,380,102],
+   [3,525,107,515,65,461,100,473,24],
+   [0,565,99,544,56,487,18,461,42],
+   [3,585,92,592,64,555,39,525,32],
+   [1,608,108,592,33,656,37,674,74],
+   [3,636,104,647,59,698,101,706,53],
+   [1,685,129,726,112,709,55,739,66],
+   [7,693,138,734,120,753,81,802,119],
+   [1,734,171,774,128,784,180,852,202],
+   [7,752,206,804,177,814,240,850,225],
+   [5,777,220,840,251,808,291,885,288],
+   [1,796,253,814,319,867,293,892,349],
+   [7,793,309,840,322,811,376,854,403],
+   [1,799,346,836,385,815,436,880,445],
+   [5,799,384,814,442,853,429,871,479],
+   [5,789,601,780,617,788,627,772,653],
+   [2,493,164,543,202,606,238,482,306],
+   [2,468,144,478,206,584,190,535,268],
+   [7,587,159,596,202,673,212,677,256],
+   [2,634,138,611,205,706,199,684,261],
+   [6,406,156,353,196,392,244,426,262]
+  ]},
   // Eigener Sprechcharakter. Beim Ghul zieht der Kiefer mit -6,6 nach links.
   acting:{side:3.4,open:.72,snarl:.42,smirk:1.15}
  },
@@ -51,6 +87,7 @@ const smoothStep=t=>{const u=Math.max(0,Math.min(1,t));return u*u*(3-2*u)}
 // Haaransatz als Ellipse um den Schädel. Nur was darüber hinausragt, ist
 // lose. Ohren bleiben starr, die Spitzen reagieren am stärksten.
 function figureLocks(fig,vertices,smooth=smoothStep){
+ if(fig.hair.tufts)return tuftLocks(fig,vertices,smooth)
  const {center:[cx,cy],root:[rx,ry],reach,stiff,fringe}=fig.hair,{k,mouth}=fig,list=[]
  for(const point of vertices){
   if(point.oral>=0)continue
@@ -68,10 +105,50 @@ function figureLocks(fig,vertices,smooth=smoothStep){
  }
  return list
 }
+// Dieselben Kurven biegen auch die fotografierten Strähnen. Die Gewichte
+// einmal beim Laden berechnen. Überlappungen werden gemittelt.
+function tuftLocks(fig,vertices,smooth){
+ const samples=[]
+ for(const [mode,x,y,a,b,c,d,e,f] of fig.hair.tufts){
+  const narrow=y>550||mode===2||y<180&&f>215
+  for(let i=1;i<=16;i++){
+   const t=i/16,u=1-t
+   const bez=(p,q,r,s)=>u*u*u*p+3*u*t*(u*q+t*r)+t*t*t*s
+   samples.push({mode,x:bez(x,a,c,e),y:bez(y,b,d,f),radius:narrow?35:65,
+    weight:smooth(t)*(narrow?.78:1.24)})
+  }
+ }
+ const list=[]
+ for(const point of vertices){
+  const x=(point.u-562)*fig.k+fig.mouth[0],y=(point.v-574)*fig.k+fig.mouth[1]
+  if(point.oral>=0||y>740||y<10||x<135||x>980)continue
+  const side=x<560?0:1
+  const ear=smooth((y-438)/42)*smooth((642-y)/55)*smooth((side?851-x:x-270)/35)
+  const weights=new Float32Array(8)
+  for(const s of samples){
+   const dx=x-s.x,dy=y-s.y
+   if(Math.abs(dx)>s.radius||Math.abs(dy)>s.radius)continue
+   const w=s.weight*smooth(1-Math.hypot(dx,dy)/s.radius)
+   weights[s.mode]=Math.max(weights[s.mode],w)
+  }
+  const total=weights.reduce((a,b)=>a+b,0)
+  if(total<.001)continue
+  // Unterhalb der Stirnlocke bleiben Schläfen, Ohren und Kiefer fest.
+  const contour=smooth((side?x-766:362-x)/44)
+  const skin=1-smooth((y-264)/72)*(1-contour)
+  const gain=skin*(1-ear)*smooth((y-10)/29)*Math.min(1.23,1.04/total)
+  for(let mode=0;mode<8;mode++)if(weights[mode]*gain>.001)
+   list.push({point,mode,weight:weights[mode]*gain})
+ }
+ return list
+}
 // Leitkurven freier Härchen rund um den Umriss, reproduzierbar gestreut.
 function figureGuides(fig){
- const {center:[cx,cy],root:[rx,ry],length:[min,max],count,from,to}=fig.hair,{k,mouth}=fig
+ const {k,mouth}=fig
  const put=(x,y)=>[(x-mouth[0])/k+562,(y-mouth[1])/k+574]
+ if(fig.hair.tufts)return fig.hair.tufts.map(([mode,x,y,a,b,c,d,e,f])=>
+  [mode,...put(x,y),...put(a,b),...put(c,d),...put(e,f)])
+ const {center:[cx,cy],root:[rx,ry],length:[min,max],count,from,to}=fig.hair
  let seed=811
  const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  return Array.from({length:count},(_,i)=>{
