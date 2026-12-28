@@ -1096,7 +1096,10 @@ function activate(take){
  if(take.conversation){
   media.onended=startIdle
   media.playbackRate=+$('#speed').value
-  if(!take.voice)startIdle()
+  if(!take.voice){
+   startIdle()
+   if(!idleFrame)paint()
+  }
   return
  }
  media.onseeked=()=>paint()
@@ -2633,7 +2636,13 @@ function startIdle(){
   }
  }
  if(active.conversation){
-  const next=()=>{idleFrame=requestAnimationFrame(next);tick()}
+  let due=0
+  const next=now=>{
+   idleFrame=requestAnimationFrame(next)
+   if(now+2<due)return
+   due=Math.max(now-2,due)+1000/30
+   tick()
+  }
   idleFrame=requestAnimationFrame(next)
  }else idleTimer=setInterval(tick,40)
 }

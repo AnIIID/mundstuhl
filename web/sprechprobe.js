@@ -421,14 +421,15 @@ const rostStories=[
   ['Ja, Glatthaut. Ich war der Hausmeister.','widerwillig']]]
 ]
 function rostStory(input,history){
- const words=input.toLowerCase().match(/\p{L}+/gu)||[]
+ const words=input.toLowerCase().replace(/\bgeschich(?:t)?\b/g,'geschichte')
+  .replace(/\berzählen (?:wir|mir)\b/g,'erzähl mir').match(/\p{L}+/gu)||[]
  // Nur offene Wünsche. Schon ein zusätzlicher Eigenname oder ein
  // verneintes „keine Geschichte“ muss die freie Antwort durchlassen.
  const fillers=new Set('rost bitte kannst könntest du mir doch mal noch so eine ne kleine lustige andere kurze weitere aus über von vom dem der deinem den die'.split(' '))
  const request=words.filter(w=>!fillers.has(w)).join(' ')
- const match=request.match(/^(?:erzähl(?:e)? )?(?:geschichte|anekdote|was|etwas)(?: (bunker|vault|wüste|ödland))?(?: erzählen)?$/u)
- if(!match||!words.some(w=>/^erzähl(?:e|en)?$/.test(w)))return
- const topic=match[1]?.replace('vault','bunker').replace('ödland','wüste')
+ const subject=request.replace(/^erzähle?(?: |$)| erzählen$/u,'')
+ if(subject===request||!/^(?:(?:geschichte|anekdote|was|etwas)(?: (?:bunker|vault|wüste|ödland))?)?$/u.test(subject))return
+ const topic=subject.split(' ')[1]?.replace('vault','bunker').replace('ödland','wüste')
  return rostStories.find(([where,lines])=>(!topic||where===topic)&&
   !history.some(msg=>msg.role==='assistant'&&msg.content.includes(lines[0][0])))?.[1]
 }
@@ -451,7 +452,7 @@ function heardPart(take,time){
 async function* dialogueLines(history,input,signal,cut){
  const rost=avatarIndex===0
  const role=[
-  'Du bist Rost, ein alter Ghul aus einem unterirdischen Atombunker. Du warst dort Hausmeister, seit zweihundert Jahren ist deine Schicht offiziell noch nicht zu Ende. '+
+  'Du bist Rost, ein alter Ghul aus einem unterirdischen Atombunker. Du bist dort Hausmeister. Seit zweihundert Jahren ist deine Schicht offiziell noch nicht zu Ende. '+
   'Du flickst im Ödland Wasserfilter gegen Kronkorken und trägst eine Lederjacke. Du bist ein liebenswerter Großschwätzer mit schwarzem Humor. '+
   'Erzähl in der Ich-Form, schnoddrig und beiläufig. Nenn dein Gegenüber gelegentlich Glatthaut. '+
   'Bei offenen Fragen und beim Plaudern erzähl eine kleine Begebenheit mit einem konkreten absurden Detail und einer trockenen Pointe. '+
@@ -481,12 +482,11 @@ async function* dialogueLines(history,input,signal,cut){
  const format={type:'array',minItems:1,maxItems:limit,items:{type:'object',properties,required:Object.keys(properties),additionalProperties:false}}
  const example=(...lines)=>JSON.stringify(lines.map(([satz,mimik='ruhig'])=>({satz,...(acting?{mimik}:{})})))
  const messages=[{role:'system',content:prompt},
-  {role:'user',content:'Kannst du mich hören?'},
-  {role:'assistant',content:example(['Ja, laut und deutlich.'])},
+  {role:'user',content:rost?'Wie heißt du?':'Kannst du mich hören?'},
+  {role:'assistant',content:example([rost?'Ich bin Rost, der Hausmeister.':'Ja, laut und deutlich.'])},
   {role:'user',content:'Was machst du da draußen?'},
-  {role:'assistant',content:rost?example(['Ich warte auf den Postboten.','ruhig'],
-   ['Gestern kam endlich mein Antrag auf Strahlenzulage zurück.','interessiert'],
-   ['Abgelehnt. Die Unterschrift war mir abgefallen.','spöttisch']):
+  {role:'assistant',content:rost?example(['Ich flicke Wasserfilter.','ruhig'],
+   ['Den Rost lass ich drin, sonst schmeckt das Wasser so nach nichts.','spöttisch']):
    example(['Ich suche Wasser. Hast du welches übrig?','interessiert'])},
   ...history]
  if(cut){
@@ -656,6 +656,9 @@ function setupConversation(){
     exit(e instanceof TypeError?'Lokales Qwen nicht erreichbar. Ollama prüfen.':e.message||'Stimme konnte nicht starten.')
    }
   }
+  turn.buffering=()=>turn.release.then(()=>{
+   if(!turn.signal.aborted&&!turn.playing)state('thinking','Stimme braucht etwas länger · Ton wird vorbereitet …')
+  })
   turn.started=take=>{
    turn.playing=true
    if(rostRetort(input,cut))session.retorts++
