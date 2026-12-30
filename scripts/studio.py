@@ -174,7 +174,8 @@ def stream_voice(handler, speaker, text):
 
 
 # Nur fest gewählte Gratisvarianten. Weder Ziel noch Preisgrenzen kommen vom Browser.
-FREE_DIALOG = ("google/gemma-4-31b-it:free", "google/gemma-4-26b-a4b-it:free")
+FREE_DIALOG = ("google/gemma-4-31b-it:free", "google/gemma-4-26b-a4b-it:free",
+               "nvidia/nemotron-3.5-super-vl:free")
 
 
 def router_key():
@@ -232,8 +233,21 @@ def router_dialog(handler, data):
                      {"Authorization": "Bearer " + key, "Content-Type": "application/json",
                       "Accept": "text/event-stream"})
         response = conn.getresponse()
+        if response.status == 429:
+            # Nur die bekannte Kategorie übertragen, nie den Fehlertext des Anbieters.
+            try:
+                error = json.loads(response.read(16384))["error"]["metadata"]
+                shared = error.get("limit_source") == "upstream_provider_shared_pool"
+            except (ValueError, KeyError, TypeError, AttributeError, OSError, http.client.HTTPException):
+                shared = False
+            handler.send_response(429)
+            if shared:
+                handler.send_header("X-Mundstuhl-Limit", "shared")
+            handler.send_header("Content-Length", "0")
+            handler.end_headers()
+            return
         if response.status != 200:
-            return handler.send_error(response.status if response.status in (401, 403, 429) else 502)
+            return handler.send_error(response.status if response.status in (401, 403) else 502)
         handler.send_response(200)
         handler.send_header("Content-Type", "application/x-ndjson")
         handler.send_header("Cache-Control", "no-store")
@@ -274,7 +288,7 @@ def router_dialog(handler, data):
 
 class Studio(SimpleHTTPRequestHandler):
     # Auch ein neu freigegebenes Vorschaubild erfordert die aktuelle Liste.
-    server_version = "Mundstuhl/23-" + hashlib.sha256("\n".join(sorted(assets)).encode()).hexdigest()[:12]
+    server_version = "Mundstuhl/24-" + hashlib.sha256("\n".join(sorted(assets)).encode()).hexdigest()[:12]
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map,
                       ".mjs": "text/javascript", ".wasm": "application/wasm"}
 

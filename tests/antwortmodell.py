@@ -31,6 +31,7 @@ class Dialog(unittest.TestCase):
             client.request("POST", "/openrouter", json.dumps(data or self.data),
                                     {"Origin": origin or studio.URL, "Content-Type": "application/json"})
             res = client.getresponse()
+            self.limit = res.getheader('X-Mundstuhl-Limit')
             body = res.read()
             self.assertNotIn(b"TEST-PRIVATE", body)
             return res.status, body
@@ -67,6 +68,13 @@ class Dialog(unittest.TestCase):
         for status in (401, 403, 429, 500):
             self.net.getresponse.return_value.status = status
             self.assertEqual(self.post()[0], 502 if status == 500 else status)
+        for body, expected in [(b'{"error":{"metadata":{"limit_source":"upstream_provider_shared_pool","raw":"TEST-PRIVATE"}}}', 'shared'),
+                               (b'not-json', None), (b'{"error":{"metadata":{}}}', None)]:
+            stream = io.BytesIO(body)
+            stream.status = 429
+            self.net.getresponse.return_value = stream
+            self.assertEqual(self.post(), (429, b""))
+            self.assertEqual(self.limit, expected)
         self.net.getresponse.side_effect = TimeoutError()
         self.assertEqual(self.post()[0], 502)
 

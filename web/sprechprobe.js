@@ -370,7 +370,8 @@ async function routerDialog(model,messages,signal){
  const response=await fetch('/openrouter',{method:'POST',headers:{'Content-Type':'application/json'},
   credentials:'omit',redirect:'error',body:JSON.stringify({model,messages}),signal})
  if(!response.ok){
-  const reason={401:'Schlüssel abgelehnt',403:'Zugriff abgelehnt',429:'Gratislimit erreicht',503:'Schlüssel fehlt'}
+  if(response.status===429&&response.headers.get('X-Mundstuhl-Limit')==='shared')throw Error('Anbieter ausgelastet')
+  const reason={401:'Schlüssel abgelehnt',403:'Zugriff abgelehnt',429:'Anfragelimit erreicht',503:'Schlüssel fehlt'}
   throw Error(reason[response.status]||'OpenRouter nicht verfügbar')
  }
  return response
@@ -501,7 +502,7 @@ async function modelInfo(){
  const info=await fetch('/openrouter',{method:'POST',headers:{'Content-Type':'application/json'},
   body:JSON.stringify({status:true}),signal:AbortSignal.timeout(2500)}).then(r=>r.json()).catch(()=>null)
  if(model!==$('#dialogModel').value)return
- note.textContent=!info?'Studio über Mundstuhl.cmd aktualisieren. Ersatz ist Qwen3 4B.':
+ note.textContent=!info||info.models&&!info.models.includes(model)?'Studio über Mundstuhl.cmd aktualisieren. Ersatz ist Qwen3 4B.':
   !info.ready?'OPENROUTER_API_KEY fehlt in Windows. Ersatz ist Qwen3 4B.':
   $('#allowDialog').checked?'Bei Ausfall übernimmt Qwen3 4B lokal.':'Ohne Freigabe antwortet Qwen3 4B lokal.'
 }
@@ -591,7 +592,7 @@ async function* dialogueLines(history,input,signal,cut,report=()=>{},model=dialo
  const lengthHint=limit===1?'Antworte knapp in einem einzigen Satz mit höchstens zehn Wörtern.':limit===2?'Antworte in ein bis zwei Sätzen.':
   limit===4?'Erzähle beim Plaudern drei oder vier kurze Sätze.':'Hol bei offenen Fragen aus. Erzähle in vier bis sechs Sätzen mit konkreten Details.'
  const prompt=role+' Du antwortest deinem Gesprächspartner direkt auf Deutsch. '+lengthHint+
-  ' Geh auf seine Frage ein. Bleib bei den Fakten aus dem Gespräch. Bei einfachen Fragen genügt ein Satz.'+
+  ' Antworte direkt, auch bei Ironie. Beachte Korrekturen. Widersprich falschen Annahmen in Rückfragen, ohne neue Fakten dazuzuerfinden. Bei einfachen Fragen genügt ein Satz.'+
   (retort?' Du hast dich schon über die Unterbrechung beschwert. Geh jetzt auf den Einwurf ein.':'')
  const properties={satz:{type:'string'}}
  if(acting)properties.mimik={type:'string',enum:['ruhig',...Object.values(actingProfiles).map(p=>p.name.toLowerCase())]}
@@ -615,7 +616,7 @@ async function* dialogueLines(history,input,signal,cut,report=()=>{},model=dialo
  messages.push({role:'user',content:input})
  const remote=model.endsWith(':free')
  if(remote){
-  // Gemma unterstützt JSON-Objekte. Die lokale Grammatik liefert direkt das Array.
+  // Online verwenden wir JSON-Objekte. Die lokale Grammatik liefert direkt das Array.
   const moods=acting?' Wähle pro Satz eine "mimik" aus '+properties.mimik.enum.join(', ')+'.':''
   const wrap=array=>'{"saetze":'+array+'}'
   const cloud=messages.map((m,i)=>{

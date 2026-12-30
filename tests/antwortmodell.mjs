@@ -38,7 +38,8 @@ export default async ({cdp,goto,eval:ev,sleep,select,click,fill,screenshot})=>{
   if(width===390)await screenshot('D:/Projekte/mundstuhl/_tools/rollenprobe.png')
  }
  await cdp('Emulation.clearDeviceMetricsOverride')
- assert.match(await trial('429'),/Gratislimit.*\nLokal hier/)
+ assert.match(await trial('429'),/Anfragelimit.*\nLokal hier/)
+ assert.match(await trial('shared'),/Anbieter ausgelastet.*\nLokal hier/)
  assert.match(await trial('bad'),/Unlesbare Antwort.*\nLokal hier/)
  assert.match(await trial('cut'),/\nMoin!$/)
  await ev("window.mode='hang'")
@@ -83,6 +84,7 @@ function mock(){
    window.aborted=true
    reject(options.signal.reason)
   }))
+  if(window.mode==='shared')return new Response('',{status:429,headers:{'X-Mundstuhl-Limit':'shared'}})
   if(window.mode==='429')return new Response('',{status:429})
   if(window.mode==='bad')return new Response(line('Nicht sprechen!'))
   const first=line('{"saetze":[{"mimik":"ruhig","satz":"Moin!"}')
