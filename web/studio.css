@@ -450,7 +450,15 @@ header button{white-space:nowrap}
 #characterBox select{min-width:0;max-width:68%;padding:7px;background:var(--fill)}
 #characterLabel{display:block;margin:10px 0 6px}
 #characterPrompt{display:block;resize:vertical;width:100%;min-height:86px;font-size:15px;line-height:1.45;color:white;padding:9px 11px}
-#characterNote{font-size:12px;line-height:1.4;color:var(--muted)}
+#characterNote,#modelNote,#remoteChoice small{font-size:12px;line-height:1.4;color:var(--muted)}
+#modelNote,#remoteChoice small,#roleResult:not(:empty){display:block;margin-top:6px;overflow-wrap:anywhere}
+#remoteChoice,#roleResult:not(:empty){padding:10px 12px;border-radius:8px;background:var(--fill);font-size:14px;line-height:1.45}
+#remoteChoice{margin-top:8px}
+#remoteChoice label{cursor:pointer;color:var(--lime)}
+#roleQuestion{display:block;width:100%;margin-top:6px;resize:vertical;font-size:15px;line-height:1.4;padding:8px;color:white}
+#roleResult{white-space:pre-line}
+#roleResult::first-line{color:var(--lime);font-size:12px}
+#testRole{font-size:13px}
 #characterReset{flex:none;color:var(--lime);font-size:13px}
 @media(max-width:700px){#characterPrompt{font-size:16px} #characterBox summary{font-size:12px}}
 .probes #voice{padding:8px;background:var(--fill)}

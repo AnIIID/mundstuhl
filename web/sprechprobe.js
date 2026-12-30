@@ -366,8 +366,18 @@ class MouthInput extends AudioWorkletProcessor {
 }
 registerProcessor('mouth-input',MouthInput)`
 
-async function localDialog(messages,signal,format){
- const body={model:'qwen3:4b',think:false,stream:true,keep_alive:'10m',format,
+async function routerDialog(model,messages,signal){
+ const response=await fetch('/openrouter',{method:'POST',headers:{'Content-Type':'application/json'},
+  credentials:'omit',redirect:'error',body:JSON.stringify({model,messages}),signal})
+ if(!response.ok){
+  const reason={401:'Schlüssel abgelehnt',403:'Zugriff abgelehnt',429:'Gratislimit erreicht',503:'Schlüssel fehlt'}
+  throw Error(reason[response.status]||'OpenRouter nicht verfügbar')
+ }
+ return response
+}
+
+async function localDialog(messages,signal,format,model='qwen3:4b'){
+ const body={model,think:false,stream:true,keep_alive:'10m',format,
   options:{num_ctx:4096,num_predict:Math.max(150,65*(format?.maxItems||1)),temperature:avatarIndex===0?.48:.45},messages}
  const response=await fetch('http://127.0.0.1:11434/api/chat',{
   method:'POST',credentials:'omit',redirect:'error',headers:{'Content-Type':'application/json'},
@@ -465,26 +475,93 @@ const defaultRoles=[
   'Du bist misstrauisch gegenüber großen Versprechen und hilfst lieber mit einem praktischen Tipp. Wer dir wichtig ist, bekommt den letzten Schluck Wasser.',
   'Du bist Fiete Funk, Moderator eines winzigen Hafenradios. Du bist gemütlich, neugierig und norddeutsch trocken. Du magst Seewetter, Fischbrötchen und seltsame Höreranrufe.'
  ]
+let roleTrial
+function clearRoleTrial(){
+ roleTrial?.abort()
+ roleTrial=null
+ $('#testRole').textContent='Antwort testen'
+ $('#roleResult').textContent=''
+}
+function dialogSelection(){
+ const model=$('#dialogModel').value
+ if(model.endsWith(':free')&&!$('#allowDialog').checked)return 'qwen3:4b'
+ return model
+}
+function modelLabel(model){
+ return Array.from($('#dialogModel').options).find(o=>o.value===model)?.textContent||'Qwen3 4B · lokal'
+}
+async function modelInfo(){
+ const model=$('#dialogModel').value,remote=model.endsWith(':free'),note=$('#modelNote')
+ $('#remoteChoice').hidden=!remote
+ showCharacterSummary()
+ if(!remote){
+  note.textContent='Text und Ton bleiben lokal. Die Stimme wählst Du separat.'
+  return
+ }
+ const info=await fetch('/openrouter',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({status:true}),signal:AbortSignal.timeout(2500)}).then(r=>r.json()).catch(()=>null)
+ if(model!==$('#dialogModel').value)return
+ note.textContent=!info?'Studio über Mundstuhl.cmd aktualisieren. Ersatz ist Qwen3 4B.':
+  !info.ready?'OPENROUTER_API_KEY fehlt in Windows. Ersatz ist Qwen3 4B.':
+  $('#allowDialog').checked?'Bei Ausfall übernimmt Qwen3 4B lokal.':'Ohne Freigabe antwortet Qwen3 4B lokal.'
+}
+async function tryRole(){
+ if(roleTrial)return clearRoleTrial()
+ const question=$('#roleQuestion').value.trim(),out=$('#roleResult'),button=$('#testRole')
+ if(!question){$('#roleQuestion').focus();return}
+ const trial=roleTrial=new AbortController(),start=performance.now()
+ button.textContent='Abbrechen'
+ let source=modelLabel(dialogSelection()),first='',text=''
+ out.textContent=source+' …'
+ try{
+  for await(const line of dialogueLines([],question,trial.signal,null,label=>{
+   source=label
+   if(text&&!trial.signal.aborted)out.textContent=source+'\n'+text
+  })){
+   if(trial.signal.aborted)return
+   first||=((performance.now()-start)/1000).toFixed(2).replace('.',',')
+   text+=(text?' ':'')+line.text
+   out.textContent=source+' · erster Satz nach '+first+' s\n'+text
+  }
+  if(!trial.signal.aborted&&!text)out.textContent='Keine gesprochene Antwort erhalten.'
+ }catch(e){
+  if(!trial.signal.aborted)out.textContent='Probe fehlgeschlagen. '+e.message
+ }finally{
+  if(trial===roleTrial){roleTrial=null;button.textContent='Antwort testen'}
+ }
+}
+
 const characterKey=()=>'character.'+avatarIds[avatarIndex]
 function showCharacter(reset=false){
  const saved=reset?{}:readLocal(characterKey(),{})
  const field=$('#characterPrompt'),length=$('#answerLength')
+ clearRoleTrial()
+ const model=$('#dialogModel')
+ model.value=saved.model||'qwen3:4b'
+ if(model.selectedIndex<0)model.selectedIndex=0
+ $('#allowDialog').checked=false
+ modelInfo()
  field.value=typeof saved.role==='string'?saved.role:defaultRoles[avatarIndex]
  length.value=[1,2,4,6].includes(saved.limit)?saved.limit:avatarIndex===0?4:2
  $('#characterLabel').textContent='Charakterprompt · '+$('#'+avatarIds[avatarIndex]).textContent.trim()
  showCharacterSummary()
 }
 function showCharacterSummary(){
- $('#characterSummary').textContent=$('#answerLength').selectedOptions[0].textContent.split(' · ')[0]
+ $('#characterSummary').textContent=(dialogSelection().endsWith(':free')?'Online · ':'')+$('#answerLength').selectedOptions[0].textContent.split(' · ')[0]
 }
 function setupCharacter(){
  const box=$('#characterBox'),field=$('#characterPrompt'),length=$('#answerLength')
  box.hidden=false
  box.open=new URLSearchParams(location.search).get('stelle')==='charakter'
  const save=()=>{
-  saveLocal(characterKey(),{role:field.value,limit:+length.value})
+  clearRoleTrial()
+  saveLocal(characterKey(),{role:field.value,limit:+length.value,model:$('#dialogModel').value})
   showCharacterSummary()
  }
+ $('#dialogModel').onchange=()=>{$('#allowDialog').checked=false;save();modelInfo()}
+ $('#allowDialog').onchange=()=>{clearRoleTrial();modelInfo()}
+ $('#roleQuestion').oninput=clearRoleTrial
+ $('#testRole').onclick=tryRole
  field.oninput=save
  length.onchange=save
  $('#characterReset').onclick=()=>{showCharacter(true);save()}
@@ -499,13 +576,14 @@ function character(){
 function usesRetort(input,cut,profile=character()){
  return profile.rost&&profile.limit>1&&rostRetort(input,cut)
 }
-async function* dialogueLines(history,input,signal,cut){
+async function* dialogueLines(history,input,signal,cut,report=()=>{},model=dialogSelection()){
  const profile=character(),{role,limit,rost}=profile
  const acting=sceneEnabled(),retort=usesRetort(input,cut,profile)
  const line=(text,mimik)=>({text,original:acting&&directions.has(mimik)?'['+mimik+'] '+text:text})
- if(retort)yield line(retort,'genervt')
- const story=rost&&limit>=4&&!retort&&rostStory(input,history)
+ if(retort){report('Rost · Zwischenruf');yield line(retort,'genervt')}
+ const story=model==='qwen3:4b'&&rost&&limit>=4&&!retort&&rostStory(input,history)
  if(story){
+  report('Rost · feste Geschichte')
   for(const [text,mimik] of story)yield line(text,mimik)
   return
  }
@@ -513,12 +591,14 @@ async function* dialogueLines(history,input,signal,cut){
  const lengthHint=limit===1?'Antworte knapp in einem einzigen Satz mit höchstens zehn Wörtern.':limit===2?'Antworte in ein bis zwei Sätzen.':
   limit===4?'Erzähle beim Plaudern drei oder vier kurze Sätze.':'Hol bei offenen Fragen aus. Erzähle in vier bis sechs Sätzen mit konkreten Details.'
  const prompt=role+' Du sprichst direkt mit deinem Gegenüber auf Deutsch. Antworte konkret auf das Gesagte. '+
-  lengthHint+' Bleib in deiner Rolle. Verwende kurze Hauptsätze wie im Gespräch. '+
-  'Gib ein JSON-Array mit höchstens '+remaining+' Einträgen zurück, ein Objekt pro Satz. Erster Satz höchstens sechs Wörter. '+
+  lengthHint+' Bleib in deiner Rolle. Zeige deinen Charakter durch deine Wortwahl und deine Entscheidungen. '+
+  'Gib eine plausible, in sich stimmige Antwort. Benutze Gegenstände so, wie sie funktionieren. Humor nur, wenn er passt. '+
+  'Geh auf die letzte Frage ein, auch wenn sie an frühere Details anknüpft. Stell dich nur auf Nachfrage vor. '+
+  'Gib ein JSON-Array mit höchstens '+remaining+' Einträgen zurück, ein Objekt pro Satz. Beginne mit einem kurzen Satz. '+
   'Bei einfachen Fragen genügt ein kurzer Satz. Bei einer Bitte um Ruhe sag nur kurz okay. '+
   'Erfinde keine Motive meines Gegenübers und wechsle das Thema nicht. '+
   (retort?'Du wurdest unterbrochen und hast dich schon beschwert. Geh jetzt direkt auf den Einwurf ein. ':'')+
-  'In "satz" steht ausschließlich dein gesprochener deutscher Satz, ohne Markdown oder Regieanweisung. /no_think'
+  'In "satz" steht ausschließlich dein gesprochener deutscher Satz, ohne Markdown oder Regieanweisung.'
  const properties={}
  if(acting)properties.mimik={type:'string',enum:['ruhig',...Object.values(actingProfiles).map(p=>p.name.toLowerCase())]}
  properties.satz={type:'string'}
@@ -532,13 +612,59 @@ async function* dialogueLines(history,input,signal,cut){
     {role:'user',content:'Was machst du da draußen?'},
     {role:'assistant',content:example(['Ich flicke Wasserfilter.','ruhig'],
      ['Den Rost lass ich drin, sonst schmeckt das Wasser so nach nichts.','spöttisch'])}])
+  ]:role===defaultRoles[avatarIndex]&&avatarIndex===3?[
+   {role:'user',content:'Kann ich dir irgendwie helfen?'},
+   {role:'assistant',content:example(['Halt mal die Lampe, genau da.','interessiert'],
+    ...(limit===1?[]:[['Meine dritte Hand ist noch im Antrag.','spöttisch']]))}
+  ]:role===defaultRoles[avatarIndex]&&avatarIndex===4?[
+   {role:'user',content:'Hört dir um die Uhrzeit überhaupt jemand zu?'},
+   {role:'assistant',content:example(['Jo, der Hein auf seiner Fähre.','fröhlich'],
+    ...(limit===1?[]:[['Der ruft immer an, wenn ich die falsche Tide durchsage.','spöttisch']]))}
   ]:[]),
-  ...history]
+  ...history.map(m=>m.role==='assistant'?{role:m.role,content:example([m.content])}:m)]
  if(cut){
-  messages.push({role:'user',content:cut.input},{role:'assistant',content:cut.heard+' …'})
+  messages.push({role:'user',content:cut.input},{role:'assistant',content:example([cut.heard+' …'])})
  }
- messages.push({role:'user',content:input+' /no_think'})
- const response=await localDialog(messages,signal,format)
+ messages.push({role:'user',content:input})
+ const remote=model.endsWith(':free')
+ if(remote){
+  // Gemma unterstützt JSON-Objekte. Die lokale Grammatik liefert direkt das Array.
+  const moods=acting?' Wähle pro Satz eine "mimik" aus '+properties.mimik.enum.join(', ')+'.':''
+  const wrap=array=>'{"saetze":'+array+'}'
+  const cloud=messages.map((m,i)=>{
+   if(!i)return {role:'system',content:prompt.replace('Gib ein JSON-Array','Gib unter "saetze" ein JSON-Array')+
+    moods+' Ausgabe als JSON-Objekt wie '+wrap(example(['Dein Satz.']))}
+   return m.role==='assistant'?{role:m.role,content:wrap(m.content)}:m
+  })
+  const deadline=new AbortController()
+  const timer=setTimeout(()=>deadline.abort(),8000)
+  let started=false
+  try{
+   const response=await routerDialog(model,cloud,AbortSignal.any([signal,deadline.signal]))
+   for await(const entry of readDialogue(response,remaining,line,true)){
+    if(signal.aborted)return
+    clearTimeout(timer)
+    started=true
+    report(modelLabel(model))
+    yield entry
+   }
+   if(started)return
+   throw Error('Unlesbare Antwort')
+  }catch(e){
+   if(signal.aborted)return
+   // Bei einem Abriss nach dem ersten Satz niemals eine zweite Antwort anfangen.
+   const why=deadline.signal.aborted?'Zeitlimit':e instanceof TypeError?'Verbindung unterbrochen':e.message
+   if(started){report('OpenRouter abgebrochen · '+why);return}
+   report('Qwen3 4B · lokal · '+why)
+  }finally{clearTimeout(timer)}
+ }else report(modelLabel(model))
+ messages[0].content+=' /no_think'
+ messages.at(-1).content+=' /no_think'
+ const response=await localDialog(messages,signal,format,remote?'qwen3:4b':model)
+ yield* readDialogue(response,remaining,line,false)
+}
+
+async function* readDialogue(response,remaining,line,remote){
  const reader=response.body.pipeThrough(new TextDecoderStream()).getReader()
  let pending='',json='',sent=0,spoken=0
  const sentences=new Intl.Segmenter('de',{granularity:'sentence'})
@@ -551,17 +677,19 @@ async function* dialogueLines(history,input,signal,cut){
    for(const row of rows){
     if(!row.trim())continue
     const part=JSON.parse(row)
-    if(part.error)throw Error('Fehler bei der lokalen Antwort.')
+    if(part.error)throw Error('Antwortstrom unterbrochen')
     json+=part.message?.content??''
     // Den ersten vollständigen Datensatz sofort sprechen. Nie rohen
     // Modelltext, Überlegungen oder die Regie an die Stimme weitergeben.
-    const last=json.lastIndexOf('}')
+    const last=(remote?json.replace(/\]\s*\}\s*$/,''):json).lastIndexOf('}')
     if(last<0)continue
     let list
-    try{list=JSON.parse(json.slice(0,last+1)+']')}catch{continue}
+    const prefix=remote?/^\s*\{\s*"saetze"\s*:\s*(?=\[)/.exec(json):null
+    if(remote&&!prefix)continue
+    try{list=JSON.parse(json.slice(prefix?.[0].length||0,last+1)+']')}catch{continue}
     while(sent<list.length&&sent<remaining&&spoken<remaining){
-     const {mimik,satz}=list[sent++]
-     if(typeof satz!=='string')continue
+     const {mimik,satz}=list[sent++]||{}
+     if(typeof satz!=='string'||satz.length>500||/[<>{}]/.test(satz))continue
      const text=satz.replace(/\[[^\]]*\]|\*[^*]*\*/g,' ').trim()
      if(!/[\p{L}\d]/u.test(text))continue
      // Ein Modell-Eintrag kann trotz Schema mehrere Sätze enthalten.
@@ -694,7 +822,10 @@ function setupConversation(){
   turn.release=new Promise(resolve=>turn.allow=resolve)
   turn.input=input
   const cut=session.cut
-  const lines=dialogueLines(session.history,input,turn.signal,cut)
+  const lines=dialogueLines(session.history,input,turn.signal,cut,label=>{
+   turn.source=label
+   if(turn.playing&&session.turn===turn&&session.remote)state('talking',label)
+  },session.model)
   turn.signal.onabort=()=>lines.return().catch(()=>{})
   // Während die Stimme einen Satz erzeugt, den nächsten schon lesen.
   // Das gilt auch für die eigentliche Antwort hinter dem Zwischenruf.
@@ -718,7 +849,7 @@ function setupConversation(){
    turn.playing=true
    if(usesRetort(input,cut))session.retorts++
    session.cut=null
-   state('talking')
+   state('talking',session.remote?turn.source:'')
    const end=media.onended
    media.onended=()=>{
     if(call!==session||session.turn!==turn)return
@@ -747,6 +878,7 @@ function setupConversation(){
     break
    case 'start':{
     session.heard=true
+    session.lastWords=''
     // Wenn noch kein Ton lief, war es eine Denkpause mitten im Beitrag.
     const speaking=session.turn?.playing
     session.prefix=session.turn&&!speaking?session.turn.input+' ':''
@@ -760,6 +892,7 @@ function setupConversation(){
     break
    }
    case 'resume':
+    session.lastWords=''
     interrupt()
     state('hearing')
     break
@@ -770,6 +903,8 @@ function setupConversation(){
     const input=(session.prefix+msg.text).slice(-2000)
     session.lastWords=msg.text
     state('hearing',msg.text)
+    // Den Cloud-Dienst erst mit dem bestätigten, endgültigen Text aufrufen.
+    if(session.remote)break
     if(session.turn?.input===input)break
     if(session.turn)interrupt()
     if(msg.event==='draft'||/[!?]$/.test(input))answer(session,input)
@@ -781,6 +916,8 @@ function setupConversation(){
     state('ready','Bitte noch einmal, ich habe Dich nicht verstanden.')
     break
    case 'end':
+    if(session.remote&&session.lastWords&&!session.turn)
+     answer(session,(session.prefix+session.lastWords).slice(-2000))
     if(session.turn){
      state('thinking','„'+session.lastWords+'“ · Antwort wird vorbereitet …')
      session.turn.allow()
@@ -797,7 +934,9 @@ function setupConversation(){
   probeSequence++
   cancelStream()
   media.pause()
-  const session=call={take:active,time:media.currentTime,draft:words.value,preview,disabled:play.disabled,
+  clearRoleTrial()
+  const model=dialogSelection(),remote=model.endsWith(':free')
+  const session=call={model,remote,take:active,time:media.currentTime,draft:words.value,preview,disabled:play.disabled,
    voice:voiceSelect.value,style:voiceSelect.value==='piper'?$('#voiceStyle').value:'klar',
    history,prefix:'',cut:null,retorts:0,rig:layers.rig,hint:$('#voiceHint').textContent,life:new AbortController(),
    archive:$('#archiveHint').textContent,lead:[]}
@@ -843,7 +982,7 @@ function setupConversation(){
    session.life.signal.onabort=()=>clearTimeout(timeout)
    if(session.voice==='piper')piperCall('',false,true,session.style==='hoch').catch(()=>{})
    else prepareQwen()
-   localDialog([],session.life.signal).then(r=>r.body.cancel()).catch(()=>{})
+   localDialog([],session.life.signal,undefined,remote?'qwen3:4b':model).then(r=>r.body.cancel()).catch(()=>{})
    const url=URL.createObjectURL(new Blob([micProcessor],{type:'text/javascript'}))
    try{
     await input.audioWorklet.addModule(url)
