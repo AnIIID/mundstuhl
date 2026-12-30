@@ -67,6 +67,38 @@ async function synth(clear,high){
   }
   if(last*256!==samples.length)durations.length=0
  }
+ // Nur langes ɛː dehnen. In der Vokalmitte eine passende Anzahl
+ // Schwingungen wiederholen und über 12 ms weich überblenden.
+ return stretchAe(samples,durations,rate,symbols)
+}
+function stretchAe(samples,durations,rate,phones){
+ let time=0
+ const fade=Math.round(rate*.012)
+ for(let i=0;i<durations.length;i++){
+  const start=Math.round(time*rate)
+  time+=durations[i]
+  if(phones[i]!=='ɛ'||phones[i+1]!=='ː')continue
+  const length=Math.round((durations[i]+durations[i+1])*rate)
+  const target=Math.min(length*.28,rate*.045)
+  if(length<rate*.065||start+length>samples.length)continue
+  const cut=start+Math.floor((length+target-fade)/2)
+  let best=Infinity,extra=0
+  for(let n=Math.round(target-rate*.005);n<=target+rate*.005;n++){
+   let error=0
+   for(let j=cut;j<cut+fade;j++)error+=(samples[j]-samples[j-n])**2
+   if(error<best){best=error;extra=n}
+  }
+  const out=new Float32Array(samples.length+extra)
+  out.set(samples.subarray(0,cut))
+  out.set(samples.subarray(cut-extra),cut)
+  for(let j=0;j<fade;j++){
+   const mix=j/(fade-1)
+   out[cut+j]=samples[cut+j]*(1-mix)+out[cut+j]*mix
+  }
+  samples=out
+  durations[i]+=extra/rate
+  time+=extra/rate
+ }
  return {samples,durations,rate}
 }
 let queue=Promise.resolve()
