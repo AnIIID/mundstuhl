@@ -173,9 +173,108 @@ def stream_voice(handler, speaker, text):
         last_stream = time.monotonic() if model is not None else 0
 
 
+# Nur fest gewählte Gratisvarianten. Weder Ziel noch Preisgrenzen kommen vom Browser.
+FREE_DIALOG = ("google/gemma-4-31b-it:free", "google/gemma-4-26b-a4b-it:free")
+
+
+def router_key():
+    key = os.getenv("OPENROUTER_API_KEY", "").strip()
+    if not key and os.name == "nt":
+        # Auch eine nach dem Studiostart gesetzte Benutzervariable erkennen.
+        import winreg
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as env:
+                key = winreg.QueryValueEx(env, "OPENROUTER_API_KEY")[0].strip()
+        except OSError:
+            pass
+    return key
+
+
+def router_request(data):
+    if not isinstance(data, dict) or data.get("model") not in FREE_DIALOG:
+        raise ValueError()
+    msgs = data.get("messages")
+    if not isinstance(msgs, list) or not 2 <= len(msgs) <= 20 or len(msgs) % 2:
+        raise ValueError()
+    for i, msg in enumerate(msgs):
+        role = "system" if not i else "user" if i % 2 else "assistant"
+        if (not isinstance(msg, dict) or set(msg) != {"role", "content"} or msg["role"] != role
+                or not isinstance(msg["content"], str) or not 0 < len(msg["content"]) <= 6000):
+            raise ValueError()
+    return {"model": data["model"], "messages": msgs, "stream": True,
+            "max_tokens": 620, "temperature": .65, "reasoning": {"enabled": False},
+            "response_format": {"type": "json_object"},
+            "provider": {"max_price": {"prompt": 0, "completion": 0, "request": 0}}}
+
+
+def router_dialog(handler, data):
+    if data == {"status": True}:
+        body = json.dumps({"ready": bool(router_key()), "models": FREE_DIALOG}).encode()
+        handler.send_response(200)
+        handler.send_header("Content-Type", "application/json")
+        handler.send_header("Cache-Control", "no-store")
+        handler.send_header("Content-Length", str(len(body)))
+        handler.end_headers()
+        handler.wfile.write(body)
+        return
+    request = router_request(data)
+    key = router_key()
+    if not key:
+        return handler.send_error(503)
+    conn = http.client.HTTPSConnection("openrouter.ai", timeout=9)
+    started = False
+
+    def send(row):
+        handler.wfile.write(json.dumps(row).encode() + b"\n")
+
+    try:
+        conn.request("POST", "/api/v1/chat/completions", json.dumps(request),
+                     {"Authorization": "Bearer " + key, "Content-Type": "application/json",
+                      "Accept": "text/event-stream"})
+        response = conn.getresponse()
+        if response.status != 200:
+            return handler.send_error(response.status if response.status in (401, 403, 429) else 502)
+        handler.send_response(200)
+        handler.send_header("Content-Type", "application/x-ndjson")
+        handler.send_header("Cache-Control", "no-store")
+        handler.end_headers()
+        started = True
+        # Nur sichtbaren Text reichen wir an den Satzleser weiter.
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            row = response.readline(65537)
+            if not row or len(row) > 65536:
+                break
+            if not row.startswith(b"data:"):
+                continue
+            raw = row[5:].strip()
+            if raw == b"[DONE]":
+                return
+            event = json.loads(raw)
+            if event.get("error"):
+                break
+            if not event.get("choices"):
+                continue
+            choice = event["choices"][0]
+            if choice.get("error"):
+                break
+            text = choice.get("delta", {}).get("content")
+            if isinstance(text, str) and text:
+                send({"message": {"content": text}})
+        send({"error": True})
+    except (OSError, http.client.HTTPException, ValueError, TypeError, AttributeError, KeyError):
+        # Keine fremden Fehlertexte, Gesprächsinhalte oder Schlüssel protokollieren.
+        if started:
+            send({"error": True})
+        else:
+            handler.send_error(502)
+    finally:
+        conn.close()
+
+
 class Studio(SimpleHTTPRequestHandler):
     # Auch ein neu freigegebenes Vorschaubild erfordert die aktuelle Liste.
-    server_version = "Mundstuhl/22-" + hashlib.sha256("\n".join(sorted(assets)).encode()).hexdigest()[:12]
+    server_version = "Mundstuhl/23-" + hashlib.sha256("\n".join(sorted(assets)).encode()).hexdigest()[:12]
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map,
                       ".mjs": "text/javascript", ".wasm": "application/wasm"}
 
@@ -218,16 +317,18 @@ class Studio(SimpleHTTPRequestHandler):
         return super().send_head()
 
     def do_POST(self):
-        if (self.path not in ("/antwort", "/qwen", "/serena", "/align", "/film", "/film-vace") or self.headers.get("Host") != HOST
+        if (self.path not in ("/openrouter", "/antwort", "/qwen", "/serena", "/align", "/film", "/film-vace") or self.headers.get("Host") != HOST
                 or self.headers.get("Origin") != URL
                 or self.headers.get_content_type() != "application/json"):
             return self.send_error(403)
         try:
             size = int(self.headers.get("Content-Length", "0"))
             align = self.path == "/align"
-            if not 0 < size <= (4_000_000 if align else 4096):
+            if not 0 < size <= (4_000_000 if align else 65536 if self.path == "/openrouter" else 4096):
                 raise ValueError()
             text = json.loads(self.rfile.read(size))
+            if self.path == "/openrouter":
+                return router_dialog(self, text)
             if self.path == "/antwort":
                 token = os.environ.get("GROQ_API_KEY")
                 model_id = os.environ.get("GROQ_MODEL")
