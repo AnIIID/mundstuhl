@@ -850,6 +850,12 @@ function setupConversation(){
   turn.next().then(first=>{
    if(turn.signal.aborted)return
    if(!first)throw Error('Keine gesprochene Antwort erhalten.')
+   // Den festen Konter parallel synthetisieren. In jedem Modell
+   // erst abspielen, wenn der erste eigene Satz vorliegt.
+   if(usesRetort(input,cut)){
+    // Fehler des Streams behandelt turn.next auch bei langsamer Stimmerzeugung.
+    turn.release=Promise.all([turn.release,pending.catch(()=>{})])
+   }
    return speakQwen(first.text,session.voice,true,null,first.original,session.style,undefined,turn)
   }).catch(turn.fail)
  }

@@ -597,3 +597,38 @@ Beim Versuch mit zusätzlichen Beispieldialogen griff die Ghul-Frau einen Witz �
 `D:\Projekte\mundstuhl\tests\antwortmodell.py` prüft am lokalen HTTP-Server mit simuliertem Anbieter die Herkunft der Anfrage, Modellbeschränkung, Preisgrenzen, Schlüsseltrennung, Streamfilter und Fehlercodes. `D:\Projekte\mundstuhl\tests\antwortmodell.mjs` prüft im Browser mit simulierten Antworten die Freigabe, Fragmente, Abbruch, Gratislimit, ungültige Ausgabe und verspäteten Ausfall. Zwei vorläufige Fassungen mit Sprechfortsetzung lösten vor dem bestätigten Ende keine externe Anfrage aus. Danach ging genau eine Anfrage an das Testdouble. Ein bereits ausgegebener Satz wurde nach Streamabbruch nicht erneut begonnen.
 
 Der bestehende Charaktertest bestand mit eigener Rolle, Längenwahl und Figurenwechsel. Der Freisprechtest mit virtuellem Mikrofon, lokalem Qwen3 4B und Piper Thorsten bestand einschließlich Namensrückfrage, Zwischenruf und Gerätewechsel. Die drei ersten Töne kamen nach 3,545 s, 1,332 s und 0,943 s. Die letzte Antwort begann mit einem hinterlegten Zwischenruf. Keine gemessenen Lücken zwischen Audioblöcken.
+
+## Rollenprobe mit echten Gratisanfragen am 30.12.2026
+
+Das Studio auf 127.0.0.1:8775 erkannte die Benutzervariable. OpenRouter bestätigte den Schlüssel per HTTP 200. Nur erfundene Testgespräche mit Standardrollen wurden übertragen. Der Server erlaubt neben den zwei Gemma-Varianten auch `nvidia/nemotron-3.5-super-vl:free`. Die Preisgrenzen für Eingabe, Ausgabe und Anfrage bleiben null. Kein automatischer Wechsel zu einem anderen Onlinemodell. Die Zustimmung im Browser gilt jeweils für eine Figur und ein Modell bis zum Wechsel oder Neuladen.
+
+Beide Gemma-Modelle meldeten bei wiederholten Studioanfragen HTTP 429 mit `upstream_provider_shared_pool`. Der Browser zeigt dann „Anbieter ausgelastet“, bei einem unspezifischen 429 „Anfragelimit erreicht“. In beiden Fällen antwortete Qwen3 4B lokal. Aus diesen Antworten lässt sich keine Aussage über Gemmas Rollentreue ableiten.
+
+### Fünf Textaufgaben
+
+`D:\Projekte\mundstuhl\tests\rollenvergleich.mjs` im isolierten Browser mit neuem Tab prüft beide lokalen Modelle. Für echte Gratisanfragen die Modellkennungen explizit in `MUNDSTUHL_ROLLEN` durch Kommas getrennt wählen. Je Modell höchstens fünf Anfragen, beim ersten Rückfall endet seine Reihe. Der Test protokolliert die tatsächliche Quelle. Jede Aufgabe hat ein festes Szenario. Die beiden Fiete-Fragen verwenden dieselben drei erfundenen Gesprächsrunden mit korrigiertem Reiseziel und Termin. Bei Rost zählt die Zeit bis zur generierten Antwort, ohne den festen Konter. Zwei Sätze als Obergrenze. Zeiten in Millisekunden ab Beginn der Textanfrage, einschließlich etwaiger Modellwechsel, ohne Spracherkennung und Ton.
+
+| Aufgabe | Qwen3 4B | Qwen3 8B | Nemotron 3.5 Super VL |
+| --- | ---: | ---: | ---: |
+| Ghul-Frau, defekte Pumpe | 1099 | 2421 | 1325 |
+| Ghul-Frau, ironisches Lob | 836 | 1563 | 2879 |
+| Fiete, korrigierte Reise | 799 | 4120 | 973 |
+| Fiete, falsche Behauptung | 437 | 1455 | 1118 |
+| Rost, Einwurf zum Urlaub | 722 | 3857 | 1884 |
+| Median | 799 | 2421 | 1325 |
+
+Bei allen drei Modellen blieben Jule, Freitag und Lübeck erhalten. Bei der Fangfrage zum Geschenk bestätigte Qwen3 8B irrtümlich die blaue Kanne. 4B korrigierte die Farbe. Nemotron antwortete „Nein, deine Schwester hat dir die rote geschenkt.“ Im ersten Versuch vor der Ergänzung zur Behandlung falscher Annahmen erfand Nemotron eine zweite Kanne. Beide Ergebnisse sind Einzelproben. Beim ironischen Lob über den Wasserausfall markierten alle drei den Satz als spöttisch, die inhaltlichen Erklärungen überzeugten wenig. Beispiel aus der ersten Pumpenprobe mit Nemotron „Lass die großen Worte, nimm den Schraubenschlüssel und hilf mir, bevor wir alle verdursten.“
+
+### Virtuelles Mikrofon
+
+`D:\Projekte\mundstuhl\tests\freisprechen.mjs` mit `MUNDSTUHL_TESTMODELL` und Piper Thorsten für alle Durchläufe. Gemessen vom letzten Testsignal bis zum ersten Pegel am Browserausgang vor der Stummschaltung, inklusive Spracherkennung. Der dritte Wert ist der Beginn des festen Konters. Die Modellantwort folgt darauf. Bei einem ersten Nemotron-Lauf gab es eine Tonlücke von 1492 ms. Bei Qwen3 8B betrug die Lücke nach dem Konter 594 ms. Der Browser erzeugt den Konter jetzt parallel zur Antwort und wartet mit der Wiedergabe bis zum ersten vollständigen Modellsatz. Dadurch kann sich der Einstieg verzögern.
+
+| Antwortmodell | Vorstellung | Namensfrage | Konter | Tonlücken |
+| --- | ---: | ---: | ---: | ---: |
+| Qwen3 4B | 1183 ms | 1436 ms | 1490 ms | 0 |
+| Qwen3 8B | 2280 ms | 2071 ms | 2663 ms | 0 |
+| Nemotron 3.5 Super VL | 2448 ms | 2311 ms | 3758 ms | 0 |
+
+Je ein erfolgreicher Durchlauf pro Modell nach der Korrektur. Alle erinnerten sich an Martin und reagierten auf den Einwurf. Die Spracherkennung lieferte leicht abweichende Formulierungen für den Erzählwunsch. Nemotron wiederholte bei der Namensfrage Teile der eigenen Vorstellung. 4B machte aus der Wüste einen Schreibtisch, 8B blieb bei einer kurzen Bemerkung. Die letzten neun Antworten hatten keine Lücken zwischen den geplanten Audioblöcken. Einzelmessungen im Browser erlauben keine Zusage für schwankende Netze oder andere Stimmen.
+
+Für Rollenproben mit Erinnerungsfragen zunächst Nemotron testen, für schnelle lokale Wechsel Qwen3 4B. Keine Standardauswahl oder Zustimmung geändert. Die simulierten HTTP- und Browserprüfungen decken beide Limitmeldungen, das Verwerfen vorläufiger Texte, den Schutz der Zugangsdaten und den lokalen Ersatz ab.

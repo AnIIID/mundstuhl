@@ -3,10 +3,14 @@ import assert from 'node:assert/strict'
 const base=process.env.MUNDSTUHL_URL||'http://127.0.0.1:8766/'
 const voice=process.env.MUNDSTUHL_DIALOG||'piper'
 
+// Optional auch den Ursprung jeder Replik prüfen. Nur die synthetischen Testfragen senden.
+const model=process.env.MUNDSTUHL_TESTMODELL
 export default async ({cdp,goto,eval:ev,sleep,click,screenshot})=>{
+ if(model)assert.equal(new URL(base).hostname,'127.0.0.1')
  // Nur das physische Mikrofon und die Lautsprecher ersetzen.
  await cdp('Page.addScriptToEvaluateOnNewDocument',{source:`
   Object.defineProperty(window,'localStorage',{value:sessionStorage})
+  sessionStorage.clear()
   localStorage.setItem('mundstuhl.trialVoice',JSON.stringify('${voice}'))
   window.errors=[]
   window.events=[]
@@ -38,11 +42,15 @@ export default async ({cdp,goto,eval:ev,sleep,click,screenshot})=>{
    return out.stream
   }
   window.audioGaps=[]
+  window.gapDetail=[]
   const start=AudioBufferSourceNode.prototype.start
   AudioBufferSourceNode.prototype.start=function(at,skip=0,...rest){
    if(this.context===window.meter?.context){
     const end=at+(this.buffer.duration-skip)/this.playbackRate.value
-    if(window.lastMedia===media&&at-lastEnd>.001)audioGaps.push(Math.round(1000*(at-lastEnd)))
+    if(window.lastMedia===media&&at-lastEnd>.001){
+     audioGaps.push(Math.round(1000*(at-lastEnd)))
+     gapDetail.push([window.times?.length,active.sections.length,active.text])
+    }
     window.lastMedia=media
     window.lastEnd=end
    }
@@ -87,6 +95,25 @@ export default async ({cdp,goto,eval:ev,sleep,click,screenshot})=>{
   await click('#cast',{until:'#characters:popover-open'})
   await click('#'+id,{until:{hidden:'#characters'}})
   assert.equal(await ev('avatarIds[avatarIndex]'),id)
+ }
+ if(model){
+  await ev(`(()=>{
+   const select=$('#dialogModel')
+   select.value=${JSON.stringify(model)}
+   select.dispatchEvent(new Event('change'))
+   if(select.value.endsWith(':free'))$('#allowDialog').click()
+   window.origins=[]
+   const original=dialogueLines
+   dialogueLines=async function*(history,input,signal,cut,report,chosen){
+    const labels=[]
+    origins.push(labels)
+    yield* original(history,input,signal,cut,label=>{
+     if(labels.at(-1)!==label)labels.push(label)
+     report(label)
+    },chosen)
+   }
+  })()`)
+  assert.equal(await ev('dialogSelection()'),model)
  }
  await ev(`window.before=active;window.trials=$('#example').length;words.value='Entwurf bleibt stehen';$('#drama').value=135;
  window.ask=async text=>{
@@ -155,7 +182,7 @@ export default async ({cdp,goto,eval:ev,sleep,click,screenshot})=>{
  assert.ok(await ev(`out.stream.getTracks().every(t=>t.readyState==='ended')&&active===before&&media.paused&&
   words.value==='Entwurf bleibt stehen'&&trials===$('#example').length&&$('#drama').value==='135'`))
  assert.deepEqual(data[2],[])
- assert.deepEqual(data[4],[],'Pufferunterlauf während der Antworten')
+ assert.deepEqual(data[4],[],'Pufferunterlauf während der Antworten '+JSON.stringify(await ev('[times,gapDetail,window.origins]')))
  assert.ok(data[1].some(([,msg])=>msg.event==='partial'))
  assert.ok(data[1].filter(([,msg])=>msg.event==='end').length>=3)
  assert.equal(first[0],await ev("voiceSelect.selectedOptions[0].textContent"))
@@ -193,5 +220,5 @@ export default async ({cdp,goto,eval:ev,sleep,click,screenshot})=>{
  await click('#microphone',{until:'#callStatus.error'})
  assert.equal(await ev('document.body.classList.contains("inCall")'),false)
  assert.deepEqual(await ev("errors"),[])
- return {sizes,first,second,data}
+ return {sizes,first,second,data,origins:model?await ev('origins'):undefined}
 }
