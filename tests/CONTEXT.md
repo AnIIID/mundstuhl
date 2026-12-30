@@ -1,10 +1,11 @@
 # Browserprüfungen
-- figurenwechsel.mjs prüft Vorschau, Menü und Wiedergabe beider neuer Figuren am laufenden Studio (MUNDSTUHL_URL).
+- figurenwechsel.mjs für Vorschau, Menü und Wiedergabe (MUNDSTUHL_URL).
 - figuren.mjs prüft Ghul, Ghul-Frau und Fiete gleich (FIGUR wählt eine). Lider, Zähne, M/B/P, Haare, Kleidung, Kulisse.
 - figuren-mimik.mjs legt je Figur eine Tafel mit allen Stimmungen und Grenzhaltungen nach ergebnis/vergleich/.
-- ghoul-mesh.mjs prüft Büsten, Player und Wechsel zu Haut V2.
+- ghoul-mesh.mjs für Büsten, Player und V2.
 - konversation.mjs wie bildrig.mjs mit lokalem Piper-Zeitmodell und GNM. MUNDSTUHL_ERIC=1 testet zusätzlich Qwen.
-- freisprechen.mjs nutzt ein Testmikrofon, lokale Modelle und MUNDSTUHL_DIALOG (piper oder qwen:aiden).
+- freisprechen.mjs mit Testmikro und MUNDSTUHL_DIALOG (piper oder qwen:aiden).
+- blickkontakt.mjs und plaudern.mjs mit Testkamera. plauderpausen.mjs per Node.
 - ghoul-haut-v2.mjs wie ghoul-dehnung.mjs starten. Prüft Layout, Kontakt, Kinn und Kanten.
 - ghoul-dehnung.mjs wie bildrig.mjs mit --timeout 180000. Prüft Kinnnetze, Kiefer und Wangen über Diego1.
 - ghoul-blick.mjs nutzt ein Testvideo statt der Kamera. qwen-abgleich.mjs braucht Qwen und das lokale CTC-Modell. Beide wie bildrig.mjs starten.

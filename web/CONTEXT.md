@@ -8,7 +8,7 @@
 - JS in web und daten sowie WebP in quelle/ebenen pro Abruf. Neue PNG-Vorschauen in scripts/studio.py freigeben, Studio aktualisieren.
 - transfer.html nutzt createNora.transfer bei 25 Hz Video. Ton nur im Studio-Clip.
 - laute.js für Gruppen und Profile, lautdiagnose.js für Paare. Skriptfolge beachten.
-- ghoul.html über Studio. nora.js vermisst Videos. kopf.js nutzt Porträtpixel und Radiant.
+- ghoul.html via Studio. nora.js vermisst Videos. kopf.js nutzt Porträtpixel und Radiant.
 - figuren.js (ghulfrau, fiete) rechnet im Ghul-Rig. k und mouth platzieren es im Porträt. Fotos nie auf Ghul-Anker ziehen.
 - layered trennt Kulisse, Körper, Kopf. front legt Kragen vor Kinn. Neue Figur in figures, avatarIds, Knopf und Option.
 - figur=vault in kopf.js mit 1199×1312-Kontur, Haarmaske, fester Kulisse.
@@ -20,10 +20,10 @@
 - Kette am Brustkorb. torsoPose folgt Medienzeit. Haut und Körperplatte teilen Versatz. PNG 4∶5, Kopf und Vorderhaar mit Alpha.
 - Rig je Figur in Porträtpixeln mit parent (Index) oder dock (Griff-ID). Augenuhr nur außerhalb der Wiedergabe.
 - Griffe für Bild und Treffer, einer für beide Lippenkanten. dx/dy in Ruhe und offen in Porträtpixeln. Hals dreht, Schultern folgen Brustkorb.
-- Einstieg und Mikrofon in sprechprobe.js. Qwen korrigiert im Dialog nur künftige Laute. /align bis 500 Zeichen und 90 s.
-- Lokaler Blicktracker per Klick. Ohne Kamera Blick nach vorn. Verdeckter Tab beendet Stream.
-- Gleiche Knoten in Porträt und Relief. Kamera nach Rig. Ohrseiten im Bild. Zoom und Projektion zurückrechnen.
+- sprechprobe.js für Mikro und Dialog. Qwen korrigiert künftige Laute. /align bis 500 Zeichen und 90 s.
+- blickkontakt.js und blick-worker.js für lokale Kamera per Klick. plaudern.js steuert Pausen und Launen. Tabwechsel beendet beide Streams.
+- Porträt und Relief teilen Knoten. Kamera nach Rig. Ohrseiten im Bild. Zoom und Projektion zurückrechnen.
 - Freie Anker u/v im Modellraum, dx/dy in Porträtpixeln. Sichtbares Reliefdreieck zurückprojizieren.
 - f1/f2 verschieben Lidmasken in Bildpixeln aus Bildsicht. Nur Vorschau übersteuert Lidwert ohne Medienzeit.
 - Erst aus B lernen. Weitere Lehrer mit Videovermessung und Text. Haut und Bewegung nach Medienzeit.
-- Halshaut folgt Halsmitte und Fixpunkten. Eigene Alphaplatten statt Kinnkontur.
+- Halshaut folgt Halsmitte und Fixpunkten. Eigene Alphaplatten.

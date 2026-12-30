@@ -673,3 +673,22 @@ Bei hoher Auslastung meldete die RTX 3060 während der Aiden-Probe 100 Prozent. 
 - `D:\Projekte\mundstuhl\tests\freisprechen.mjs` mit MUNDSTUHL_URL auf dem Studio und MUNDSTUHL_DIALOG gleich piper oder qwen:aiden. Bei kostenloser MUNDSTUHL_TESTMODELL-Kennung gehen synthetische Dialoge an OpenRouter. MUNDSTUHL_FRUEH, MUNDSTUHL_SCHNELL und MUNDSTUHL_ERSATZ jeweils explizit auf 1 setzen, um die Optionen zu prüfen.
 - `D:\Projekte\mundstuhl\tests\redefluss.mjs` mit MUNDSTUHL_LANGSAM=1 simuliert 15 verzögerte Pakete. Die Prüfung wartet auf den Abschluss des Vorwärmens. Ohne Ersatz begann die Darstellung nach 4039 ms bei Paket 15. Mit MUNDSTUHL_ERSATZ=1 begann sie nach 1392 ms bei Paket 4. Drei Sätze in gleicher Reihenfolge, in beiden Fällen keine Tonlücke. Gemessen ab Freigabe mit Testtext, ohne Spracherkennung und Antwortmodell.
 - `D:\Projekte\mundstuhl\tests\antwortmodell.mjs` simuliert Korrektur, Abbruch, Übernahme, Online-Vorrang und Widerruf. Drei Python-Tests in `D:\Projekte\mundstuhl\tests\antwortpause.py` prüfen parallele Auswertung und Pausen. Vier HTTP-Tests in `D:\Projekte\mundstuhl\tests\antwortmodell.py` prüfen auch den Abbruch durch den Browser.
+
+## 30.12.2026 · Blickkontakt und Eigeninitiative
+
+In den Sprechproben schaltet das Kamerasymbol die lokale Blicksteuerung ein. „Plaudern“ startet auf Wunsch Kamera und Mikrofon gemeinsam. Ein grüner Punkt am Kamerasymbol zeigt eine kürzliche Erkennung. Die Kamera erfasst die Position eines Gesichts. Identität, Stimmung des Menschen und die Umgebung werden nicht ausgewertet. Das Kamerabild bleibt im Browser. Das pro Figur freigegebene Online-Modell kann Textanfragen auch ohne neue Benutzereingabe erhalten.
+
+Die lokale Erkennung läuft in einem Worker mit maximal einem ausstehenden Bild. Augen folgen schneller als Hals und Kopf. Für den seitlichen Versatz kommt ein Anteil des geschätzten Schädelreliefs hinzu. Im Bereich der Lippennaht bleibt die Projektion der Zähne erhalten. Das Porträt liefert keine echten verdeckten Seitenflächen.
+
+### Freies Spiel
+
+- Ein durchgehend erkanntes Gesicht gibt den ersten Einsatz nach 650 ms plus 1,3 Sekunden frei. Rechenzeit für Modell und Stimme kommt hinzu. Nach 480 ms ohne Erkennung kehrt der Blick langsam zurück. Nach 1,3 Sekunden verstummt ein eigener Einwurf.
+- Die drei Pausenbereiche betragen 60–120, 30–55 oder 12–22 Sekunden ab Ende der Wiedergabe. Nach drei eigenen Beiträgen wartet die Figur auf einen Gesprächsbeitrag oder eine längere Abwesenheit mit Rückkehr.
+- Feste Einstiege gelten nur für unveränderte Standardrollen. Rost hat vier eigene Nachträge. Bei einer geänderten Rolle übernimmt das Antwortmodell schon den Einstieg. Spontane Einwürfe sind auf höchstens zwei Sätze beschränkt. Reguläre Antworten behalten die eingestellte Länge.
+- Unterbrechen kann die Figur für 38 Sekunden verstimmen. Dank oder Entschuldigung hebt die Laune für 46 Sekunden. Diese Zeiten sind Gestaltungswerte. Die eigene Stimmung wirkt beim Zuhören auf Brauen, Lider und Mundwinkel und geht in den Textprompt ein.
+
+### Gegenproben
+
+- `D:\Projekte\mundstuhl\tests\blickkontakt.mjs` bewegte ein Projektporträt in einer virtuellen Kamera. Bei allen vier Figuren wechselten Blick und Kopf das Vorzeichen. Leeres Bild, Abschalten und verweigerte Freigabe geprüft. Mit MUNDSTUHL_BILDER=1 entsteht `D:\Projekte\mundstuhl\ergebnis\vergleich\ghul-blickkontakt.png` mit gleicher Medienzeit und zwei Blickzielen.
+- `D:\Projekte\mundstuhl\tests\plaudern.mjs` mit lokalem Qwen3 4B, Piper und Testmikrofon. Stille bei leerem Bild, Einstieg, Abbruch beim Weggehen, Nachtrag nach Rückkehr und echte Spracherkennung beim Dazwischenreden. Frage im Test „Wie heißt du und was machst du hier eigentlich?“ Antwort „Ich bin Rost, der Hausmeister. Hier flicke ich Wasserfilter gegen Kronkorken.“ Esc und verweigerte Kamera gaben die Geräte frei. Layout bei 320, 390 und 1440 Pixeln geprüft.
+- `D:\Projekte\mundstuhl\tests\plauderpausen.mjs` prüft mit synthetischen Zeiten alle Intervalle, Ruhegrenze, Rollenwechsel, Laune und Rückkehr. Die Tests für Freisprechen, Archivblick und simulierte Online-Modellwahl liefen ebenfalls durch. Im Archiv blieb der Bildunterschied beim Blickwechsel mit geschlossenen Lidern null. Physische Geräte und reale OpenRouter-Anfragen wurden für diesen Vergleich nicht verwendet.

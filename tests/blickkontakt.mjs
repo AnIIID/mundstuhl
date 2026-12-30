@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
+import {writeFileSync} from 'node:fs'
 
 // Das Testporträt bewegt sich im Kamerabild, keine echten Geräte.
-export default async ({cdp,goto,eval:ev,sleep,click,screenshot})=>{
+export default async ({cdp,goto,eval:ev,sleep,click})=>{
  await cdp('Page.addScriptToEvaluateOnNewDocument',{source:`
   Object.defineProperty(window,'localStorage',{value:sessionStorage})
   sessionStorage.clear()
@@ -33,11 +34,28 @@ export default async ({cdp,goto,eval:ev,sleep,click,screenshot})=>{
   await click('#cast',{until:'#characters'})
   await click('#'+id,{until:{hidden:'#characters'}})
   const positions=[]
+  if(id==='ghoul')await ev(`(()=>{
+   const c=document.createElement('canvas')
+   c.width=1080;c.height=500
+   window.sheet=c.getContext('2d')
+   window.capturePose=column=>{
+    // Selbe Medienzeit und Mimik, nur das gemessene Blickziel ändert sich.
+    paint(0,.1)
+    sheet.drawImage($('#face'),291,178,540,500,column*540,0,540,500)
+   }
+  })()`)
   for(const side of [0,240]){
    await ev('fixtureX='+side)
    await until(side?'pose.x<-.2&&pose.yaw<-.025':'pose.x>.2&&pose.yaw>.025')
    positions.push(await ev('pose'))
-   if(process.env.MUNDSTUHL_BILDER&&id==='ghoul')await screenshot('D:/Projekte/mundstuhl/_tools/blick'+side+'.png')
+   if(id==='ghoul'){
+    await sleep(900)
+    await ev('capturePose('+(side?0:1)+')')
+   }
+  }
+  if(id==='ghoul'&&process.env.MUNDSTUHL_BILDER){
+   const image=await ev('sheet.canvas.toDataURL().split(",")[1]')
+   writeFileSync(new URL('../ergebnis/vergleich/ghul-blickkontakt.png',import.meta.url),Buffer.from(image,'base64'))
   }
   report[id]=positions
   assert.ok(positions[0].yaw>positions[1].yaw)
