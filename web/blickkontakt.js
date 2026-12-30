@@ -2,7 +2,7 @@
 // Der Verlauf bleibt auch beim Wechsel der Audiozeit für Haar und Kragen erhalten.
 function createAttention(){
  let last=0,seen=-Infinity,since=null,target=null,history=[]
- const pose={x:0,y:0,yaw:0,pitch:0,weight:0}
+ const pose={x:0,y:0,yaw:0,pitch:0,weight:0,left:0,right:0,lid:0,lift:0}
  const fresh=now=>now-seen<480
  return {
   face(point,now){
@@ -21,12 +21,15 @@ function createAttention(){
    history=[]
    for(const k in pose)pose[k]=0
   },
-  frame(now){
+  frame(now,listen=false){
    const dt=Math.min(100,Math.max(0,now-last))
    last=now
    const aim=fresh(now)?target:null
    const approach=(k,x,t)=>pose[k]+=(x-pose[k])*(1-Math.exp(-dt/t))
    approach('weight',aim?1:0,aim?120:320)
+   const feeling=listen&&aim&&this.companion?.moodAt(now)
+   const profile=feeling&&Object.values(actingProfiles).find(p=>p.name.toLowerCase()===feeling)
+   for(const key of ['left','right','lid','lift'])approach(key,profile?.[key]||0,profile?420:190)
    approach('yaw',pose.x*.105,285)
    approach('pitch',pose.y*.067,335)
    approach('x',aim?.x||0,aim?78:290)

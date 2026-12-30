@@ -582,12 +582,17 @@ function character(){
 function usesRetort(input,cut,profile=character()){
  return profile.rost&&profile.limit>1&&rostRetort(input,cut)
 }
-async function* dialogueLines(history,input,signal,cut,report=()=>{},model=dialogSelection(),onText,fast=false){
- const profile=character(),{role,limit,rost}=profile
+async function* dialogueLines(history,input,signal,cut,report=()=>{},model=dialogSelection(),onText,fast=false,play={}){
+ const profile=character(),{role,rost}=profile
+ const limit=play.cue?Math.min(profile.limit,2):profile.limit
  const acting=sceneEnabled(),retort=usesRetort(input,cut,profile)
  const line=(text,mimik)=>({text,original:acting&&directions.has(mimik)?'['+mimik+'] '+text:text})
+ if(play.opening){
+  for(const sentence of play.opening.words.slice(0,limit))yield line(sentence,play.opening.mood)
+  return
+ }
  if(retort){report('Rost · Zwischenruf');yield line(retort,'genervt')}
- const story=model==='qwen3:4b'&&rost&&limit>=4&&!retort&&rostStory(input,history)
+ const story=!play.cue&&model==='qwen3:4b'&&rost&&limit>=4&&!retort&&rostStory(input,history)
  if(story){
   report('Rost · feste Geschichte')
   for(const [text,mimik] of story)yield line(text,mimik)
@@ -597,7 +602,10 @@ async function* dialogueLines(history,input,signal,cut,report=()=>{},model=dialo
  const lengthHint=limit===1?'Antworte knapp in einem einzigen Satz mit höchstens zehn Wörtern.':limit===2?'Antworte in ein bis zwei Sätzen.':
   limit===4?'Erzähle beim Plaudern drei oder vier kurze Sätze.':'Hol bei offenen Fragen aus. Erzähle in vier bis sechs Sätzen mit konkreten Details.'
  const prompt=role+' Du antwortest deinem Gesprächspartner direkt auf Deutsch. '+lengthHint+
-  ' Beginne mit einem kurzen Satz, der die Frage direkt beantwortet. Keine Floskeln.'+
+  (play.cue?' Du beginnst selbst, dein Gegenüber hat gerade nichts gesagt.':
+    ' Beginne mit einem kurzen Satz, der die Frage direkt beantwortet. Keine Floskeln.')+
+  (play.mood?' Deine momentane Laune ist '+play.mood+'. Lass sie anklingen, ohne sie zu benennen.':'')+
+  (play.aside?' Deine letzten eigenen Bemerkungen nach der letzten Gesprächsrunde waren '+JSON.stringify(play.aside)+'.':'')+
   ' Antworte direkt, auch bei Ironie. Beachte Korrekturen. Widersprich falschen Annahmen in Rückfragen, ohne neue Fakten dazuzuerfinden. Bei einfachen Fragen genügt ein Satz.'+
   (retort?' Du hast dich schon über die Unterbrechung beschwert. Geh jetzt auf den Einwurf ein.':'')
  const properties={satz:{type:'string'}}
@@ -619,7 +627,7 @@ async function* dialogueLines(history,input,signal,cut,report=()=>{},model=dialo
  if(cut){
   messages.push({role:'user',content:cut.input},{role:'assistant',content:example([cut.heard+' …'])})
  }
- messages.push({role:'user',content:input})
+ messages.push({role:'user',content:play.cue?chatDirection(play.cue):input})
  const remote=model.endsWith(':free')
  async function* local(stop){
   const system={role:'system',content:prompt+' Gib ein JSON-Array zurück.'+instruction}
@@ -747,6 +755,59 @@ function setupConversation(){
  }
  settings.onclick=()=>showInputs(picker.hidden)
  let call=null,hide
+ const camera=$('#trackEyes'),initiative=$('#initiative'),panel=$('#chatPanel')
+ const action=$('#chatStart'),rate=$('#chatRate')
+ initiative.hidden=initiative.disabled=false
+ function updatePanel(){
+  const enabled=!!call?.companion
+  pressed(initiative,enabled)
+  rate.disabled=enabled
+  action.textContent=enabled?'Nur noch auf mich antworten':call?
+   tracking()?'Plaudern einschalten':'Kamera und Plaudern einschalten':
+   tracking()?'Mikro und Plaudern starten':'Kamera & Mikro starten'
+  $('#chatOnline').hidden=!(call?.remote??dialogSelection().endsWith(':free'))
+ }
+ panel.addEventListener('beforetoggle',updatePanel)
+ function stopChat(){
+  if(!call?.companion)return
+  call.companion=null
+  attention.companion=null
+  if(call.turn?.cue){interrupt();state('ready')}
+  updatePanel()
+ }
+ camera.addEventListener('cameraoff',()=>{
+  if(call?.companion&&call.openedForChat&&!call.cameraReady)exit('',true)
+  else stopChat()
+ })
+ function startChat(session){
+  session.companion=attention.companion=newCompanion(rate.value)
+  session.cameraReady=tracking()
+  updatePanel()
+  if(!tracking()&&camera.getAttribute('aria-busy')!=='true')camera.click()
+ }
+ action.onclick=()=>{
+  panel.hidePopover()
+  if(call?.companion)return stopChat()
+  if(call)startChat(call)
+  else enter(undefined,[],true)
+ }
+ function chatTick(session){
+  if(call!==session||!session.companion||!tracking())return
+  session.cameraReady=true
+  const now=performance.now()
+  if(session.turn?.cue&&attention.absent(now)){
+   // Auch das Verschwinden während der eigenen Pointe zählt als Weggehen.
+   if(!session.turn.playing||media.currentTime<.5)session.thread=null
+   interrupt()
+   state('ready')
+  }
+  const idle=session.ready&&!session.turn&&mic.dataset.state==='ready'&&!document.hidden
+  const cue=session.companion.poll(now,attention.present(now),attention.absent(now),idle)
+  if(!cue)return
+  state('thinking')
+  answer(session,'',false,cue)
+  session.turn.allow()
+ }
  function level(value){
   meter.style.setProperty('--level',value)
   meter.setAttribute('aria-valuenow',Math.round(100*value))
@@ -784,6 +845,8 @@ function setupConversation(){
   const stalled=now-session.lastFrame>2500
   const quiet=now-session.signalAt>=3500
   if(!track.muted&&!stalled&&(session.heard||!quiet&&now-session.readyAt<9000))return
+  // Im Plaudermodus ist langes Zuhören beabsichtigt.
+  if(session.companion&&!track.muted&&!stalled)return
   if(stalled)level(0)
   state('ready',track.muted?'Mikrofon stumm. Stummschaltung prüfen oder Eingang wechseln.':
    stalled?'Kein Audiostream. Oben ein anderes Mikrofon wählen.':
@@ -823,11 +886,16 @@ function setupConversation(){
   media.pause()
   if(turn?.playing)rest()
  }
- function exit(message=''){
+ function exit(message='',keepCamera=false){
   if(!call)return
   const old=call
   interrupt()
   call=null
+  clearInterval(old.chatTimer)
+  attention.companion=null
+  if(!keepCamera&&(tracking()||camera.getAttribute('aria-busy')==='true'))stopTracking()
+  if(panel.matches(':popover-open'))panel.hidePopover()
+  updatePanel()
   asr.disabled=false
   old.life.abort()
   clearInterval(old.watch)
@@ -855,7 +923,7 @@ function setupConversation(){
   state('off',message,!!message)
   mic.focus({preventScroll:true})
  }
- function answer(session,input,partial=false){
+ function answer(session,input,partial=false,cue=null){
   const turn=session.turn=new AbortController()
   turn.release=new Promise(resolve=>turn.allow=resolve)
   // Ein verworfener GPU-Auftrag kann die nächste Synthese blockieren.
@@ -864,10 +932,13 @@ function setupConversation(){
   if(!partial||session.voice==='piper')turn.confirm()
   turn.signal.addEventListener('abort',turn.confirm,{once:true})
   turn.input=input
-  const cut=session.cut
+  turn.cue=cue
+  const cut=cue?null:session.cut
+  const opening=cue&&chatOpening(cue,session)
+  const playState={cue,opening,aside:session.aside,mood:cue?.mood||(session.wasCut&&session.companion?'genervt':session.companion?.moodAt(performance.now()))}
   let flowing
   const firstWords=new Promise(resolve=>flowing=resolve)
-  const lines=dialogueLines(session.history,input,turn.signal,cut,()=>{},session.model,flowing,session.fast)
+  const lines=dialogueLines(session.history,input,turn.signal,cut,()=>{},session.model,flowing,session.fast,playState)
   turn.signal.onabort=()=>lines.return().catch(()=>{})
   // Während die Stimme einen Satz erzeugt, den nächsten schon lesen.
   // Das gilt auch für die eigentliche Antwort hinter dem Zwischenruf.
@@ -893,8 +964,17 @@ function setupConversation(){
    media.onended=()=>{
     if(call!==session||session.turn!==turn)return
     end()
-    session.history.push({role:'user',content:input},{role:'assistant',content:take.text})
-    session.history=session.history.slice(-12)
+    if(cue){
+     session.aside=[...(session.aside||[]),take.text].slice(-2)
+    }else{
+     // Keine künstliche Benutzerfrage in die Gesprächserinnerung schreiben.
+     const previous=session.aside?.join(' ')
+     if(previous&&session.history.length)session.history.at(-1).content+=' '+previous
+     session.history.push({role:'user',content:input},{role:'assistant',content:take.text})
+     session.history=session.history.slice(-12)
+     session.aside=null
+    }
+    session.companion?.wait(performance.now())
     session.turn=null
     state('ready')
    }
@@ -953,10 +1033,15 @@ function setupConversation(){
     session.lastWords=''
     // Wenn noch kein Ton lief, war es eine Denkpause mitten im Beitrag.
     const speaking=session.turn?.playing
-    session.prefix=session.turn&&!speaking?session.turn.input+' ':''
+    session.prefix=session.turn&&!session.turn.cue&&!speaking?session.turn.input+' ':''
     if(speaking){
      const t=media.currentTime
-     session.cut=avatarIndex===0&&t>=.14&&(!media.completed||t<media.speechEnd)
+     session.wasCut=t>=.14
+     if(session.turn.cue){
+      const heard=heardPart(active,t)
+      if(heard)session.aside=[...(session.aside||[]),heard+' …'].slice(-2)
+     }
+     session.cut=!session.turn.cue&&avatarIndex===0&&t>=.14&&(!media.completed||t<media.speechEnd)
       ?{index:session.retorts,input:session.turn.input,heard:heardPart(active,t)}:null
     }
     interrupt()
@@ -990,12 +1075,26 @@ function setupConversation(){
     break
    }
    case 'empty':
+    session.wasCut=false
     session.cut=null
     interrupt()
     state('ready')
     break
    case 'end':
     session.requested=false
+    if(session.lastWords){
+     if(/^(?:bitte )?(?:sei (?:mal )?(?:still|ruhig)|ruhe|stopp?|hör auf(?: zu (?:reden|quatschen))?|halt (?:mal )?(?:den mund|die klappe))[.! ]*$/iu.test(session.lastWords.trim())&&session.companion){
+      interrupt()
+      stopChat()
+      session.wasCut=false
+      session.cut=null
+      state('ready')
+      break
+     }
+     session.thread=null
+     session.companion?.heard(performance.now(),session.lastWords,session.wasCut)
+    }
+    session.wasCut=false
     if(session.lastWords&&!session.turn)
      answer(session,(session.prefix+session.lastWords).slice(-2000))
     if(session.turn){
@@ -1006,7 +1105,7 @@ function setupConversation(){
     break
   }
  }
- async function enter(deviceId=readLocal('micDevice',''),history=[]){
+ async function enter(deviceId=readLocal('micDevice',''),history=[],chat=false){
   if(!navigator.mediaDevices?.getUserMedia){
    state('off','Mikrofon braucht eine sichere lokale Browseradresse.',true)
    return
@@ -1028,6 +1127,9 @@ function setupConversation(){
   document.body.classList.add('inCall')
   state('loading','Mikrofon verbinden …')
   rest()
+  session.openedForChat=chat
+  if(chat)startChat(session)
+  session.chatTimer=setInterval(()=>chatTick(session),150)
   try{
    audioEngine??=new AudioContext()
    voiceBus(audioEngine)
@@ -1101,15 +1203,20 @@ function setupConversation(){
  mic.onclick=()=>call?exit():enter()
  devices.onchange=()=>{
   if(!call)return
-  const {history}=call,id=devices.value
+  const {history,companion,aside}=call,id=devices.value
   // Angefangene Äußerung und Audiopuffer verwerfen, abgeschlossene Runden behalten.
-  exit()
+  exit('',true)
   enter(id,history)
+  if(call){call.companion=attention.companion=companion;call.aside=aside;updatePanel()}
  }
  mic.disabled=false
  document.addEventListener('keydown',e=>{
-  if(!call)return
-  if(e.key==='Escape'){e.preventDefault();exit()}
+  if(!call){
+   if(e.key==='Escape'&&(tracking()||camera.getAttribute('aria-busy')==='true'))stopTracking()
+   return
+  }
+  if(e.key==='Escape'){e.preventDefault();exit();return}
+  if(panel.contains(e.target)||e.target===initiative||e.target===camera)return
   if(e.target!==mic&&e.target!==settings&&e.target!==devices&&['Space','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault()
   e.stopPropagation()
  },true)

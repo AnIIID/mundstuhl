@@ -871,7 +871,14 @@ function paint(t=media?.currentTime||0,eyeTime=t){
   p.quiet=true
  }
  if(tracking()&&!neutral&&!preview){
-  const focus=attention.frame(performance.now())
+  const focus=attention.frame(performance.now(),active.conversation&&media.paused&&mood.value==='auto')
+  if(active.conversation&&mood.value==='auto'){
+   const gain=.64*clamp(+drama.value/100,0,1.4)
+   const [left,right]=p.brows||[p.brow||0,p.brow||0]
+   p.brows=[left+gain*focus.left,right+gain*focus.right]
+   p.blink+=gain*focus.lid*(1-p.blink)
+   p.lift=(p.lift||0)+gain*focus.lift
+  }
   const free=1-.78*focus.weight
   p.lookX=free*p.lookX+.92*focus.x
   p.lookY=free*p.lookY+.82*focus.y
@@ -1064,7 +1071,7 @@ $('#repeat').onclick=e=>{
  if(media)media.loop=on
 }
 document.addEventListener('keydown',e=>{
- if(e.target.matches('button,input,textarea,select,summary')||e.ctrlKey||e.altKey||e.metaKey)return
+ if(e.target.matches?.('button,input,textarea,select,summary')||e.ctrlKey||e.altKey||e.metaKey)return
  const b={Space:play,ArrowLeft:$('#back'),ArrowRight:$('#next')}[e.code]
  if(b){e.preventDefault();b.click()}
 })
@@ -2685,7 +2692,7 @@ function configureRig(){
   if($('#editPanel').hidden)return
   if(e.key==='Escape'&&drag)return finish(true)
   if(e.key==='Escape'&&link){link=null;return update()}
-  if(e.target.matches('input,textarea'))return
+  if(e.target.matches?.('input,textarea'))return
   if(e.key==='Escape'&&placing)$('#pullSkin').click()
   else if(!drag&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){
    e.preventDefault()

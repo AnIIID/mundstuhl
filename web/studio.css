@@ -608,5 +608,24 @@ header button{white-space:nowrap}
 .probes #gazeState{top:48px;left:-138px;width:230px;text-align:center}
 .probes #gazeControl:not(:hover) #gazeState:not(.problem){opacity:0}
 .probes #gazeState.problem{opacity:1;color:#ffb294;pointer-events:auto}
+#initiative{position:absolute;left:calc(50% + 78px);height:38px;pointer-events:auto;background:#292e2b;color:#e4e9e5;border:1px solid #444d47;border-radius:20px;padding:0 12px}
+#initiative:hover,#initiative[aria-pressed=true]{color:var(--lime);border-color:currentColor}
+#initiative[aria-pressed=true]{background:#26391e}
+#chatPanel{pointer-events:auto;position:fixed;inset:64px auto auto 50%;transform:translateX(-50%);margin:0;width:min(342px,94vw);max-height:calc(100dvh - 76px);overflow:auto;padding:20px;border:1px solid #454d47;border-radius:15px;background:#1b201d;box-shadow:0 16px 56px #0009;color:inherit;line-height:1.45}
+#chatPanel strong{display:block;font-size:18px}
+@media(max-width:700px){.probes header #gazeControl{top:calc(50% - 19px)}}
+#chatPanel p{margin:8px 0 16px;color:#d9dedb}
+#chatPanel label{font-weight:600}
+#chatPanel select,#chatStart{display:block;width:100%;margin-top:5px;background:#2c332e;padding:10px;border-radius:8px}
+#chatPanel small{display:block;font-size:13px;margin-top:8px}
+#chatPanel #chatOnline{color:#ffd49c}
+#chatStart{margin-top:17px;background:var(--lime);color:#14220d;font-weight:650}
+#chatStart:hover{background:#d7ffa8}
+.inCall #initiative{background:#151b17ce}
+.inCall #initiative span{display:none}
+@media(max-width:500px){
+ #initiative span{display:none}
+ #initiative,.inCall #initiative{width:37px;padding:0}
+}
 .probes header .status{max-width:calc(50vw - 245px);margin-left:auto}
 @media(max-width:850px){.probes header .status{display:none}.probes header strong,.probes .divider{display:none}}
