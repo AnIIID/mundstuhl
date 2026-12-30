@@ -576,6 +576,11 @@ async function* dialogueLines(history,input,signal,cut){
 }
 
 function setupConversation(){
+ const asr=$('#asrModel')
+ asr.value=readLocal('asrModel','')
+ if(asr.selectedIndex<0)asr.selectedIndex=0
+ asr.onchange=()=>saveLocal('asrModel',asr.value)
+ $('#asrRow').hidden=false
  const mic=$('#microphone'),status=$('#callStatus')
  const devices=$('#micDevice'),meter=$('#micLevel'),picker=$('#micInput')
  let call=null,hide
@@ -658,6 +663,7 @@ function setupConversation(){
   const old=call
   interrupt()
   call=null
+  asr.disabled=false
   old.life.abort()
   clearInterval(old.watch)
   picker.hidden=true
@@ -796,6 +802,7 @@ function setupConversation(){
    history,prefix:'',cut:null,retorts:0,rig:layers.rig,hint:$('#voiceHint').textContent,life:new AbortController(),
    archive:$('#archiveHint').textContent,lead:[]}
   if(session.rig)$('#skeleton').click()
+  asr.disabled=true
   document.body.classList.add('inCall')
   state('loading','Mikrofon verbinden …')
   rest()
@@ -824,9 +831,10 @@ function setupConversation(){
    listInputs(session)
    navigator.mediaDevices.addEventListener('devicechange',()=>listInputs(session),{signal:session.life.signal})
    stream.getAudioTracks()[0].onended=()=>{if(call===session)exit('Mikrofon getrennt.')}
-   const socket=session.socket=new WebSocket('ws://127.0.0.1:8786/hoeren')
+   const socket=session.socket=new WebSocket('ws://127.0.0.1:8786/hoeren'+(asr.value?'?asr='+asr.value:''))
    socket.onclose=e=>{
-    if(call===session)exit(e.code===1011?'Spracherkennung nicht verfügbar. Lokale Modelle prüfen.':
+    if(call===session)exit(e.code===1008&&asr.value?'Modellwahl abgelehnt. Sprachdienst neu starten oder Automatisch wählen.':
+     e.code===1011?'Spracherkennung nicht verfügbar. Lokale Modelle prüfen.':
      'Sprachdienst nicht erreichbar. Mundstuhl über die Startdatei öffnen.')
    }
    socket.onmessage=e=>receive(session,JSON.parse(e.data))

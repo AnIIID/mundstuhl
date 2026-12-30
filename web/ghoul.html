@@ -303,6 +303,14 @@
      <option value="vault">Vault Boy</option>
     </select>
    </div>
+   <div class="probeRow" id="asrRow" hidden>
+    <label for="asrModel">Spracherkennung</label>
+    <select id="asrModel">
+     <option value="">Automatisch</option>
+     <option value="tinyasr">TinyASR · Deutsch</option>
+     <option value="parakeet">Parakeet</option>
+    </select>
+   </div>
    <details id="characterBox" hidden>
     <summary>Gesprächscharakter <span id="characterSummary"></span></summary>
     <div class="probeRow"><label for="answerLength">Antwortlänge</label>
@@ -566,7 +574,7 @@ document.write('<script src="../daten/'+(studioMode?'lautabgleich':'lautpaare')+
 <script src="live.js?v=9"></script>
 <script src="../daten/lautzeiten.js"></script>
 <script src="qwen.js?v=35"></script>
-<script>if(probeMode)document.write('<script src="sprechprobe.js?v=26"><\/script>')</script>
+<script>if(probeMode)document.write('<script src="sprechprobe.js?v=27"><\/script>')</script>
 <script src="studio.js?v=59"></script>
 </body>
 </html>

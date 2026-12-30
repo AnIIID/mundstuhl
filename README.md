@@ -15,7 +15,7 @@ Die Erkennung nutzt die Sopro-Umgebung aus `D:\Projekte\ACC Tauri\output\tts-hoe
 
 ### Lokale Spracherkennung
 
-Beim ersten Mikrofonzugriff lädt der Sprachdienst standardmäßig TinyASR für Deutsch. Fehlen Bibliothek oder Modell, versucht er Parakeet. Mit MUNDSTUHL_ASR=tinyasr oder MUNDSTUHL_ASR=parakeet lässt sich die Auswahl vor dem Dienststart festlegen. Ein bereits laufender Dienst auf Port 8786 behält seine Auswahl auch beim erneuten Öffnen des Studios. Das Startprotokoll liegt unter `D:\Projekte\mundstuhl\_tools\freisprechen.log`.
+Unter „Spracherkennung“ wählst du vor dem Gespräch TinyASR oder Parakeet. Der Browser speichert die Wahl. Eine feste Auswahl hat Vorrang vor der Dienstkonfiguration und wechselt bei Fehlern nicht automatisch. Bei „Automatisch“ gilt die Dienstkonfiguration. Beim ersten Mikrofonzugriff lädt der Sprachdienst standardmäßig TinyASR für Deutsch. Fehlen Bibliothek oder Modell, versucht er Parakeet. Mit MUNDSTUHL_ASR=tinyasr oder MUNDSTUHL_ASR=parakeet lässt sich die Auswahl vor dem Dienststart festlegen. Das Startprotokoll liegt unter `D:\Projekte\mundstuhl\_tools\freisprechen.log`.
 
 Für eine neue Installation mit Git und Rust für Windows in PowerShell ausführen. Der vollständige Download enthält auch die anderen Sprachmodelle und umfasst rund 1,4 GB.
 

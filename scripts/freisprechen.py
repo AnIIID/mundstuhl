@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 os.environ["HF_HUB_OFFLINE"] = "1"
 cpu = ThreadPoolExecutor(max_workers=1)
 models = None
+ears = {}
 
 
 class TinyASR:
@@ -70,8 +71,8 @@ class TinyASR:
             self.release(decoder)
 
 
-def load_ear(home):
-    choice = os.environ.get("MUNDSTUHL_ASR", "auto").lower()
+def load_ear(home, choice=None):
+    choice = choice or os.environ.get("MUNDSTUHL_ASR", "auto").lower()
     if choice not in ("auto", "tinyasr", "parakeet"):
         raise ValueError("MUNDSTUHL_ASR erwartet auto, tinyasr oder parakeet")
     if choice != "parakeet":
@@ -99,14 +100,15 @@ def load_ear(home):
     return decode
 
 
-def load():
+def load(choice=None):
     global models
-    if models:
-        return models
     import numpy as np
     from faster_whisper.vad import get_vad_model
     home = Path(os.environ.get("LOTSE_ISACC_HOME") or ROOT.parent / "Isacc/Isacc")
-    ear = load_ear(home)
+    if choice not in ears:
+        ears[choice] = load_ear(home, choice)
+    if models:
+        return np, ears[choice], *models
     # Nur die lokale ONNX-Auswertung, kein Isacc-Server und keine Werkzeuge.
     import importlib.util
     helpers = home / "06_Werkstatt/server"
@@ -117,8 +119,8 @@ def load():
     spec = importlib.util.spec_from_file_location("turn", helpers / "smart_turn.py")
     turn = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(turn)
-    models = np, ear, get_vad_model().session, turn.SmartTurn()
-    return models
+    models = get_vad_model().session, turn.SmartTurn()
+    return np, ears[choice], *models
 
 
 def studio(origin):
@@ -213,13 +215,15 @@ class Listener:
 
 
 async def handle(ws):
-    if ws.request.path != "/hoeren" or ws.request.headers.get("Host") != f"{HOST}:{PORT}":
+    path, _, query = ws.request.path.partition("?")
+    choices = {"": None, "asr=tinyasr": "tinyasr", "asr=parakeet": "parakeet"}
+    if path != "/hoeren" or query not in choices or ws.request.headers.get("Host") != f"{HOST}:{PORT}":
         return await ws.close(1008)
     if not await asyncio.to_thread(studio, ws.request.headers.get("Origin")):
         return await ws.close(1008)
     listener = None
     try:
-        listener = Listener(ws, await asyncio.get_running_loop().run_in_executor(cpu, load))
+        listener = Listener(ws, await asyncio.get_running_loop().run_in_executor(cpu, load, choices[query]))
         await listener.emit("ready")
         async for message in ws:
             if not isinstance(message, bytes) or len(message) != 1024:
