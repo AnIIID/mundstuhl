@@ -334,8 +334,12 @@
      <small>Der Anbieter erhält Rolle, Frage und bis zu sechs Gesprächsrunden als Text. Mikrofonton und Stimme bleiben lokal. Gilt bis zum Wechsel oder Neuladen.</small>
      <label id="earlyChoice" hidden><input id="earlyDialog" type="checkbox" autocomplete="off"> Bei kurzen Pausen früher anfragen</label>
      <small id="earlyNote" hidden>Auch ein vorläufiger Satz kann an OpenRouter gehen. Sprichst Du weiter, wird die Antwort verworfen. Das kann zusätzliche Gratisanfragen verbrauchen.</small>
+     <label id="fastChoice" hidden><input id="fastDialog" type="checkbox" autocomplete="off"> Bei Wartezeit lokal antworten</label>
+     <small id="fastNote" hidden>Nur im Gespräch. Qwen 4B denkt parallel mit und darf nach einer Sekunde übernehmen. Das kann den Erzählstil verändern.</small>
     </div>
     <small id="modelNote" role="status"></small>
+    <label id="rescueRow" class="toothChoice" hidden><input type="checkbox" id="rescueVoice" autocomplete="off"> Bei langsamer Stimme auf Thorsten wechseln</label>
+    <small id="rescueNote" hidden>Braucht Qwen nach der Freigabe des ersten Satzes länger als 1,2 Sekunden, übernimmt Thorsten bis zum Gesprächsende oder Mikrofonwechsel.</small>
     <div class="probeRow"><label for="answerLength">Antwortlänge</label>
      <select id="answerLength">
       <option value="1">Knapp · 1 Satz</option>

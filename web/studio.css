@@ -450,7 +450,7 @@ header button{white-space:nowrap}
 #characterBox select{min-width:0;max-width:68%;padding:7px;background:var(--fill)}
 #characterLabel{display:block;margin:10px 0 6px}
 #characterPrompt{display:block;resize:vertical;width:100%;min-height:86px;font-size:15px;line-height:1.45;color:white;padding:9px 11px}
-#characterNote,#modelNote,#remoteChoice small{font-size:12px;line-height:1.4;color:var(--muted)}
+#characterNote,#modelNote,#remoteChoice small,#rescueNote{font-size:12px;line-height:1.4;color:var(--muted)}
 #modelNote,#remoteChoice small,#roleResult:not(:empty){display:block;margin-top:6px;overflow-wrap:anywhere}
 #remoteChoice,#roleResult:not(:empty){padding:10px 12px;border-radius:8px;background:var(--fill);font-size:14px;line-height:1.45}
 #remoteChoice{margin-top:8px}
@@ -498,7 +498,7 @@ header button{white-space:nowrap}
 #spoken{line-height:1.9;overflow-wrap:anywhere}
 #spoken button{display:inline;padding:0;border:0;background:none;color:#f3f5ef;font:inherit;white-space:normal}
 #spoken button:hover,#spoken button:focus-visible{color:var(--lime);text-decoration:underline}
-#syncRow,#speechLab .toothChoice{display:flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;color:var(--muted)}
+#syncRow,#rescueRow,#speechLab .toothChoice{display:flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;color:var(--muted)}
 #legacyTeeth{accent-color:var(--lime);margin:0}
 #artChoice{display:grid;grid-template-columns:repeat(2,1fr);font-size:clamp(12px,1vw,15px);padding:4px;gap:4px;background:var(--base);border-radius:11px}
 #artChoice button[aria-pressed=true]{color:var(--base);background:var(--lime);font-weight:600}
@@ -575,7 +575,7 @@ header button{white-space:nowrap}
 .inCall header>:not(#microphone,#callStatus,#micInput,#micSettings),.inCall main> :not(section),.probes.inCall section>:not(.stage),.probes.inCall .stage>:not(#portrait){display:none!important}
 #micSettings{position:absolute;left:calc(50% + 28px);width:35px;height:35px;padding:8px;pointer-events:auto;background:#111713a8;color:#ffffffad;border-radius:50%}
 #micSettings:hover,#micSettings[aria-expanded=true]{color:var(--lime);background:#141916}
-#remoteChoice #earlyChoice{display:block;margin-top:10px}
+#remoteChoice #earlyChoice,#remoteChoice #fastChoice{display:block;margin-top:10px}
 #remoteChoice [hidden]{display:none!important}
 #micInput{position:absolute;left:50%;transform:translateX(-50%);top:64px;width:min(290px,94vw);background:#141916ed;border:1px solid #ffffff26;border-radius:10px;overflow:hidden;pointer-events:auto}
 .inCall header:has(#micInput:not([hidden])) #callStatus{top:116px}

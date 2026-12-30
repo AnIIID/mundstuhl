@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 
 const base=process.env.MUNDSTUHL_URL||'http://127.0.0.1:8766/'
 const voice=process.env.MUNDSTUHL_DIALOG||'piper'
+const rescue=process.env.MUNDSTUHL_ERSATZ==='1'
 
 // Optional auch den Ursprung jeder Replik prüfen. Nur die synthetischen Testfragen senden.
 const model=process.env.MUNDSTUHL_TESTMODELL
@@ -103,6 +104,7 @@ export default async ({cdp,goto,eval:ev,sleep,click,screenshot})=>{
    select.dispatchEvent(new Event('change'))
    if(select.value.endsWith(':free'))$('#allowDialog').click()
    if(select.value.endsWith(':free')&&${process.env.MUNDSTUHL_FRUEH==='1'})$('#earlyDialog').click()
+   if(select.value.endsWith(':free')&&${process.env.MUNDSTUHL_SCHNELL==='1'})$('#fastDialog').click()
    window.origins=[]
    const original=dialogueLines
    dialogueLines=async function*(history,input,signal,cut,report,chosen,...rest){
@@ -117,8 +119,9 @@ export default async ({cdp,goto,eval:ev,sleep,click,screenshot})=>{
   assert.equal(await ev('dialogSelection()'),model)
  }
  await ev(`window.before=active;window.trials=$('#example').length;words.value='Entwurf bleibt stehen';$('#drama').value=135;
+ $('#rescueVoice').checked=${rescue}
  window.ask=async text=>{
-  const {rate,samples}=await piperCall(text,false,true)
+  const {rate,samples}=typeof text==='string'?await piperCall(text,false,true):text
   const src=testCtx.createBufferSource()
   src.buffer=testCtx.createBuffer(1,samples.length,rate)
   src.buffer.copyToChannel(samples,0)
@@ -177,12 +180,13 @@ export default async ({cdp,goto,eval:ev,sleep,click,screenshot})=>{
  await wait('$("#microphone").dataset.state==="ready"&&$("#micDevice").value===""')
  await ev(`$('#micDevice').value='usb';$('#micDevice').dispatchEvent(new Event('change'))`)
  await wait('$("#microphone").dataset.state==="ready"&&$("#micDevice").value==="usb"')
+ await ev("piperCall('Erzähl mir eine kleine Geschichte über die Wüste.',false,true).then(s=>{window.interject=s})")
  await ev("ask('Wie ist mein Name?')")
  await wait('times.length===2')
  const second=await ev('[active.voice.name,active.text]')
  assert.match(second[1],/Martin/i)
  await wait('media.currentTime>.25&&!media.paused')
- await ev("window.prior=media;ask('Erzähl mir eine kleine Geschichte über die Wüste.')")
+ await ev("window.prior=media;ask(interject)")
  await wait('prior.paused&&$("#microphone").dataset.state==="hearing"')
  await wait('media!==prior&&!media.paused&&times.length===3')
  assert.ok(await ev("$('#callStatus').hidden&&!$('#callStatus').textContent&&$('#micInput').hidden"))
@@ -203,8 +207,8 @@ export default async ({cdp,goto,eval:ev,sleep,click,screenshot})=>{
  assert.deepEqual(data[4],[],'Pufferunterlauf während der Antworten '+JSON.stringify(await ev('[times,gapDetail,window.origins]')))
  assert.ok(data[1].some(([,msg])=>msg.event==='partial'))
  assert.ok(data[1].filter(([,msg])=>msg.event==='end').length>=3)
- assert.equal(first[0],await ev("voiceSelect.selectedOptions[0].textContent"))
- assert.equal(second[0],first[0])
+ const chosen=await ev("voiceSelect.selectedOptions[0].textContent")
+ for(const [name] of [first,second])assert.ok(name===chosen||rescue&&name==='Piper · Thorsten')
  assert.ok(!first[1].includes('['))
  assert.ok(!first[1].includes('unterbrich')&&!second[1].includes('unterbrich'))
  await cdp('Runtime.evaluate',{expression:"$('#microphone').click()",userGesture:true})

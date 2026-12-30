@@ -495,8 +495,10 @@ async function modelInfo(){
  const model=$('#dialogModel').value,remote=model.endsWith(':free'),note=$('#modelNote')
  $('#remoteChoice').hidden=!remote
  const consent=remote&&$('#allowDialog').checked
- $('#earlyChoice').hidden=$('#earlyNote').hidden=!consent
- if(!consent)$('#earlyDialog').checked=false
+ for(const name of ['early','fast']){
+  $('#'+name+'Choice').hidden=$('#'+name+'Note').hidden=!consent
+  if(!consent)$('#'+name+'Dialog').checked=false
+ }
  showCharacterSummary()
  if(!remote){
   note.textContent='Text und Ton bleiben lokal. Die Stimme wählst Du separat.'
@@ -580,7 +582,7 @@ function character(){
 function usesRetort(input,cut,profile=character()){
  return profile.rost&&profile.limit>1&&rostRetort(input,cut)
 }
-async function* dialogueLines(history,input,signal,cut,report=()=>{},model=dialogSelection(),onText){
+async function* dialogueLines(history,input,signal,cut,report=()=>{},model=dialogSelection(),onText,fast=false){
  const profile=character(),{role,limit,rost}=profile
  const acting=sceneEnabled(),retort=usesRetort(input,cut,profile)
  const line=(text,mimik)=>({text,original:acting&&directions.has(mimik)?'['+mimik+'] '+text:text})
@@ -619,6 +621,11 @@ async function* dialogueLines(history,input,signal,cut,report=()=>{},model=dialo
  }
  messages.push({role:'user',content:input})
  const remote=model.endsWith(':free')
+ async function* local(stop){
+  const system={role:'system',content:prompt+' Gib ein JSON-Array zurück.'+instruction}
+  const response=await localDialog([system,...messages.slice(1)],stop,format,remote?'qwen3:4b':model)
+  yield* readDialogue(response,remaining,line,false,remote?undefined:onText)
+ }
  if(remote){
   // Online verwenden wir JSON-Objekte. Die lokale Grammatik liefert direkt das Array.
   const moods=acting?' Wähle pro Satz eine "mimik" aus '+properties.mimik.enum.join(', ')+'.':''
@@ -630,13 +637,29 @@ async function* dialogueLines(history,input,signal,cut,report=()=>{},model=dialo
   })
   const deadline=new AbortController()
   const timer=setTimeout(()=>deadline.abort(),8000)
+  // Dieselbe Rolle und Historie, genau ein Sprecher. Erst ein vollständig
+  // lesbarer lokaler Satz darf die Wartezeit auf den Anbieter verkürzen.
+  const backup=new AbortController()
+  let spare,first,grace,expired=false,available=false
   let started=false
+  if(fast){
+   spare=local(AbortSignal.any([signal,backup.signal]))
+   const check=()=>{if(!started&&expired&&available)deadline.abort()}
+   grace=setTimeout(()=>{expired=true;check()},1000)
+   first=spare.next().then(result=>{
+    available=!result.done
+    check()
+    return result.value
+   }).catch(()=>null)
+  }
   try{
    const response=await routerDialog(model,cloud,AbortSignal.any([signal,deadline.signal]))
-   for await(const entry of readDialogue(response,remaining,line,true,onText)){
+   for await(const entry of readDialogue(response,remaining,line,true)){
     if(signal.aborted)return
+    if(deadline.signal.aborted)throw Error('Zeitlimit')
     clearTimeout(timer)
     started=true
+    backup.abort()
     report(modelLabel(model))
     yield entry
    }
@@ -648,11 +671,18 @@ async function* dialogueLines(history,input,signal,cut,report=()=>{},model=dialo
    const why=deadline.signal.aborted?'Zeitlimit':e instanceof TypeError?'Verbindung unterbrochen':e.message
    if(started){report('OpenRouter abgebrochen · '+why);return}
    report('Qwen3 4B · lokal · '+why)
-  }finally{clearTimeout(timer)}
+  }finally{
+   clearTimeout(timer)
+   clearTimeout(grace)
+   if(started||signal.aborted)backup.abort()
+  }
+  if(first){
+   const entry=await first
+   if(signal.aborted)return
+   if(entry){yield entry;yield* spare;return}
+  }
  }else report(modelLabel(model))
- messages[0].content+=' Gib ein JSON-Array zurück.'+instruction
- const response=await localDialog(messages,signal,format,remote?'qwen3:4b':model)
- yield* readDialogue(response,remaining,line,false,onText)
+ yield* local(signal)
 }
 
 async function* readDialogue(response,remaining,line,remote,onText){
@@ -698,6 +728,11 @@ async function* readDialogue(response,remaining,line,remote,onText){
 }
 
 function setupConversation(){
+ const voiceOptions=()=>{
+  $('#rescueNote').hidden=$('#rescueRow').hidden=voiceSelect.value==='piper'
+ }
+ voiceSelect.addEventListener('change',voiceOptions)
+ voiceOptions()
  const asr=$('#asrModel')
  asr.value=readLocal('asrModel','')
  if(asr.selectedIndex<0)asr.selectedIndex=0
@@ -820,14 +855,19 @@ function setupConversation(){
   state('off',message,!!message)
   mic.focus({preventScroll:true})
  }
- function answer(session,input){
+ function answer(session,input,partial=false){
   const turn=session.turn=new AbortController()
   turn.release=new Promise(resolve=>turn.allow=resolve)
+  // Ein verworfener GPU-Auftrag kann die nächste Synthese blockieren.
+  // Erst bei einer Pause die Stimme für den Zwischenstand beauftragen.
+  const pause=new Promise(resolve=>turn.confirm=resolve)
+  if(!partial||session.voice==='piper')turn.confirm()
+  turn.signal.addEventListener('abort',turn.confirm,{once:true})
   turn.input=input
   const cut=session.cut
   let flowing
   const firstWords=new Promise(resolve=>flowing=resolve)
-  const lines=dialogueLines(session.history,input,turn.signal,cut,()=>{},session.model,flowing)
+  const lines=dialogueLines(session.history,input,turn.signal,cut,()=>{},session.model,flowing,session.fast)
   turn.signal.onabort=()=>lines.return().catch(()=>{})
   // Während die Stimme einen Satz erzeugt, den nächsten schon lesen.
   // Das gilt auch für die eigentliche Antwort hinter dem Zwischenruf.
@@ -859,16 +899,42 @@ function setupConversation(){
     state('ready')
    }
   }
-  turn.next().then(first=>{
+  turn.next().then(async first=>{
+   await pause
    if(turn.signal.aborted)return
    if(!first)throw Error('Keine gesprochene Antwort erhalten.')
    // Während des Konters kann der Rest des Satzes noch eintreffen.
    // Qwen-TTS braucht den ganzen Vorrat für den nächsten GPU-Auftrag.
    if(usesRetort(input,cut)){
     const ready=pending.catch(()=>{})
-    turn.release=Promise.all([turn.release,session.voice==='piper'?Promise.race([firstWords,ready]):ready])
+    turn.release=Promise.all([turn.release,!session.remote&&session.voice==='piper'?Promise.race([firstWords,ready]):ready])
    }
-   return speakQwen(first.text,session.voice,true,null,first.original,session.style,undefined,turn)
+   const speak=(id,dialog)=>speakQwen(first.text,id,true,null,first.original,session.style,undefined,dialog)
+   if(session.voice==='piper'||!session.rescue)return speak(session.voice,turn)
+   // Beim Wechsel die gleichen Sätze erneut lesen. Nie den Modellaufruf
+   // wiederholen oder eine bereits hörbare Replik mit anderer Stimme fortsetzen.
+   const replies=[]
+   let timer
+   function attempt(id){
+    let index=0
+    const next=()=>{
+     if(index===replies.length)replies.push(turn.next())
+     return replies[index++]
+    }
+    return speak(id,{signal:turn.signal,release:turn.release,next,fail:turn.fail,
+     started:take=>{clearTimeout(timer);turn.started(take)}})
+   }
+   turn.release.then(()=>{
+    if(turn.signal.aborted||turn.playing)return
+    timer=setTimeout(()=>{
+     if(session.turn!==turn||turn.playing||turn.signal.aborted)return
+     cancelStream()
+     session.voice='piper'
+     attempt('piper').catch(turn.fail)
+    },1200)
+    turn.signal.addEventListener('abort',()=>clearTimeout(timer),{once:true})
+   })
+   return attempt(session.voice)
   }).catch(turn.fail)
  }
  function receive(session,msg){
@@ -909,15 +975,18 @@ function setupConversation(){
     const input=(session.prefix+msg.text).slice(-2000)
     session.lastWords=msg.text
     state('hearing')
-    if(session.turn?.input===input)break
+    if(session.turn?.input===input){
+     if(msg.event==='draft')session.turn.confirm()
+     break
+    }
     if(session.turn)interrupt()
     if(session.remote){
      // Höchstens ein vorläufiger Aufruf pro Beitrag, nur mit eigener
      // Freigabe und bei wahrscheinlichem Ende. Nie laufende Wortfragmente.
-     if(!session.early||session.requested||msg.event!=='draft'||!msg.complete)break
+     if(!session.early||session.requested||msg.event!=='draft'||!msg.complete||input.trim().split(/\s+/).length<3)break
      session.requested=true
     }else if(msg.event==='partial'&&!/[!?]$/.test(input)&&input.trim().split(/\s+/).length<3)break
-    answer(session,input)
+    answer(session,input,msg.event==='partial')
     break
    }
    case 'empty':
@@ -931,6 +1000,7 @@ function setupConversation(){
      answer(session,(session.prefix+session.lastWords).slice(-2000))
     if(session.turn){
      state('thinking')
+     session.turn.confirm()
      session.turn.allow()
     }else state('ready')
     break
@@ -948,7 +1018,9 @@ function setupConversation(){
   clearRoleTrial()
   const model=dialogSelection(),remote=model.endsWith(':free')
   const session=call={model,remote,take:active,time:media.currentTime,draft:words.value,preview,disabled:play.disabled,
-   early:remote&&$('#earlyDialog').checked,voice:voiceSelect.value,style:voiceSelect.value==='piper'?$('#voiceStyle').value:'klar',
+   early:remote&&$('#earlyDialog').checked,fast:remote&&$('#fastDialog').checked,
+   rescue:$('#rescueVoice').checked,
+   voice:voiceSelect.value,style:voiceSelect.value==='piper'?$('#voiceStyle').value:'klar',
    history,prefix:'',cut:null,retorts:0,rig:layers.rig,hint:$('#voiceHint').textContent,life:new AbortController(),
    archive:$('#archiveHint').textContent,lead:[]}
   if(session.rig)$('#skeleton').click()
@@ -991,8 +1063,8 @@ function setupConversation(){
    state('loading','Spracherkennung startet …')
    const timeout=setTimeout(()=>{if(call===session&&!session.ready)exit('Spracherkennung antwortet nicht.')},45000)
    session.life.signal.onabort=()=>clearTimeout(timeout)
-   if(session.voice==='piper')piperCall('',false,true,session.style==='hoch').catch(()=>{})
-   else prepareQwen()
+   if(session.voice==='piper'||session.rescue)piperCall('',false,true,session.style==='hoch').catch(()=>{})
+   if(session.voice!=='piper')prepareQwen()
    localDialog([],session.life.signal,undefined,remote?'qwen3:4b':model).then(r=>r.body.cancel()).catch(()=>{})
    const url=URL.createObjectURL(new Blob([micProcessor],{type:'text/javascript'}))
    try{

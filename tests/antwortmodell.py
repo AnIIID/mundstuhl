@@ -78,6 +78,25 @@ class Dialog(unittest.TestCase):
         self.net.getresponse.side_effect = TimeoutError()
         self.assertEqual(self.post()[0], 502)
 
+    def test_interrupted_dialog(self):
+        # Abbruch nach den lokalen Antwortheadern, vor dem ersten Satz.
+        original = studio.Studio.end_headers
+
+        def disconnected(handler):
+            original(handler)
+            if handler.path == "/openrouter":
+                def closed(data):
+                    raise ConnectionAbortedError()
+                handler.wfile.write = closed
+
+        stream = io.BytesIO(b'data: {"choices":[{"delta":{"content":"Hallo"}}]}\n')
+        stream.status = 200
+        self.net.getresponse.return_value = stream
+        with patch.object(studio.Studio, "end_headers", disconnected), patch.object(studio.StudioServer, "handle_error") as errors:
+            self.assertEqual(self.post(), (200, b""))
+            self.net.close.assert_called_once()
+            errors.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

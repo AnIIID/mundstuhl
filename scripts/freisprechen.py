@@ -10,6 +10,7 @@ import http.client
 import json
 import os
 from pathlib import Path
+import re
 import sys
 
 from websockets.asyncio.server import serve
@@ -138,6 +139,20 @@ def studio(origin):
         conn.close()
 
 
+def pause_frames(text, confidence):
+    if confidence >= .8:
+        return 9
+    # Ein Fragezeichen allein entsteht auch bei abgebrochenen Sätzen.
+    # Für längere W-Fragen mit gebeugtem Verb eine mittlere Pause zulassen.
+    question = re.split(r"[.!?]\s+", text.strip())[-1].lower()
+    if (question.endswith("?") and len(question.split()) >= 3
+            and re.match(r"^(wer|was|wo|wann|wie|warum|woher|wohin|wieso|weshalb)\s+"
+                         r"(bin|bist|ist|sind|seid|war|warst|heißt|heiße|hast|hat|machst|"
+                         r"macht|wohnst|kommst|kommt|denkst|meinst|gibt|willst|kannst)\s", question)):
+        return 16
+    return 39
+
+
 class Listener:
     def __init__(self, socket, loaded):
         self.socket = socket
@@ -163,7 +178,8 @@ class Listener:
         else:
             text, confidence = await loop.run_in_executor(cpu, self.ear, audio), 0
         if text:
-            await self.emit("draft" if final else "partial", text=text, complete=confidence >= .8)
+            await self.emit("draft" if final else "partial", text=text,
+                            complete=final and pause_frames(text, confidence) < 39)
         return text, confidence
 
     def cancel(self):
@@ -214,7 +230,7 @@ class Listener:
         if not self.pending or not limit and not self.pending.done():
             return
         text, confidence = await self.pending
-        if not limit and self.quiet < (9 if confidence >= .8 else 39):
+        if not limit and self.quiet < pause_frames(text, confidence):
             return
         await self.emit("end" if text and self.count >= 5 else "empty")
         self.pending = None

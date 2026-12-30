@@ -342,7 +342,12 @@ class Studio(SimpleHTTPRequestHandler):
                 raise ValueError()
             text = json.loads(self.rfile.read(size))
             if self.path == "/openrouter":
-                return router_dialog(self, text)
+                try:
+                    return router_dialog(self, text)
+                except ConnectionError:
+                    # Nach Einwurf oder lokaler Übernahme ist der Browser weg.
+                    # router_dialog schließt den Anbieter in seinem finally.
+                    return
             if self.path == "/antwort":
                 token = os.environ.get("GROQ_API_KEY")
                 model_id = os.environ.get("GROQ_MODEL")
