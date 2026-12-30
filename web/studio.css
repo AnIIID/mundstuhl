@@ -572,8 +572,13 @@ header button{white-space:nowrap}
 #callStatus{position:fixed;top:66px;left:50%;transform:translateX(-50%);z-index:6;max-width:90vw;text-align:center;background:#151916ef;border:1px solid var(--line);padding:8px 14px;border-radius:10px}
 #callStatus.error{color:#ffb294}
 .probes.inCall header{position:fixed;inset:0 0 auto;background:none;border:0;pointer-events:none;z-index:5}
-.inCall header>:not(#microphone,#callStatus,#micInput),.inCall main> :not(section),.probes.inCall section>:not(.stage),.probes.inCall .stage>:not(#portrait){display:none!important}
-#micInput{position:absolute;left:calc(50% + 33px);width:min(235px,50vw - 41px);background:#141916ed;border:1px solid #ffffff26;border-radius:10px;overflow:hidden;pointer-events:auto}
+.inCall header>:not(#microphone,#callStatus,#micInput,#micSettings),.inCall main> :not(section),.probes.inCall section>:not(.stage),.probes.inCall .stage>:not(#portrait){display:none!important}
+#micSettings{position:absolute;left:calc(50% + 28px);width:35px;height:35px;padding:8px;pointer-events:auto;background:#111713a8;color:#ffffffad;border-radius:50%}
+#micSettings:hover,#micSettings[aria-expanded=true]{color:var(--lime);background:#141916}
+#remoteChoice #earlyChoice{display:block;margin-top:10px}
+#remoteChoice [hidden]{display:none!important}
+#micInput{position:absolute;left:50%;transform:translateX(-50%);top:64px;width:min(290px,94vw);background:#141916ed;border:1px solid #ffffff26;border-radius:10px;overflow:hidden;pointer-events:auto}
+.inCall header:has(#micInput:not([hidden])) #callStatus{top:116px}
 #micDevice{width:100%;display:block;padding:9px 5px 8px 10px;font-size:13px;text-overflow:ellipsis}
 #micDevice option{background:var(--panel)}
 #micLevel{height:3px;background:#ffffff20}

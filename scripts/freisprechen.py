@@ -21,6 +21,7 @@ STUDIOS = {f"http://{HOST}:{p}" for p in (8775, 8764, *range(8766, 8775))}
 ROOT = Path(__file__).resolve().parents[1]
 os.environ["HF_HUB_OFFLINE"] = "1"
 cpu = ThreadPoolExecutor(max_workers=1)
+turn_cpu = ThreadPoolExecutor(max_workers=1)
 models = None
 ears = {}
 
@@ -151,14 +152,18 @@ class Listener:
     async def emit(self, event, **info):
         await self.socket.send(json.dumps(dict(event=event, **info)))
 
-    def decode(self, audio, final):
-        return self.ear(audio), self.turn(audio) if final else 0
-
     async def recognize(self, final):
         audio = self.np.concatenate(self.frames)
-        text, confidence = await asyncio.get_running_loop().run_in_executor(cpu, self.decode, audio, final)
+        loop = asyncio.get_running_loop()
+        # Verschiedene Modelle. Der ASR-Decoder bleibt strikt seriell.
+        if final:
+            text, confidence = await asyncio.gather(
+                loop.run_in_executor(cpu, self.ear, audio),
+                loop.run_in_executor(turn_cpu, self.turn, audio))
+        else:
+            text, confidence = await loop.run_in_executor(cpu, self.ear, audio), 0
         if text:
-            await self.emit("draft" if final else "partial", text=text)
+            await self.emit("draft" if final else "partial", text=text, complete=confidence >= .8)
         return text, confidence
 
     def cancel(self):
@@ -197,17 +202,19 @@ class Listener:
         if self.partial and self.partial.done():
             self.partial.result()
             self.partial = None
-        if voiced and self.count % 45 == 0 and not self.partial:
+        # Erster Zwischenstand schon bei kurzen Fragen. Längere Beiträge
+        # seltener neu dekodieren, damit die Schlussfassung Vorrang hat.
+        if voiced and (self.count == 23 or self.count % 46 == 0) and not self.partial:
             self.partial = asyncio.create_task(self.recognize(False))
-        # Nach 160 ms bereits die Antwort vorbereiten, Ton bis zum Ende sperren.
+        # Früh rechnen, aber erst nach bestätigter Pause hörbar antworten.
         limit = len(self.frames) >= 750
-        if not self.pending and (self.quiet >= 5 or limit):
+        if not self.pending and (self.quiet >= 2 or limit):
             self.cancel()
             self.pending = asyncio.create_task(self.recognize(True))
         if not self.pending or not limit and not self.pending.done():
             return
         text, confidence = await self.pending
-        if not limit and self.quiet < (13 if confidence >= .8 else 39):
+        if not limit and self.quiet < (9 if confidence >= .8 else 39):
             return
         await self.emit("end" if text and self.count >= 5 else "empty")
         self.pending = None

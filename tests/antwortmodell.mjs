@@ -62,11 +62,40 @@ export default async ({cdp,goto,eval:ev,sleep,select,click,fill,screenshot})=>{
  assert.equal(await ev('cloud[0].model'),'google/gemma-4-26b-a4b-it:free')
  assert.equal(await ev('testLines[0]'),'Moin!')
  await click('#microphone')
+ await click('#earlyDialog')
+ await ev(`window.heard=[]
+  speakQwen=async (...args)=>{
+   const turn=args.at(-1)
+   await turn.release
+   if(!turn.signal.aborted)heard.push(turn.input)
+  }
+  window.ear=null`)
+ await cdp('Runtime.evaluate',{expression:"$('#microphone').click()",userGesture:true})
+ await wait('window.ear?.onmessage')
+ await ev("emit('ready');emit('start');emit('partial','Eine?');emit('draft','Eine Pause.',false)")
+ assert.equal(await ev('cloud.length'),1)
+ await ev("emit('resume');emit('draft','Eine Pause bitte.',true)")
+ await wait('cloud.length===2')
+ assert.deepEqual(await ev('heard'),[])
+ await ev("emit('resume');emit('draft','Eine Pause bitte erst morgen.',true)")
+ assert.equal(await ev('cloud.length'),2)
+ await ev("emit('end')")
+ await wait('heard.length')
+ assert.deepEqual(await ev('heard'),['Eine Pause bitte erst morgen.'])
+ await ev("emit('start');emit('draft','Gute Fahrt!',true)")
+ await wait('cloud.length===4')
+ await ev("emit('end')")
+ await wait('heard.length===2')
+ assert.equal(await ev('cloud.length'),4)
+ assert.ok(await ev("$('#callStatus').hidden"))
+ await click('#microphone')
+ await click('#allowDialog')
+ assert.ok(await ev("$('#earlyChoice').hidden&&!$('#earlyDialog').checked"))
  await goto(url.href,{until:'#dialogModel'})
  await wait('!$("#microphone").disabled')
  assert.equal(await ev("$('#dialogModel').value"),'google/gemma-4-26b-a4b-it:free')
  assert.equal(await ev("$('#allowDialog').checked"),false)
- return {good,permission:'lokal nach Neuladen',confirmed:1}
+ return {good,permission:'lokal nach Neuladen',confirmed:1,early:'Korrektur, Wiederverwendung und Widerruf geprüft'}
 }
 
 function mock(){
@@ -102,7 +131,7 @@ function mock(){
   send(){}
   close(){}
  }
- window.emit=(event,text)=>ear.onmessage({data:JSON.stringify({event,text})})
+ window.emit=(event,text,complete)=>ear.onmessage({data:JSON.stringify({event,text,complete})})
  navigator.mediaDevices.getUserMedia=async()=>new AudioContext().createMediaStreamDestination().stream
  navigator.mediaDevices.enumerateDevices=async()=>[]
 }

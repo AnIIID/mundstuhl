@@ -548,7 +548,6 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
    const produced=(player.bufferedTime-afterFirst)/speed
    const cost=(performance.now()-firstPacket)/(produced*1000)
    if(!slow&&cost<=.90)return true
-   if(!slow)dialog.buffering()
    slow=true
    // Bei knapper Leistung etwa eine Satzlänge vorhalten, dazu den
    // beobachteten Rückstand für die nächsten zwölf Sekunden Sprache.

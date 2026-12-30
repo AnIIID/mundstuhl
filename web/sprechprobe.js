@@ -494,6 +494,9 @@ function modelLabel(model){
 async function modelInfo(){
  const model=$('#dialogModel').value,remote=model.endsWith(':free'),note=$('#modelNote')
  $('#remoteChoice').hidden=!remote
+ const consent=remote&&$('#allowDialog').checked
+ $('#earlyChoice').hidden=$('#earlyNote').hidden=!consent
+ if(!consent)$('#earlyDialog').checked=false
  showCharacterSummary()
  if(!remote){
   note.textContent='Text und Ton bleiben lokal. Die Stimme wählst Du separat.'
@@ -577,7 +580,7 @@ function character(){
 function usesRetort(input,cut,profile=character()){
  return profile.rost&&profile.limit>1&&rostRetort(input,cut)
 }
-async function* dialogueLines(history,input,signal,cut,report=()=>{},model=dialogSelection()){
+async function* dialogueLines(history,input,signal,cut,report=()=>{},model=dialogSelection(),onText){
  const profile=character(),{role,limit,rost}=profile
  const acting=sceneEnabled(),retort=usesRetort(input,cut,profile)
  const line=(text,mimik)=>({text,original:acting&&directions.has(mimik)?'['+mimik+'] '+text:text})
@@ -592,6 +595,7 @@ async function* dialogueLines(history,input,signal,cut,report=()=>{},model=dialo
  const lengthHint=limit===1?'Antworte knapp in einem einzigen Satz mit höchstens zehn Wörtern.':limit===2?'Antworte in ein bis zwei Sätzen.':
   limit===4?'Erzähle beim Plaudern drei oder vier kurze Sätze.':'Hol bei offenen Fragen aus. Erzähle in vier bis sechs Sätzen mit konkreten Details.'
  const prompt=role+' Du antwortest deinem Gesprächspartner direkt auf Deutsch. '+lengthHint+
+  ' Beginne mit einem kurzen Satz, der die Frage direkt beantwortet. Keine Floskeln.'+
   ' Antworte direkt, auch bei Ironie. Beachte Korrekturen. Widersprich falschen Annahmen in Rückfragen, ohne neue Fakten dazuzuerfinden. Bei einfachen Fragen genügt ein Satz.'+
   (retort?' Du hast dich schon über die Unterbrechung beschwert. Geh jetzt auf den Einwurf ein.':'')
  const properties={satz:{type:'string'}}
@@ -629,7 +633,7 @@ async function* dialogueLines(history,input,signal,cut,report=()=>{},model=dialo
   let started=false
   try{
    const response=await routerDialog(model,cloud,AbortSignal.any([signal,deadline.signal]))
-   for await(const entry of readDialogue(response,remaining,line,true)){
+   for await(const entry of readDialogue(response,remaining,line,true,onText)){
     if(signal.aborted)return
     clearTimeout(timer)
     started=true
@@ -648,10 +652,10 @@ async function* dialogueLines(history,input,signal,cut,report=()=>{},model=dialo
  }else report(modelLabel(model))
  messages[0].content+=' Gib ein JSON-Array zurück.'+instruction
  const response=await localDialog(messages,signal,format,remote?'qwen3:4b':model)
- yield* readDialogue(response,remaining,line,false)
+ yield* readDialogue(response,remaining,line,false,onText)
 }
 
-async function* readDialogue(response,remaining,line,remote){
+async function* readDialogue(response,remaining,line,remote,onText){
  const reader=response.body.pipeThrough(new TextDecoderStream()).getReader()
  let pending='',json='',sent=0,spoken=0
  const sentences=new Intl.Segmenter('de',{granularity:'sentence'})
@@ -666,6 +670,9 @@ async function* readDialogue(response,remaining,line,remote){
     const part=JSON.parse(row)
     if(part.error)throw Error('Antwortstrom unterbrochen')
     json+=part.message?.content??''
+    // Nur Startsignal für den schon vorbereiteten Konter. Unvollständige
+    // Modelltexte gehen niemals an die Stimme.
+    if(onText&&/"satz"\s*:\s*"[^"\\]{12}/u.test(json)){onText();onText=null}
     // Den ersten vollständigen Datensatz sofort sprechen. Nie rohen
     // Modelltext, Überlegungen oder die Regie an die Stimme weitergeben.
     const last=(remote?json.replace(/\]\s*\}\s*$/,''):json).lastIndexOf('}')
@@ -698,6 +705,12 @@ function setupConversation(){
  $('#asrRow').hidden=false
  const mic=$('#microphone'),status=$('#callStatus')
  const devices=$('#micDevice'),meter=$('#micLevel'),picker=$('#micInput')
+ const settings=$('#micSettings')
+ function showInputs(open){
+  picker.hidden=!open
+  settings.setAttribute('aria-expanded',String(open))
+ }
+ settings.onclick=()=>showInputs(picker.hidden)
  let call=null,hide
  function level(value){
   meter.style.setProperty('--level',value)
@@ -752,9 +765,11 @@ function setupConversation(){
   }[key]+' · Gespräch beenden (Esc)')
   mic.setAttribute('aria-label',mic.title)
   pressed(mic,key!=='off')
-  status.hidden=!label
+  // Im Gespräch nur Probleme einblenden. Der Knopf zeigt die Phase an.
+  status.hidden=!error||!label
   status.classList.toggle('error',error)
-  status.textContent=label
+  status.textContent=error?label:''
+  if(error&&key==='ready')showInputs(true)
   if(label&&key!=='loading'&&key!=='thinking'&&!(key==='ready'&&error))
    hide=setTimeout(()=>status.hidden=true,error?9000:2000)
  }
@@ -781,7 +796,8 @@ function setupConversation(){
   asr.disabled=false
   old.life.abort()
   clearInterval(old.watch)
-  picker.hidden=true
+  settings.hidden=true
+  showInputs(false)
   level(0)
   old.socket?.close()
   old.mic?.getTracks().forEach(t=>t.stop())
@@ -809,10 +825,9 @@ function setupConversation(){
   turn.release=new Promise(resolve=>turn.allow=resolve)
   turn.input=input
   const cut=session.cut
-  const lines=dialogueLines(session.history,input,turn.signal,cut,label=>{
-   turn.source=label
-   if(turn.playing&&session.turn===turn&&session.remote)state('talking',label)
-  },session.model)
+  let flowing
+  const firstWords=new Promise(resolve=>flowing=resolve)
+  const lines=dialogueLines(session.history,input,turn.signal,cut,()=>{},session.model,flowing)
   turn.signal.onabort=()=>lines.return().catch(()=>{})
   // Während die Stimme einen Satz erzeugt, den nächsten schon lesen.
   // Das gilt auch für die eigentliche Antwort hinter dem Zwischenruf.
@@ -829,14 +844,11 @@ function setupConversation(){
     exit(e instanceof TypeError?'Lokales Qwen nicht erreichbar. Ollama prüfen.':e.message||'Stimme konnte nicht starten.')
    }
   }
-  turn.buffering=()=>turn.release.then(()=>{
-   if(!turn.signal.aborted&&!turn.playing)state('thinking','Stimme braucht etwas länger · Ton wird vorbereitet …')
-  })
   turn.started=take=>{
    turn.playing=true
    if(usesRetort(input,cut))session.retorts++
    session.cut=null
-   state('talking',session.remote?turn.source:'')
+   state('talking')
    const end=media.onended
    media.onended=()=>{
     if(call!==session||session.turn!==turn)return
@@ -850,11 +862,11 @@ function setupConversation(){
   turn.next().then(first=>{
    if(turn.signal.aborted)return
    if(!first)throw Error('Keine gesprochene Antwort erhalten.')
-   // Den festen Konter parallel synthetisieren. In jedem Modell
-   // erst abspielen, wenn der erste eigene Satz vorliegt.
+   // Während des Konters kann der Rest des Satzes noch eintreffen.
+   // Qwen-TTS braucht den ganzen Vorrat für den nächsten GPU-Auftrag.
    if(usesRetort(input,cut)){
-    // Fehler des Streams behandelt turn.next auch bei langsamer Stimmerzeugung.
-    turn.release=Promise.all([turn.release,pending.catch(()=>{})])
+    const ready=pending.catch(()=>{})
+    turn.release=Promise.all([turn.release,session.voice==='piper'?Promise.race([firstWords,ready]):ready])
    }
    return speakQwen(first.text,session.voice,true,null,first.original,session.style,undefined,turn)
   }).catch(turn.fail)
@@ -867,10 +879,11 @@ function setupConversation(){
     for(const frame of session.lead)session.socket.send(frame)
     session.lead.length=0
     session.readyAt=session.signalAt=performance.now()
-    state('ready',session.fallback?'Mikrofon nicht verfügbar. Standardmikrofon aktiv.':'Bereit · Sprich mit mir')
+    state('ready',session.fallback?'Mikrofon nicht verfügbar. Standardmikrofon aktiv.':'',session.fallback)
     break
    case 'start':{
     session.heard=true
+    session.requested=false
     session.lastWords=''
     // Wenn noch kein Ton lief, war es eine Denkpause mitten im Beitrag.
     const speaking=session.turn?.playing
@@ -881,7 +894,7 @@ function setupConversation(){
       ?{index:session.retorts,input:session.turn.input,heard:heardPart(active,t)}:null
     }
     interrupt()
-    state('hearing','Ich höre Dich')
+    state('hearing')
     break
    }
    case 'resume':
@@ -895,24 +908,29 @@ function setupConversation(){
     // verfallen sowohl die vorläufige Antwort als auch ihr Ton.
     const input=(session.prefix+msg.text).slice(-2000)
     session.lastWords=msg.text
-    state('hearing',msg.text)
-    // Den Cloud-Dienst erst mit dem bestätigten, endgültigen Text aufrufen.
-    if(session.remote)break
+    state('hearing')
     if(session.turn?.input===input)break
     if(session.turn)interrupt()
-    if(msg.event==='draft'||/[!?]$/.test(input))answer(session,input)
+    if(session.remote){
+     // Höchstens ein vorläufiger Aufruf pro Beitrag, nur mit eigener
+     // Freigabe und bei wahrscheinlichem Ende. Nie laufende Wortfragmente.
+     if(!session.early||session.requested||msg.event!=='draft'||!msg.complete)break
+     session.requested=true
+    }else if(msg.event==='partial'&&!/[!?]$/.test(input)&&input.trim().split(/\s+/).length<3)break
+    answer(session,input)
     break
    }
    case 'empty':
     session.cut=null
     interrupt()
-    state('ready','Bitte noch einmal, ich habe Dich nicht verstanden.')
+    state('ready')
     break
    case 'end':
-    if(session.remote&&session.lastWords&&!session.turn)
+    session.requested=false
+    if(session.lastWords&&!session.turn)
      answer(session,(session.prefix+session.lastWords).slice(-2000))
     if(session.turn){
-     state('thinking','„'+session.lastWords+'“ · Antwort wird vorbereitet …')
+     state('thinking')
      session.turn.allow()
     }else state('ready')
     break
@@ -930,7 +948,7 @@ function setupConversation(){
   clearRoleTrial()
   const model=dialogSelection(),remote=model.endsWith(':free')
   const session=call={model,remote,take:active,time:media.currentTime,draft:words.value,preview,disabled:play.disabled,
-   voice:voiceSelect.value,style:voiceSelect.value==='piper'?$('#voiceStyle').value:'klar',
+   early:remote&&$('#earlyDialog').checked,voice:voiceSelect.value,style:voiceSelect.value==='piper'?$('#voiceStyle').value:'klar',
    history,prefix:'',cut:null,retorts:0,rig:layers.rig,hint:$('#voiceHint').textContent,life:new AbortController(),
    archive:$('#archiveHint').textContent,lead:[]}
   if(session.rig)$('#skeleton').click()
@@ -959,7 +977,7 @@ function setupConversation(){
    session.fallback=fallback
    saveLocal('micDevice',deviceId)
    devices.disabled=true
-   picker.hidden=false
+   settings.hidden=false
    listInputs(session)
    navigator.mediaDevices.addEventListener('devicechange',()=>listInputs(session),{signal:session.life.signal})
    stream.getAudioTracks()[0].onended=()=>{if(call===session)exit('Mikrofon getrennt.')}
@@ -1020,7 +1038,7 @@ function setupConversation(){
  document.addEventListener('keydown',e=>{
   if(!call)return
   if(e.key==='Escape'){e.preventDefault();exit()}
-  if(e.target!==mic&&e.target!==devices&&['Space','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault()
+  if(e.target!==mic&&e.target!==settings&&e.target!==devices&&['Space','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault()
   e.stopPropagation()
  },true)
  document.addEventListener('visibilitychange',()=>{if(document.hidden)exit()})

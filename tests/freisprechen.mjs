@@ -102,15 +102,16 @@ export default async ({cdp,goto,eval:ev,sleep,click,screenshot})=>{
    select.value=${JSON.stringify(model)}
    select.dispatchEvent(new Event('change'))
    if(select.value.endsWith(':free'))$('#allowDialog').click()
+   if(select.value.endsWith(':free')&&${process.env.MUNDSTUHL_FRUEH==='1'})$('#earlyDialog').click()
    window.origins=[]
    const original=dialogueLines
-   dialogueLines=async function*(history,input,signal,cut,report,chosen){
+   dialogueLines=async function*(history,input,signal,cut,report,chosen,...rest){
     const labels=[]
     origins.push(labels)
     yield* original(history,input,signal,cut,label=>{
      if(labels.at(-1)!==label)labels.push(label)
      report(label)
-    },chosen)
+    },chosen,...rest)
    }
   })()`)
   assert.equal(await ev('dialogSelection()'),model)
@@ -128,6 +129,18 @@ export default async ({cdp,goto,eval:ev,sleep,click,screenshot})=>{
   src.start()
  }
  window.times=[]
+ window.stages=[]
+ const oldFetch=window.fetch
+ window.fetch=(url,options)=>{
+  if((String(url).includes('11434/api/chat')||String(url).endsWith('/openrouter'))&&JSON.parse(options.body).messages?.length)
+   stages.push(['Anfrage',Math.round(performance.now()-window.stopAt)])
+  return oldFetch(url,options)
+ }
+ const synth=speakQwen
+ speakQwen=(...args)=>{
+  stages.push(['Synthese',Math.round(performance.now()-window.stopAt)])
+  return synth(...args)
+ }
  const vals=new Float32Array(256)
  setInterval(()=>{
   if(!window.meter||!window.stopAt||window.seen===stopAt||performance.now()<stopAt||$('#microphone').dataset.state!=='talking')return
@@ -145,14 +158,18 @@ export default async ({cdp,goto,eval:ev,sleep,click,screenshot})=>{
  await wait('$("#microphone").dataset.state==="ready"&&$("#micDevice").value==="usb"')
  assert.ok(await ev("quiet.getTracks().every(t=>t.readyState==='ended')"))
  await cdp('Emulation.setDeviceMetricsOverride',{width:320,height:740,deviceScaleFactor:1,mobile:false})
+ assert.ok(await ev("$('#micInput').hidden&&$('#callStatus').hidden"))
+ await click('#micSettings',{until:'#micDevice'})
  assert.ok(await ev(`$('#micInput').getBoundingClientRect().right<=innerWidth&&
-  $('#microphone').getBoundingClientRect().right<$('#micInput').getBoundingClientRect().left`))
+  $('#microphone').getBoundingClientRect().bottom<$('#micInput').getBoundingClientRect().top`))
+ await click('#micSettings',{until:{hidden:'#micInput'}})
  await cdp('Emulation.clearDeviceMetricsOverride')
  assert.ok(await ev(`['form','#magnify','#viewTools','#transport','#cast'].every(s=>!$(s).offsetWidth)&&$('.stage').offsetHeight===innerHeight`))
  if(process.env.MUNDSTUHL_DIREKT)await ev("$('#wordSync').checked=false")
  await ev("ask('Hallo, ich heiße Martin. Wie heißt du?')")
  await wait('Number($("#micLevel").getAttribute("aria-valuenow"))>10')
- await wait('$("#callStatus").textContent.includes("Martin")')
+ await wait('events.some(([,e])=>e.text?.includes("Martin"))')
+ assert.ok(await ev("$('#callStatus').hidden"))
  await wait('times.length===1',60000)
  await wait('media.ended&&active.voice&&$("#microphone").dataset.state==="ready"',30000)
  const first=await ev('[active.voice.name,active.text,active.originalText,active.sections.map(s=>s.timing)]')
@@ -168,6 +185,7 @@ export default async ({cdp,goto,eval:ev,sleep,click,screenshot})=>{
  await ev("window.prior=media;ask('Erzähl mir eine kleine Geschichte über die Wüste.')")
  await wait('prior.paused&&$("#microphone").dataset.state==="hearing"')
  await wait('media!==prior&&!media.paused&&times.length===3')
+ assert.ok(await ev("$('#callStatus').hidden&&!$('#callStatus').textContent&&$('#micInput').hidden"))
  await screenshot('D:/Projekte/mundstuhl/_tools/freisprechen.png')
  const interruption=await ev('[active.text,active.originalText]')
  assert.match(interruption[0],/^Ey, unterbrich mich nicht, Glatthaut!/)
@@ -220,5 +238,5 @@ export default async ({cdp,goto,eval:ev,sleep,click,screenshot})=>{
  await click('#microphone',{until:'#callStatus.error'})
  assert.equal(await ev('document.body.classList.contains("inCall")'),false)
  assert.deepEqual(await ev("errors"),[])
- return {sizes,first,second,data,origins:model?await ev('origins'):undefined}
+ return {sizes,first,second,data,stages:await ev('stages'),origins:model?await ev('origins'):undefined}
 }
