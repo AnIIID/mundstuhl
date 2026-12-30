@@ -13,6 +13,19 @@ Mundstuhl verarbeitet das Mikrofon auf diesem Rechner. Die Spracheingabe läuft 
 
 Die Erkennung nutzt die Sopro-Umgebung aus `D:\Projekte\ACC Tauri\output\tts-hoertest\sopro`, die lokalen Modelle und zwei Hilfsmodule aus `D:\Projekte\Isacc\Isacc`. Über MUNDSTUHL_OHR_PY, LOTSE_ISACC_HOME und MUNDSTUHL_PARAKEET lassen sich Python-Programm, Isacc-Stamm und Modellordner einstellen. Smart Turn muss lokal im Hugging-Face-Cache liegen. Der Isacc-Server muss dafür nicht laufen.
 
+### Lokale Spracherkennung
+
+Beim ersten Mikrofonzugriff lädt der Sprachdienst standardmäßig TinyASR für Deutsch. Fehlen Bibliothek oder Modell, versucht er Parakeet. Mit MUNDSTUHL_ASR=tinyasr oder MUNDSTUHL_ASR=parakeet lässt sich die Auswahl vor dem Dienststart festlegen. Ein bereits laufender Dienst auf Port 8786 behält seine Auswahl auch beim erneuten Öffnen des Studios. Das Startprotokoll liegt unter `D:\Projekte\mundstuhl\_tools\freisprechen.log`.
+
+Für eine neue Installation mit Git und Rust für Windows in PowerShell ausführen. Der vollständige Download enthält auch die anderen Sprachmodelle und umfasst rund 1,4 GB.
+
+```powershell
+git clone --revision=c2e03f26442ab2e4b9e14c3919a85eede2f86d84 https://github.com/dkaraush/tinyasr D:\Projekte\mundstuhl\_tools\tinyasr
+Set-Location D:\Projekte\mundstuhl\_tools\tinyasr
+cargo rustc --release --features c-api --lib --crate-type cdylib
+```
+
+
 ## Ghul · Sprechproben
 
 1. „Sie und Schuh“ ist vorgeladen.

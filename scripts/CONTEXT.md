@@ -1,7 +1,7 @@
 # Lip-Sync-Skripte
 
 - Mundstuhl.cmd startet entkoppelt mit der Qwen-venv auf 127.0.0.1:8775 (Ausweichports 8764, 8766 bis 8774). Für Tests studio.py ohne --open aufrufen. --serve ist intern.
-- freisprechen.py auf 127.0.0.1:8786 nutzt die Sopro-venv, Parakeet und Smart Turn. Nur 512 PCM16-Samples pro Frame. Keine Audioablage.
+- freisprechen.py auf 127.0.0.1:8786 nutzt die Sopro-venv, TinyASR (de) oder Parakeet und Smart Turn. Nur 512 PCM16-Samples pro Frame. Keine Audioablage.
 - Serena (CustomVoice) und CTC laufen nacheinander. Neue Aufnahmen bleiben im Browser bis zum Neuladen.
 
 - Aus dem Elternordner starten. Renderer und Prüfung nutzen Python aus der lokalen venv mit -I.

@@ -1,5 +1,9 @@
 """Nur Spracheingabe für das lokale Studio. 512 PCM16-Samples je Nachricht."""
 import asyncio
+import ctypes as ct
+import gzip
+import weakref
+import zlib
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 import http.client
@@ -20,19 +24,89 @@ cpu = ThreadPoolExecutor(max_workers=1)
 models = None
 
 
-def load():
-    global models
-    if models:
-        return models
-    import numpy as np
+class TinyASR:
+    """Ein Modell im CPU-Thread, ein Decoder pro Zwischenstand oder Satz."""
+
+    def __init__(self, tools):
+        lib = ct.CDLL(str(tools / "target/release/tinyasr.dll"))
+        ptr, size, string = ct.c_void_p, ct.c_size_t, ct.c_char_p
+
+        def bind(name, result, *args):
+            fn = getattr(lib, "tinyasr_" + name)
+            fn.restype, fn.argtypes = result, args
+            return fn
+
+        load = bind("load", ptr, string, size, string, size, string, size)
+        free = bind("free", None, ptr)
+        threads = bind("set_threads", None, ptr, ct.c_uint32)
+        self.new = bind("file_new", ptr, ptr, string, ct.c_uint32, string, size)
+        self.push = bind("file_push", None, ptr, ptr, size)
+        self.finish = bind("file_finish", None, ptr)
+        self.next_piece = bind("file_next", string, ptr)
+        self.release = bind("file_free", None, ptr)
+        model = gzip.decompress((tools / "models/fr-de.tzf.gz").read_bytes())
+        vad = gzip.decompress((tools / "models/silero_vad.onnx.gz").read_bytes())
+        err = ct.create_string_buffer(512)
+        self.model = load(model, len(model), vad, len(vad), err, len(err))
+        if not self.model:
+            raise ValueError(err.value.decode())
+        weakref.finalize(self, free, self.model)
+        threads(self.model, 4)
+
+    def decode(self, audio):
+        err = ct.create_string_buffer(512)
+        decoder = self.new(self.model, b"de", 4, err, len(err))
+        if not decoder:
+            raise ValueError(err.value.decode())
+        try:
+            # Listener liefert höchstens 24 Sekunden zusammenhängendes Float32-Mono.
+            self.push(decoder, audio.ctypes.data, audio.size)
+            self.finish(decoder)
+            words = []
+            while piece := self.next_piece(decoder):
+                words.extend(word["text"] for word in json.loads(piece))
+            return " ".join(words).strip()
+        finally:
+            self.release(decoder)
+
+
+def load_ear(home):
+    choice = os.environ.get("MUNDSTUHL_ASR", "auto").lower()
+    if choice not in ("auto", "tinyasr", "parakeet"):
+        raise ValueError("MUNDSTUHL_ASR erwartet auto, tinyasr oder parakeet")
+    if choice != "parakeet":
+        try:
+            ear = TinyASR(ROOT / "_tools/tinyasr")
+            print("Spracherkennung mit TinyASR (de)", flush=True)
+            return ear.decode
+        except (OSError, ValueError, AttributeError, EOFError, zlib.error) as exc:
+            if choice == "tinyasr":
+                raise
+            print(f"TinyASR nicht verfügbar ({exc}), verwende Parakeet", flush=True)
     import sherpa_onnx
-    from faster_whisper.vad import get_vad_model
-    home = Path(os.environ.get("LOTSE_ISACC_HOME") or ROOT.parent / "Isacc/Isacc")
     folder = Path(os.environ.get("MUNDSTUHL_PARAKEET") or
                   home / "05_Betrieb/modelle/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8")
     files = {key: str(folder / (key + ".int8.onnx")) for key in ("encoder", "decoder", "joiner")}
     ear = sherpa_onnx.OfflineRecognizer.from_transducer(
         **files, tokens=str(folder / "tokens.txt"), num_threads=6, model_type="nemo_transducer")
+
+    def decode(audio):
+        stream = ear.create_stream()
+        stream.accept_waveform(16000, audio)
+        ear.decode_stream(stream)
+        return stream.result.text.strip()
+
+    return decode
+
+
+def load():
+    global models
+    if models:
+        return models
+    import numpy as np
+    from faster_whisper.vad import get_vad_model
+    home = Path(os.environ.get("LOTSE_ISACC_HOME") or ROOT.parent / "Isacc/Isacc")
+    ear = load_ear(home)
     # Nur die lokale ONNX-Auswertung, kein Isacc-Server und keine Werkzeuge.
     import importlib.util
     helpers = home / "06_Werkstatt/server"
@@ -76,10 +150,7 @@ class Listener:
         await self.socket.send(json.dumps(dict(event=event, **info)))
 
     def decode(self, audio, final):
-        stream = self.ear.create_stream()
-        stream.accept_waveform(16000, audio)
-        self.ear.decode_stream(stream)
-        return stream.result.text.strip(), self.turn(audio) if final else 0
+        return self.ear(audio), self.turn(audio) if final else 0
 
     async def recognize(self, final):
         audio = self.np.concatenate(self.frames)
