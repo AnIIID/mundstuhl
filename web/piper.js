@@ -27,12 +27,25 @@ async function init(onlyPhones,high){
  const available=await fetch(timed,{method:'HEAD'}).then(r=>r.ok,()=>false)
  session=await ort.InferenceSession.create(available?timed:model,{executionProviders:['wasm']})
 }
+function thorstenIds(symbols,map,high){
+ const ids=[...map['^'],...map._]
+ // eSpeak liefert c + kombinierende Cedille. Low kennt nur das c,
+ // High beide IDs. Für die Mundspur bleibt ç ein einzelner Laut.
+ const starts=[]
+ for(const c of symbols){
+  starts.push(ids.length)
+  if(c==='ç'){
+   ids.push(...map.c,...map._)
+   if(high)ids.push(140,...map._) // U+0327 in de_DE-thorsten-high
+  }else ids.push(...map[c],...map._)
+ }
+ ids.push(...map['$'])
+ return {ids,starts}
+}
 async function synth(clear,high){
  const rate=high?22050:config.audio.sample_rate
  const map=config.phoneme_id_map
- const ids=[...map['^'],...map._]
- for(const c of symbols)ids.push(...map[c],...map._)
- ids.push(...map['$'])
+ const {ids,starts}=thorstenIds(symbols,map,high)
  const cfg=config.inference
  const outputs=await (high?highSession:session).run({
   input:new ort.Tensor('int64',ids,[1,ids.length]),
@@ -45,8 +58,9 @@ async function synth(clear,high){
  if(frames?.length===ids.length){
   // Identische Grenzen wie beim Offline-Training, ein Schritt = 256 Samples.
   let edge=frames[0]+frames[1],last=0
-  for(let i=2;i<frames.length-1;i+=2){
-   edge+=frames[i]+frames[i+1]
+  for(const [index,start] of starts.entries()){
+   const i=(starts[index+1]??ids.length-1)-2
+   for(let j=start;j<=i;j+=2)edge+=frames[j]+frames[j+1]
    const end=i===frames.length-3?edge+frames.at(-1):edge-frames[i+1]/2
    durations.push((end-last)*256/rate)
    last=end
