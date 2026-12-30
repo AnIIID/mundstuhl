@@ -648,7 +648,7 @@ function watchful(t,clock){
 }
 // Nur die Kopfbewegung erneut abtasten, ohne Ton oder Player zu bewegen.
 // Die Abtastung endet am angezeigten Bild, auch bei einem Sprung rückwärts.
-function hairPose(clock,limit=clock){
+function hairPose(clock,limit=clock,delay=0){
  const t=Math.min(clock,limit),alive=expression.value==='alive'
  let f={}
  const quiet=expression.value!=='old'
@@ -661,13 +661,14 @@ function hairPose(clock,limit=clock){
   const section=active.sections?.findLast(s=>s.start<=t)
   f=speechPose(section??active,section?t-section.start:t,t)
  }
+ if(tracking())attention.follow(f,delay)
  return {yaw:f.yaw*settings.yaw,pitch:f.pitch*settings.pitch,roll:f.roll*settings.roll,
   torso:(alive?.78:quiet?.28:1)*settings.torso,bodyTime:alive?clock:t,breathFrom:f.breathFrom,breath:f.breath}
 }
 // Schultergelenke treiben die Jacke. Verzögerte Abtastung der selben
 // Körperpose bleibt beim Spulen, Pausieren und Abspielen reproduzierbar.
 function jacketPose(clock,limit){
- const sample=delay=>torsoPose(hairPose(Math.max(0,clock-delay),limit))
+ const sample=delay=>torsoPose(hairPose(Math.max(0,clock-delay),limit,delay))
  const now=sample(0),early=sample(.08),late=sample(.23),tail=sample(.39)
  return [-1,1].map(side=>{
   const y=p=>p.dy+side*p.tilt
@@ -859,7 +860,7 @@ function paint(t=media?.currentTime||0,eyeTime=t){
    const label=(alive?face.label:act(face,t,eyeTime,active,mood.value,eyeProfiles[avatarIndex],+drama.value/100))||'Ruhig'
    if(actingLabel.value!==label)actingLabel.value=label
   }
-  if($('#trackEyes').getAttribute('aria-pressed')==='true'){
+  if(!probeMode&&$('#trackEyes').getAttribute('aria-pressed')==='true'){
    face.lookX=gazeTarget.x
    face.lookY=gazeTarget.y
   }
@@ -868,6 +869,13 @@ function paint(t=media?.currentTime||0,eyeTime=t){
   if(alive)lastFace={...face,accent:face.accent&&{...face.accent},clock:eyeTime}
   Object.assign(p,face)
   p.quiet=true
+ }
+ if(tracking()&&!neutral&&!preview){
+  const focus=attention.frame(performance.now())
+  const free=1-.78*focus.weight
+  p.lookX=free*p.lookX+.92*focus.x
+  p.lookY=free*p.lookY+.82*focus.y
+  attention.follow(p)
  }
  if(neutral){
   for(const [key] of controls)if(key!=='lookX'&&key!=='lookY')p[key]=0
@@ -885,7 +893,7 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  }
  if(!studioMode&&isActor()&&!preview&&!neutral&&!humanActive&&!meshActive&&hairMode.value!=='fixed'){
   p.fineHair=hairMode.value==='fine'
-  p.hair=hairMotion(eyeTime,u=>hairPose(u,t),hairMode.value==='air',p.fineHair)
+  p.hair=hairMotion(eyeTime,u=>hairPose(u,t,eyeTime-u),hairMode.value==='air',p.fineHair)
  }
  p.regulate=$('#regulateSkin').checked
  p.limitStretch=$('#limitStretch').checked
@@ -1578,7 +1586,7 @@ async function init(){
   $('#source').textContent='Live · bereit für Deinen Text'
   $('#motion').textContent='Figur wählen und Text eingeben'
   updateSubmit()
-  if(probeMode)setupProbes()
+  if(probeMode){setupProbes();$('#trackEyes').disabled=false}
   else words.focus()
  }
  if(studioMode&&new URLSearchParams(location.search).get('labor')==='1')$('#labToggle').click()
@@ -1980,6 +1988,9 @@ function eyePose(t){
 }
 
 const gazeTarget={x:0,y:0}
+const attention=createAttention()
+let stopTracking
+const tracking=()=>probeMode&&$('#trackEyes').getAttribute('aria-pressed')==='true'
 function trackPosition(face){
  // Frontkamera spiegeln. Iriszentren sind das Blickziel, nicht die
  // Blickrichtung der aufgenommenen Person.
@@ -1990,20 +2001,68 @@ function trackPosition(face){
 }
 function configureTracking(){
  const button=$('#trackEyes'),info=$('#gazeState')
+ if(probeMode){
+  $('#microphone').after($('#gazeControl'))
+  stopTracking=stop
+  button.disabled=true
+ }
  let session=null
  function stop(message='Kamera aus · Blick nach vorn.'){
   const current=session
   session=null
   if(current){
    clearTimeout(current.timer)
+   current.worker?.terminate()
+   current.cancelStart?.()
    for(const track of current.stream?.getTracks()||[])track.stop()
    current.video.srcObject=null
   }
+  attention.reset()
   gazeTarget.x=gazeTarget.y=0
   humanDraw?.portal?.stop()
   cameraState('off')
   info.textContent=message
+  info.classList.toggle('problem',probeMode&&message!=='Kamera aus · Blick nach vorn.')
+  info.onclick=()=>info.classList.remove('problem')
+  button.dispatchEvent(new Event('cameraoff'))
   if(media?.paused)paint()
+ }
+ function scan(current,worker){
+  const video=current.video
+  const fail=()=>{if(current===session)stop('Erkennung unterbrochen · Kamera aus.')}
+  async function next(){
+   if(current!==session)return
+   if(video.readyState<2||video.currentTime===current.stamp){
+    if(performance.now()-current.updated>2400)return fail()
+    current.timer=setTimeout(next,80)
+    return
+   }
+   current.stamp=video.currentTime
+   current.updated=performance.now()
+   try{
+    const frame=await createImageBitmap(video)
+    if(current!==session)return frame.close()
+    current.timer=setTimeout(fail,2500)
+    worker.postMessage(frame,[frame])
+   }catch{fail()}
+  }
+  current.updated=performance.now()
+  worker.onerror=fail
+  worker.onmessage=({data})=>{
+   if(current!==session)return
+   clearTimeout(current.timer)
+   if(data==='fehler')return fail()
+   const point=data&&trackPosition({33:data[0],263:data[1]})
+   const now=performance.now()
+   attention.face(point,now)
+   const visible=!attention.absent(now)
+   const label=visible?'Blickkontakt · Bild bleibt lokal.':'Kamera an · Suche Gesicht …'
+   if(info.textContent!==label)info.textContent=label
+   button.classList.toggle('found',visible)
+   if(media?.paused&&!idleTimer&&!idleFrame)paint()
+   current.timer=setTimeout(next,Math.max(10,77-(now-current.updated)))
+  }
+  next()
  }
  function sample(current,tracker){
   if(current!==session)return
@@ -2028,6 +2087,7 @@ function configureTracking(){
  }
  function cameraState(state){
   const on=state==='on'
+  if(!on)button.classList.remove('found')
   pressed(button,on)
   button.setAttribute('aria-busy',String(state==='starting'))
   button.title=on?'Kamera ausschalten':state==='starting'?'Kamerastart abbrechen':'Kamera einschalten · lokale Blicksteuerung ohne Ton'
@@ -2040,12 +2100,15 @@ function configureTracking(){
   const video=document.createElement('video')
   video.muted=video.playsInline=true
   const current=session={video}
+  info.classList.remove('problem')
   cameraState('starting')
   info.textContent='Lokale Erkennung wird vorbereitet …'
   try{
    // Nur die lokale Installation verwenden, auch wenn der Videoimport
    // für ein anderes Video bereits ein Modell vom CDN geladen hat.
-   const {tracker}=await (localTracker??=openTracker(false,true).catch(e=>{localTracker=null;throw e}))
+   const worker=probeMode?await openEyeWorker(current):null
+   if(current!==session)return
+   const {tracker}=worker?{}:await (localTracker??=openTracker(false,true).catch(e=>{localTracker=null;throw e}))
    if(current!==session)return
    info.textContent='Warte auf Kamerafreigabe …'
    const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:480},height:{ideal:360}},audio:false})
@@ -2060,7 +2123,8 @@ function configureTracking(){
    if(current!==session)return
    cameraState('on')
    humanDraw?.portal?.center()
-   sample(current,tracker)
+   if(worker)scan(current,worker)
+   else sample(current,tracker)
   }catch(e){
    if(current!==session)return
    const errors={

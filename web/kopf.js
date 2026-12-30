@@ -1024,7 +1024,10 @@ async function createHead(canvas,overlay){
    }
    const throat=!isNora&&sy>687&&sy<865&&axM<131?
     bell((axM-58)/35,(sy-762)/56)*smooth((sy-687)/42)*smooth((865-sy)/48)*smooth((131-axM)/41):0
-   vertices.push({throat,u,v:sy,fv,torso,jaw,glide,mouth,brow,pads,strain:0,localY:v-574,side,mask,z,edge,auricle,left,s: x/w,t:(sy*k+oy)/h,oral})
+   // Im Porträt bleiben Mundnaht und Zahnflächen in derselben Ebene.
+   // Das Relief lässt Nase und Ohren unterschiedlich weit mitdrehen.
+   const relief=(z-156)*smooth((Math.hypot(ax/121,(sy-574)/62)-1)/.65)
+   vertices.push({relief,throat,u,v:sy,fv,torso,jaw,glide,mouth,brow,pads,strain:0,localY:v-574,side,mask,z,edge,auricle,left,s: x/w,t:(sy*k+oy)/h,oral})
   }
   function quad(i,n){indices.push(i,i+1,i+n,i+1,i+n+1,i+n)}
   ys.forEach((y,j)=>xs.forEach((x,i)=>{
@@ -1366,8 +1369,9 @@ async function createHead(canvas,overlay){
    }else v.rigX=v.rigY=0
    v.neckFreedom=1
    if(!depth){
-    const x=localX+ca*v.tx-sa*v.ty
-    const y=localY+sa*v.tx+ca*v.ty
+    const dz=p.parallax?(v.relief||0)*.62:0
+    const x=localX+ca*v.tx-sa*v.ty+(dz?dz*p.parallax.yaw:0)
+    const y=localY+sa*v.tx+ca*v.ty+(dz?dz*p.parallax.pitch:0)
     v.x=(v.tx+v.mask*(x-v.tx))*k+ox
     v.y=(v.ty+v.mask*(y-v.ty))*k+oy
     v.depth=0
