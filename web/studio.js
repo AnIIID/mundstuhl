@@ -739,6 +739,47 @@ function jawV2(source,t){
  return from+(to-from)*ease((t-a.at)/(b.at-a.at))
 }
 let artMode='druck'
+// Ein CTC-Zeichen bezeichnet nur einen Zeitpunkt. Wenn der Vokal danach
+// weiterklingt, muss der Mund die Form bis zum Ausklang halten. Das gilt
+// auch in einer laufenden, noch nicht vollständig vermessenen Antwort.
+function sustainVowel(section,local,p,t){
+ if(!media.vowelAt||!section.marks.length)return
+ const phones=articulation.track(section.marks).phones
+ const smooth=x=>clamp(x)**2*(3-2*clamp(x))
+ for(let i=0;i<phones.length;i++){
+  const ph=phones[i]
+  if(!'AEIOU'.includes(ph.code)||!ph.ipa||'əɐj'.includes(ph.ipa))continue
+  const prev=phones[i-1],next=phones[i+1]
+  const left=prev?.at??0,right=next?.at??Infinity
+  if(local<left||local>right)continue
+  // Bei einem verspäteten ersten Vokal (z.B. „Duuu“) ist der Einsatz
+  // früher als der Anker. Nur eine durchgehende Stimme darf ihn vorziehen.
+  const early=ph.at-left>.21&&prev?.code==='T'
+  if(right-ph.at<.21&&!early)continue
+  const anchor=section.start+ph.time
+  // Ein langes Intervall kann auch nur die Pause nach einem kurzen A
+  // sein. Erst verlängern, wenn der Ton das normale Ziel überdauert.
+  if(!early&&prev?.ipa!==ph.ipa&&media.vowelAt(anchor+.135,anchor)<.46)continue
+  const attack=early?left+.04:ph.at-.015
+  const fadeIn=prev?.ipa===ph.ipa?1:smooth((local-attack)/.075)
+  const fadeOut=next?.ipa===ph.ipa?1:smooth((right-local-.04)/.085)
+  if(!fadeIn||!fadeOut)continue
+  const strength=media.vowelAt(t,anchor)
+  const end=section.duration??Infinity
+  const w=fadeIn*fadeOut*smooth(strength/.68)*smooth((end-local)/.075)
+  if(!w)continue
+  const [height,width,curl]=lautRig.profile(ph.code)
+  const force=.68+.32*strength
+  const gap=Math.min(13,height*.215)*force
+  const extra=Math.max(0,gap-p.gap)*w
+  p.gap+=extra
+  p.flank+=extra
+  p.angle+=extra*.008
+  p.round=Math.max(p.round,curl/100*w*(.85+.15*strength))
+  p.width+=((width-98)*.68-p.width)*w
+  return
+ }
+}
 function driveLips(section,local,p,t){
  let gain=media.speechGain(t)
  if(section&&section.timing!=='letters'&&artMode!=='alt'){
@@ -748,6 +789,7 @@ function driveLips(section,local,p,t){
   if(elastic&&contact&&section.marks.length){
    articulation.elastic(section,local,p,learner.enabled(active)?learner.model:null,
     !skinV2Active&&$('#softTissue').checked,artMode==='druck')
+   sustainVowel(section,local,p,t)
    // Der Pegel kann beim ersten hörbaren Sample schlagartig steigen.
    // Über 96 ms mitteln. Das Lautziel steuert den Verschluss selbst.
    for(let i=1;i<=6;i++)gain+=media.speechGain(t-i*.008)+media.speechGain(t+i*.008)

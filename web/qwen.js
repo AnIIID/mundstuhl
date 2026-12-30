@@ -50,12 +50,23 @@ function prepareQwen(){
 function breathTrack(){
  const levels=[.68],flows=[0],envelope=[0]
  let energy=0,dt=0,quiet=0,level=levels[0],flow=0
+ // 10-ms-Fenster für gehaltene Vokale. Eine Pause oder Rauschen
+ // trennt die Stimme vom folgenden Atemzug, auch über Blockgrenzen.
+ const voice=[0],breaks=[0]
+ let previous=0,crossings=0,silent=0
  function append(data,hz){
   for(const sample of data){
+   if((sample<0)!==(previous<0))crossings++
+   previous=sample
    energy+=sample*sample/hz
    dt+=1/hz
    if(dt<.01-1e-8)continue
    const sound=energy/dt>.0035**2
+   const voiced=energy/dt>.008**2&&crossings>0&&crossings<34
+   silent=voiced?0:silent+1
+   breaks.push(breaks.at(-1)+Number(silent===4))
+   voice.push(voiced?clamp(Math.log(Math.sqrt(energy/dt)/.008)/3.4):0)
+   crossings=0
    // Gedämpfter Pegel für hörbaren Vorlauf ohne zugeordnetes Wort.
    const amplitude=clamp((Math.sqrt(energy/dt)-.005)/.056)
    envelope.push(envelope.at(-1)*.86+amplitude*.14)
@@ -77,7 +88,20 @@ function breathTrack(){
   const value=a=>a[i]+(a[j]-a[i])*(u-i)
   return {level:value(levels),amplitude:value(envelope),air:Math.min(1,value(flows))}
  }
- return {append,at}
+ function vowel(t,anchor){
+  const i=Math.floor(t*100),j=Math.round(anchor*100)
+  if(i<0||i>=voice.length||j<0||j>=voice.length||breaks[i]!==breaks[j])return 0
+  let sum=0,weight=0
+  for(let k=-5;k<=11;k++){
+   const v=voice[i+k]
+   if(v==null)continue
+   const w=Math.max(0,8-Math.abs(k-2.5-(t*100-i)))
+   weight+=w
+   if(v>0&&breaks[i+k]===breaks[j])sum+=w*(.55+.45*v)
+  }
+  return sum/weight
+ }
+ return {append,at,vowel}
 }
 // Die Audiouhr steht bei einem leeren Puffer still. Alle Blöcke bleiben für
 // Spulen und Stimmenvergleiche verfügbar, ohne nochmals die GPU zu benutzen.
@@ -129,6 +153,7 @@ function pcmPlayer(ctx,estimate,conversation=false){
    return Math.min(1,Math.sqrt(power/Math.max(1,n))/.003)
   },
   breathAt:lungs.at,
+  vowelAt:lungs.vowel,
   get bufferedTime(){return length},
   get speechEnd(){return lastSound},
   get completed(){return complete},
