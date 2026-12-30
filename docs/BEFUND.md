@@ -632,3 +632,44 @@ Bei allen drei Modellen blieben Jule, Freitag und Lübeck erhalten. Bei der Fang
 Je ein erfolgreicher Durchlauf pro Modell nach der Korrektur. Alle erinnerten sich an Martin und reagierten auf den Einwurf. Die Spracherkennung lieferte leicht abweichende Formulierungen für den Erzählwunsch. Nemotron wiederholte bei der Namensfrage Teile der eigenen Vorstellung. 4B machte aus der Wüste einen Schreibtisch, 8B blieb bei einer kurzen Bemerkung. Die letzten neun Antworten hatten keine Lücken zwischen den geplanten Audioblöcken. Einzelmessungen im Browser erlauben keine Zusage für schwankende Netze oder andere Stimmen.
 
 Für Rollenproben mit Erinnerungsfragen zunächst Nemotron testen, für schnelle lokale Wechsel Qwen3 4B. Keine Standardauswahl oder Zustimmung geändert. Die simulierten HTTP- und Browserprüfungen decken beide Limitmeldungen, das Verwerfen vorläufiger Texte, den Schutz der Zugangsdaten und den lokalen Ersatz ab.
+
+## 30.12.2026 · Antwortpause im Freisprechen
+
+Der Gesprächsbildschirm zeigt die Figur, das Mikrofon und die Taste für den Eingang. Modell, Transkript und Rechenfortschritt bleiben im Hintergrund. Bei stummem Eingang öffnet sich die Gerätewahl. Ein Einwurf während der Wiedergabe bricht die Antwort ab. Die Tonaufnahme des Mikrofons läuft während der Ausgabe weiter.
+
+Die erste lokale Zwischenfassung kommt nach 23 als Sprache eingestuften Blöcken zu 32 ms. Das lokale Modell darf beim Zuhören rechnen. Nach zwei stillen Blöcken laufen Transkription und Smart Turn parallel. Erst bei bestätigtem Sprecherwechsel wird die Antwort hörbar. Bei hoher Sicherheit sind dafür neun stille Blöcke nötig (288 ms), bei bestimmten vollständigen W-Fragen mit Fragezeichen 16 (512 ms), sonst 39 (1.248 ms). Das sind Untergrenzen ab erkannter Stille. Der letzte Vokal und das Ende der Spracherkennung stimmen zeitlich nicht immer überein.
+
+### Einstellungen unter Gesprächscharakter
+
+- Bei kurzen Pausen früher anfragen ist eine gesonderte Freigabe. Höchstens eine vorläufige Online-Anfrage je Beitrag ab drei Wörtern bei wahrscheinlichem Ende. Ohne Freigabe geht erst der bestätigte Text an OpenRouter. Bereits gesendete Zwischenfassungen kann ein Abbruch beim Anbieter nicht zurückholen.
+- Bei Wartezeit lokal antworten lässt Qwen3 4B mit derselben Rolle und Historie parallel rechnen. Nach einer Sekunde darf ein fertiger lokaler Satz übernehmen, solange noch kein vollständiger Online-Satz vorliegt. Eine begonnene Modellantwort behält ihre Quelle. Die Rollenprobe ist davon ausgenommen.
+- Bei langsamer Stimme auf Thorsten wechseln gilt für die Qwen-Stimme. Nur vor dem ersten Ton und nach 1,2 s ab Freigabe zur Sprachausgabe übernimmt Piper dieselben Sätze. Bis zum Beenden oder Wechsel des Mikrofons bleibt die Ersatzstimme im Gespräch. Die Stimmwahl für Sprechproben bleibt erhalten.
+- Alle drei Optionen starten ausgeschaltet. Die ersten beiden erscheinen nach der Online-Freigabe, die dritte bei Qwen-Stimmen.
+
+### Vergleich mit virtuellem Mikrofon
+
+Messung in Millisekunden vom letzten Testsignal bis zum ersten Pegel am Browserausgang vor der Stummschaltung. Drei verschiedene Aufgaben. Die dritte Spalte mit Messwerten bezeichnet den Beginn des festen Zwischenrufs beim Dazwischenreden. Die inhaltliche Antwort folgt danach. TinyASR, identische Testtexte, neu synthetisierte Teststimme rechts, unterschiedliche Last und Modellantworten. Einzelmessungen ohne Mikrofon, Raumakustik oder physische Ausgabelatenz.
+
+| Variante | Vorstellung | Namensfrage | Konter |
+| --- | ---: | ---: | ---: |
+| Vorher, Qwen3 4B und Thorsten | 1327 | 1319 | 1601 |
+| Qwen3 4B und Thorsten, erster Versuch | 730 | 1037 | 613 |
+| Qwen3 4B und Thorsten, mit Frageprüfung | 1141 | 727 | 721 |
+| Aiden mit Qwen3 4B vor der Frageprüfung | 1375 | 1461 | 3112 |
+| Aiden bei hoher GPU-Last ohne Ersatz | 11854 | 12514 | über 30000 (Abbruch) |
+| Aiden mit Ersatz erlaubt | 2469 | 1608 | 2838 |
+| Nemotron und Thorsten, frühe Anfrage und lokaler Ersatz vor Frageprüfung | 2647 | 1293 | 1677 |
+| Nemotron gewählt, drei lokale Ersatzantworten | 1255 | 1482 | 1346 |
+| Letzter lokaler Durchlauf, Qwen3 4B und Thorsten | 798 | 1019 | 571 |
+
+Im letzten lokalen Durchlauf startete die richtige Modellanfrage für die Vorstellung 44 ms vor dem Ende des Eingangstons, die Synthese 479 ms danach. Die Namensfrage startete nach 12 ms, die Synthese nach 650 ms. „Marc“ wurde vor der Wiedergabe zu „Martin“ korrigiert. Die drei Antworten hatten keine Lücken im Web-Audio-Zeitplan. Die erfundenen Geschichten von 4B blieben teils unlogisch.
+
+Nemotron beantwortete in der ersten gemischten Reihe die Namensfrage. Bei beiden anderen übernahm 4B. Im letzten Online-Test übernahm dreimal 4B. Die separate Gratisanfrage an Nemotron ergab bei der Nachprüfung HTTP 404. Beim ersten Online-Versuch mit frühem Konter gab es eine Lücke von 1187 ms. Deshalb darf nur lokales Piper mit lokalem Antwortmodell den Konter während des noch eintreffenden ersten Satzes beginnen. Mit Online-Modell oder Qwen-Stimme wartet der Konter weiterhin auf diesen Satz.
+
+Bei hoher Auslastung meldete die RTX 3060 während der Aiden-Probe 100 Prozent. Gleichzeitig liefen weitere GPU-Prozesse. Die Auslastung lässt sich keinem einzelnen Prozess zuordnen. In der Probe mit freigegebener Ersatzstimme übernahm Thorsten die Vorstellung. Nach dem Wechsel des Mikrofoneingangs sprach Aiden die zweite Antwort. Beim Konter übernahm wieder Thorsten. Keine gemessenen Lücken. Bei einem früheren Versuch war die kurze Antwort schon vorbei, als der Testeinwurf fertig synthetisiert war. Der Test bereitet den Einwurf jetzt vor der Frage vor.
+
+### Gegenprüfungen
+
+- `D:\Projekte\mundstuhl\tests\freisprechen.mjs` mit MUNDSTUHL_URL auf dem Studio und MUNDSTUHL_DIALOG gleich piper oder qwen:aiden. Bei kostenloser MUNDSTUHL_TESTMODELL-Kennung gehen synthetische Dialoge an OpenRouter. MUNDSTUHL_FRUEH, MUNDSTUHL_SCHNELL und MUNDSTUHL_ERSATZ jeweils explizit auf 1 setzen, um die Optionen zu prüfen.
+- `D:\Projekte\mundstuhl\tests\redefluss.mjs` mit MUNDSTUHL_LANGSAM=1 simuliert 15 verzögerte Pakete. Die Prüfung wartet auf den Abschluss des Vorwärmens. Ohne Ersatz begann die Darstellung nach 4039 ms bei Paket 15. Mit MUNDSTUHL_ERSATZ=1 begann sie nach 1392 ms bei Paket 4. Drei Sätze in gleicher Reihenfolge, in beiden Fällen keine Tonlücke. Gemessen ab Freigabe mit Testtext, ohne Spracherkennung und Antwortmodell.
+- `D:\Projekte\mundstuhl\tests\antwortmodell.mjs` simuliert Korrektur, Abbruch, Übernahme, Online-Vorrang und Widerruf. Drei Python-Tests in `D:\Projekte\mundstuhl\tests\antwortpause.py` prüfen parallele Auswertung und Pausen. Vier HTTP-Tests in `D:\Projekte\mundstuhl\tests\antwortmodell.py` prüfen auch den Abbruch durch den Browser.

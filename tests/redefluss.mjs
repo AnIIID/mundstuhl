@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 const voice=process.env.MUNDSTUHL_DIALOG||'qwen:aiden'
 const delayed=process.env.MUNDSTUHL_LANGSAM==='1'
+const rescue=delayed&&process.env.MUNDSTUHL_ERSATZ==='1'
 const base=process.env.MUNDSTUHL_URL||'http://127.0.0.1:8766/'
 export default async ({cdp,goto,eval:ev,sleep})=>{
  await cdp('Page.addScriptToEvaluateOnNewDocument',{source:`
@@ -46,6 +47,8 @@ export default async ({cdp,goto,eval:ev,sleep})=>{
  await wait('!$("#microphone").disabled')
  await ev(`
  if(${delayed}){
+  if(document.querySelector('#rescueRow').hidden)throw Error('Ersatzstimme fehlt')
+  document.querySelector('#rescueVoice').checked=${rescue}
   // Fünf echte PCM-Pakete je Satz, aber langsamer als die Audiouhr.
   // Nur im isolierten Tab den GPU-Dienst ersetzen.
   $('#wordSync').checked=false
@@ -75,6 +78,7 @@ export default async ({cdp,goto,eval:ev,sleep})=>{
  undefined`)
  await cdp('Runtime.evaluate',{expression:"$('#microphone').click()",userGesture:true})
  await wait('$("#microphone").dataset.state==="ready"')
+ if(delayed)await wait('!warming')
  await sleep(2400)
  await ev("window.begin=performance.now();ws.msg('start');ws.msg('draft','Erzähl mal.');ws.msg('end')")
  await wait('starts.length&&media.ended&&$("#microphone").dataset.state==="ready"')
@@ -89,7 +93,12 @@ export default async ({cdp,goto,eval:ev,sleep})=>{
    firstMs:Math.round(frames[i][0]-begin),startAngle:max(1,diff.slice(0,4)),startBreath:max(2,diff.slice(0,4)),
    maxAngle:max(1),frameMs:max(0),over50:diff.filter(d=>d[0]>50).length,frames:diff.length,errors}
  })()`)
- if(delayed)assert.equal(result.atStart,15)
+ if(rescue){
+  assert.equal(result.voice,'Piper · Thorsten')
+  assert.ok(result.atStart>0&&result.atStart<15,JSON.stringify(result))
+  assert.equal(await ev('active.text'),'Klar, Glatthaut. Im Bunker hatte ich eine zahme Ratte. Die hat mir die Miete erhöht.')
+  assert.equal(await ev('voiceSelect.value'),voice)
+ }else if(delayed)assert.equal(result.atStart,15)
  if(voice==='piper'){
   // Gleicher Sprachausgang, kontrollierte Sprechgrenzen statt Modellzufall.
   const checks=await ev(`(()=>{
