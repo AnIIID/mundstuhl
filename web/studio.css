@@ -616,6 +616,8 @@ header button{white-space:nowrap}
 @media(max-width:700px){.probes header #gazeControl{top:calc(50% - 19px)}}
 #chatPanel p{margin:8px 0 16px;color:#d9dedb}
 #chatPanel label{font-weight:600}
+#chatPanel #chatLimit{margin-bottom:16px}
+#chatPanel #chatFace{width:16px;height:16px;vertical-align:middle;accent-color:var(--lime)}
 #chatPanel select,#chatStart{display:block;width:100%;margin-top:5px;background:#2c332e;padding:10px;border-radius:8px}
 #chatPanel small{display:block;font-size:13px;margin-top:8px}
 #chatPanel #chatOnline{color:#ffd49c}

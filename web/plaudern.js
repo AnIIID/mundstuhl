@@ -36,8 +36,10 @@ const chatIntervals={slow:[60,120],normal:[30,55],often:[12,22]}
 function newCompanion(rate,random=Math.random){
  let visible=false,gone=0,next=Infinity,back=false,ever=false
  let quietUntil=0,unanswered=0,count=0,irritated=0,warm=0
- const [min,max]=chatIntervals[rate]||chatIntervals.normal
- const wait=now=>quietUntil=now+1000*(min+(max-min)*random())
+ const wait=now=>{
+  const [min,max]=chatIntervals[rate]||chatIntervals.normal
+  quietUntil=now+1000*(min+(max-min)*random())
+ }
  const attitudes=['interessiert','spöttisch','fröhlich','misstrauisch']
  const start=Math.floor(random()*attitudes.length)
  function moodAt(now){
@@ -46,6 +48,10 @@ function newCompanion(rate,random=Math.random){
   return attitudes[(start+count)%attitudes.length]
  }
  return {
+  setRate(value,now){
+   rate=value
+   if(quietUntil)wait(now)
+  },
   // Der Timer zählt erst ab dem Ende des Tons. Kein Nachholen während
   // einer Frage, eines Modellaufrufs oder kurzer Erkennungsaussetzer.
   poll(now,present,absent,idle){
@@ -61,7 +67,7 @@ function newCompanion(rate,random=Math.random){
     if(!ever||back)next=now+1300
     ever=true
    }
-   if(now<next||now<quietUntil||unanswered>=3)return null
+   if(now<next||now<quietUntil||(rate!=='often'&&unanswered>=3))return null
    const kind=back?'return':count===0&&!quietUntil?'hello':'pause'
    const topic=count%3
    const cue={kind,topic,mood:moodAt(now)}

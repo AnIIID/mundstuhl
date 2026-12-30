@@ -756,18 +756,34 @@ function setupConversation(){
  settings.onclick=()=>showInputs(picker.hidden)
  let call=null,hide
  const camera=$('#trackEyes'),initiative=$('#initiative'),panel=$('#chatPanel')
- const action=$('#chatStart'),rate=$('#chatRate')
+ const action=$('#chatStart'),rate=$('#chatRate'),face=$('#chatFace')
+ const savedRate=readLocal('chatRate','normal')
+ if(Object.hasOwn(chatIntervals,savedRate))rate.value=savedRate
  initiative.hidden=initiative.disabled=false
  function updatePanel(){
   const enabled=!!call?.companion
   pressed(initiative,enabled)
-  rate.disabled=enabled
+  face.disabled=enabled
+  const startCamera=face.checked&&!tracking()
   action.textContent=enabled?'Nur noch auf mich antworten':call?
-   tracking()?'Plaudern einschalten':'Kamera und Plaudern einschalten':
-   tracking()?'Mikro und Plaudern starten':'Kamera & Mikro starten'
+   startCamera?'Kamera und Plaudern einschalten':'Plaudern einschalten':
+   startCamera?'Kamera & Mikro starten':'Mikro und Plaudern starten'
+  $('#chatLimit').textContent=rate.value==='often'?
+   'Redet auch nach drei Beiträgen weiter, bis Du stoppst.':'Wartet nach drei eigenen Beiträgen auf Dich.'
+  $('#chatPresence').textContent=face.checked?
+   'Die Kamera bleibt lokal. Ohne Gesicht pausiert die Figur.':'Ein Kamerabild ist zum Plaudern nicht nötig.'
   $('#chatOnline').hidden=!(call?.remote??dialogSelection().endsWith(':free'))
  }
- panel.addEventListener('beforetoggle',updatePanel)
+ panel.addEventListener('beforetoggle',e=>{
+  if(e.newState==='open'&&!call?.companion)face.checked=tracking()
+  updatePanel()
+ })
+ face.onchange=updatePanel
+ rate.onchange=()=>{
+  saveLocal('chatRate',rate.value)
+  call?.companion?.setRate(rate.value,performance.now())
+  updatePanel()
+ }
  function stopChat(){
   if(!call?.companion)return
   call.companion=null
@@ -776,14 +792,16 @@ function setupConversation(){
   updatePanel()
  }
  camera.addEventListener('cameraoff',()=>{
+  if(!call?.companion?.needsFace)return
   if(call?.companion&&call.openedForChat&&!call.cameraReady)exit('',true)
   else stopChat()
  })
  function startChat(session){
   session.companion=attention.companion=newCompanion(rate.value)
+  session.companion.needsFace=face.checked
   session.cameraReady=tracking()
   updatePanel()
-  if(!tracking()&&camera.getAttribute('aria-busy')!=='true')camera.click()
+  if(face.checked&&!tracking()&&camera.getAttribute('aria-busy')!=='true')camera.click()
  }
  action.onclick=()=>{
   panel.hidePopover()
@@ -792,17 +810,20 @@ function setupConversation(){
   else enter(undefined,[],true)
  }
  function chatTick(session){
-  if(call!==session||!session.companion||!tracking())return
-  session.cameraReady=true
+  if(call!==session||!session.companion)return
+  const {needsFace}=session.companion
+  if(needsFace&&!tracking())return
+  session.cameraReady=tracking()
   const now=performance.now()
-  if(session.turn?.cue&&attention.absent(now)){
+  const absent=needsFace&&attention.absent(now)
+  if(session.turn?.cue&&absent){
    // Auch das Verschwinden während der eigenen Pointe zählt als Weggehen.
    if(!session.turn.playing||media.currentTime<.5)session.thread=null
    interrupt()
    state('ready')
   }
   const idle=session.ready&&!session.turn&&mic.dataset.state==='ready'&&!document.hidden
-  const cue=session.companion.poll(now,attention.present(now),attention.absent(now),idle)
+  const cue=session.companion.poll(now,!needsFace||attention.present(now),absent,idle)
   if(!cue)return
   state('thinking')
   answer(session,'',false,cue)

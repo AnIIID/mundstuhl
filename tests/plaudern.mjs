@@ -34,8 +34,10 @@ export default async ({cdp,goto,eval:ev,sleep,click,screenshot})=>{
    return start.apply(this,args)
   }
   navigator.mediaDevices.enumerateDevices=async()=>[]
+  window.videoRequests=0
   navigator.mediaDevices.getUserMedia=async opt=>{
    if(opt.video){
+    videoRequests++
     if(window.deny)throw new DOMException('Test','NotAllowedError')
     return window.videoStream=fixture.captureStream(15)
    }
@@ -76,8 +78,10 @@ export default async ({cdp,goto,eval:ev,sleep,click,screenshot})=>{
   await ev('$("#chatPanel").hidePopover()')
  }
  await cdp('Emulation.clearDeviceMetricsOverride')
- await ev("fixtureX=900; $('#chatRate').value='often';void 0")
+ await ev("fixtureX=900")
  await options()
+ await ev("$('#chatRate').value='often';$('#chatRate').dispatchEvent(new Event('change'))")
+ await click('#chatFace')
  await click('#chatStart')
  const ready='$("#microphone").dataset.state==="ready"'
  const talking='$("#microphone").dataset.state==="talking"'
@@ -108,9 +112,27 @@ export default async ({cdp,goto,eval:ev,sleep,click,screenshot})=>{
  await until(released)
  await ev('window.deny=true')
  await options()
+ await click('#chatFace')
  await click('#chatStart')
  await until('$("#gazeState").textContent.includes("blockiert")&&!document.body.classList.contains("inCall")')
  await until(released)
+ const cameras=await ev('videoRequests')
+ await options()
+ assert.equal(await ev('$("#chatFace").checked'),false)
+ await click('#chatStart')
+ await until(talking,45)
+ const alone=await ev('active.text')
+ await until(ready)
+ const start=Date.now()
+ await until(talking,30)
+ const wait=Date.now()-start
+ assert.ok(wait>11500&&wait<27000,String(wait))
+ assert.ok(await ev('rostAfterthought.includes(active.text)'))
+ await ev('ask("Sei still.")')
+ await until(ready+'&&$("#initiative").getAttribute("aria-pressed")==="false"',12)
+ assert.equal(await ev('videoRequests'),cameras)
+ await ev('document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}))')
+ await until(released)
  assert.deepEqual(await ev('errors'),[])
- return {first,second,input,reply,tracksReleased:true}
+ return {first,second,input,reply,alone,wait,tracksReleased:true}
 }
