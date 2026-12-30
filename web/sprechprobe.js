@@ -590,19 +590,14 @@ async function* dialogueLines(history,input,signal,cut,report=()=>{},model=dialo
  const remaining=limit-Number(!!retort)
  const lengthHint=limit===1?'Antworte knapp in einem einzigen Satz mit höchstens zehn Wörtern.':limit===2?'Antworte in ein bis zwei Sätzen.':
   limit===4?'Erzähle beim Plaudern drei oder vier kurze Sätze.':'Hol bei offenen Fragen aus. Erzähle in vier bis sechs Sätzen mit konkreten Details.'
- const prompt=role+' Du sprichst direkt mit deinem Gegenüber auf Deutsch. Antworte konkret auf das Gesagte. '+
-  lengthHint+' Bleib in deiner Rolle. Zeige deinen Charakter durch deine Wortwahl und deine Entscheidungen. '+
-  'Gib eine plausible, in sich stimmige Antwort. Benutze Gegenstände so, wie sie funktionieren. Humor nur, wenn er passt. '+
-  'Geh auf die letzte Frage ein, auch wenn sie an frühere Details anknüpft. Stell dich nur auf Nachfrage vor. '+
-  'Gib ein JSON-Array mit höchstens '+remaining+' Einträgen zurück, ein Objekt pro Satz. Beginne mit einem kurzen Satz. '+
-  'Bei einfachen Fragen genügt ein kurzer Satz. Bei einer Bitte um Ruhe sag nur kurz okay. '+
-  'Erfinde keine Motive meines Gegenübers und wechsle das Thema nicht. '+
-  (retort?'Du wurdest unterbrochen und hast dich schon beschwert. Geh jetzt direkt auf den Einwurf ein. ':'')+
-  'In "satz" steht ausschließlich dein gesprochener deutscher Satz, ohne Markdown oder Regieanweisung.'
- const properties={}
+ const prompt=role+' Du antwortest deinem Gesprächspartner direkt auf Deutsch. '+lengthHint+
+  ' Geh auf seine Frage ein. Bleib bei den Fakten aus dem Gespräch. Bei einfachen Fragen genügt ein Satz.'+
+  (retort?' Du hast dich schon über die Unterbrechung beschwert. Geh jetzt auf den Einwurf ein.':'')
+ const properties={satz:{type:'string'}}
  if(acting)properties.mimik={type:'string',enum:['ruhig',...Object.values(actingProfiles).map(p=>p.name.toLowerCase())]}
- properties.satz={type:'string'}
  const format={type:'array',minItems:1,maxItems:remaining,items:{type:'object',properties,required:Object.keys(properties),additionalProperties:false}}
+ const instruction=' Pro Eintrag ein kurzer gesprochener Satz in "satz", ohne Regieanweisungen oder Markdown.'+
+  (acting?' Der passende Gesichtsausdruck steht in "mimik".':'')
  const example=(...lines)=>JSON.stringify(lines.map(([satz,mimik='ruhig'])=>({satz,...(acting?{mimik}:{})})))
  const messages=[{role:'system',content:prompt},
   ...(rost?[
@@ -612,14 +607,6 @@ async function* dialogueLines(history,input,signal,cut,report=()=>{},model=dialo
     {role:'user',content:'Was machst du da draußen?'},
     {role:'assistant',content:example(['Ich flicke Wasserfilter.','ruhig'],
      ['Den Rost lass ich drin, sonst schmeckt das Wasser so nach nichts.','spöttisch'])}])
-  ]:role===defaultRoles[avatarIndex]&&avatarIndex===3?[
-   {role:'user',content:'Kann ich dir irgendwie helfen?'},
-   {role:'assistant',content:example(['Halt mal die Lampe, genau da.','interessiert'],
-    ...(limit===1?[]:[['Meine dritte Hand ist noch im Antrag.','spöttisch']]))}
-  ]:role===defaultRoles[avatarIndex]&&avatarIndex===4?[
-   {role:'user',content:'Hört dir um die Uhrzeit überhaupt jemand zu?'},
-   {role:'assistant',content:example(['Jo, der Hein auf seiner Fähre.','fröhlich'],
-    ...(limit===1?[]:[['Der ruft immer an, wenn ich die falsche Tide durchsage.','spöttisch']]))}
   ]:[]),
   ...history.map(m=>m.role==='assistant'?{role:m.role,content:example([m.content])}:m)]
  if(cut){
@@ -632,8 +619,8 @@ async function* dialogueLines(history,input,signal,cut,report=()=>{},model=dialo
   const moods=acting?' Wähle pro Satz eine "mimik" aus '+properties.mimik.enum.join(', ')+'.':''
   const wrap=array=>'{"saetze":'+array+'}'
   const cloud=messages.map((m,i)=>{
-   if(!i)return {role:'system',content:prompt.replace('Gib ein JSON-Array','Gib unter "saetze" ein JSON-Array')+
-    moods+' Ausgabe als JSON-Objekt wie '+wrap(example(['Dein Satz.']))}
+   if(!i)return {role:'system',content:prompt+instruction+
+    moods+' Ausgabe als JSON-Objekt mit maximal '+remaining+' Einträgen unter "saetze", etwa '+wrap(example(['Dein Satz.']))}
    return m.role==='assistant'?{role:m.role,content:wrap(m.content)}:m
   })
   const deadline=new AbortController()
@@ -658,8 +645,7 @@ async function* dialogueLines(history,input,signal,cut,report=()=>{},model=dialo
    report('Qwen3 4B · lokal · '+why)
   }finally{clearTimeout(timer)}
  }else report(modelLabel(model))
- messages[0].content+=' /no_think'
- messages.at(-1).content+=' /no_think'
+ messages[0].content+=' Gib ein JSON-Array zurück.'+instruction
  const response=await localDialog(messages,signal,format,remote?'qwen3:4b':model)
  yield* readDialogue(response,remaining,line,false)
 }

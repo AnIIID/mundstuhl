@@ -580,3 +580,20 @@ Im Browser bestanden der Menüwechsel und die Wiedergabe beider neuen Figuren. B
 Der Gesprächscharakter gilt für den Mikrofonmodus. Die vier Satzgrenzen sind 1, 2, 4 und 6. Qwen kann kürzer antworten. Die Vorgabe für einzelne Satzlängen ist weich. Der Browser speichert Rolle und Länge pro Figur lokal. Eigene Rollen ersetzen bei Rost auch die fest hinterlegten Geschichten, Beispiele und Konter. Ein leeres Feld verwendet die Standardrolle. Der Sprechtext, die akustische Stimme und die Mimik bleiben separat einstellbar.
 
 `D:\Projekte\mundstuhl\tests\gespraechscharakter.mjs` prüft die an Qwen3 4B übergebene Rolle und Satzgrenze, echte Antworten, Neuladen, Figurenwechsel, Zurücksetzen und 320 bis 1.344 px Breite. Die Testmechanikerin antwortete auf dieselbe Bitte in der knappen Einstellung mit einem Satz, in der erzählerischen in zwei Läufen mit sechs bzw. vier. Der Prompt steuert die Rolle, garantiert aber weder Grammatik noch eine schlüssige Erzählung. Der separate Freisprechtest mit virtuellem Mikrofon und Thorsten bestand einschließlich Namensrückfrage und Unterbrechung.
+
+## Antwortmodelle und Rollentreue am 30.12.2026
+
+Der [OpenRouter-Katalog](https://openrouter.ai/api/v1/models) und die jeweiligen Endpunkte führten `google/gemma-4-31b-it:free` und `google/gemma-4-26b-a4b-it:free` mit Preis null für Eingabe und Ausgabe und mit JSON-Modus. Feste Modelle erleichtern den Vergleich derselben Rolle. [OpenRouter Free](https://openrouter.ai/openrouter/free) kann je Anfrage ein anderes Modell wählen. Im Test stand kein API-Schlüssel zur Verfügung. Latenz, Verfügbarkeit und Rollentreue der beiden Anbieterantworten bleiben offen.
+
+`D:\Projekte\mundstuhl\tests\antwortvergleich.mjs` vergleicht lokal denselben Stromausfall und eine Rückfrage zum Geschenk der Schwester. Das Testgespräch nennt Jule und eine rote Thermoskanne. Beide Modelle erinnerten sich bei beiden Figuren an den Namen. Bei der Ghul-Frau lag die Zeit bis zum ersten vollständigen Textsatz zur Stromfrage im letzten Durchlauf bei 1,07 s mit Qwen3 4B und 2,57 s mit Qwen3 8B. Einzelmessung, ohne Tonausgabe. Unterschiedliche Ladezustände und wechselnder Wortlaut erlauben keine allgemeine Rangfolge.
+
+| Fiete Funk | Antwort auf die Frage nach Namen und Verwendung des Geschenks |
+| --- | --- |
+| Qwen3 4B | Du bist Jule. Bei mir käme die Thermoskanne gut in die Kasse, um warmes Wasser für die Fischbrötchen zu haben. |
+| Qwen3 8B | Du heißt Jule. Mit der Thermoskanne würde ich bestimmt einen Kaffee für den Hafenmeister machen. |
+
+Beim Versuch mit zusätzlichen Beispieldialogen griff die Ghul-Frau einen Witz über ihre dritte Hand als vermeintliche Tatsache auf. Die Endfassung hält die Anweisung kurz und gibt bei eigenen Rollen keine fremden Beispieldialoge mit. Grammatik und logische Plausibilität bleiben auch bei 8B wechselhaft.
+
+`D:\Projekte\mundstuhl\tests\antwortmodell.py` prüft am lokalen HTTP-Server mit simuliertem Anbieter die Herkunft der Anfrage, Modellbeschränkung, Preisgrenzen, Schlüsseltrennung, Streamfilter und Fehlercodes. `D:\Projekte\mundstuhl\tests\antwortmodell.mjs` prüft im Browser mit simulierten Antworten die Freigabe, Fragmente, Abbruch, Gratislimit, ungültige Ausgabe und verspäteten Ausfall. Zwei vorläufige Fassungen mit Sprechfortsetzung lösten vor dem bestätigten Ende keine externe Anfrage aus. Danach ging genau eine Anfrage an das Testdouble. Ein bereits ausgegebener Satz wurde nach Streamabbruch nicht erneut begonnen.
+
+Der bestehende Charaktertest bestand mit eigener Rolle, Längenwahl und Figurenwechsel. Der Freisprechtest mit virtuellem Mikrofon, lokalem Qwen3 4B und Piper Thorsten bestand einschließlich Namensrückfrage, Zwischenruf und Gerätewechsel. Die drei ersten Töne kamen nach 3,545 s, 1,332 s und 0,943 s. Die letzte Antwort begann mit einem hinterlegten Zwischenruf. Keine gemessenen Lücken zwischen Audioblöcken.

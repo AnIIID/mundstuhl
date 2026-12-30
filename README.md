@@ -13,6 +13,16 @@ Mundstuhl verarbeitet das Mikrofon auf diesem Rechner. Die Spracheingabe läuft 
 
 Die Erkennung nutzt die Sopro-Umgebung aus `D:\Projekte\ACC Tauri\output\tts-hoertest\sopro`, die lokalen Modelle und zwei Hilfsmodule aus `D:\Projekte\Isacc\Isacc`. Über MUNDSTUHL_OHR_PY, LOTSE_ISACC_HOME und MUNDSTUHL_PARAKEET lassen sich Python-Programm, Isacc-Stamm und Modellordner einstellen. Smart Turn muss lokal im Hugging-Face-Cache liegen. Der Isacc-Server muss dafür nicht laufen.
 
+### Antwortmodell und Rollenprobe
+
+Im [Gesprächscharakter](http://127.0.0.1:8775/web/ghoul.html?live=1&sprechprobe=1&stelle=charakter) gibt es je Figur eine eigene Modellwahl. Das Studio bevorzugt Port 8775. Aufnahmen und Einstellungen anderer Ports bleiben dort erhalten. Die Rolle wirkt auf den Antworttext, die akustische Stimme bleibt separat wählbar.
+
+1. Mit **Antwort testen** eine Frage ohne Mikrofon und ohne Gesprächsverlauf ausprobieren. Die Anzeige nennt die Quelle und die Zeit bis zum ersten vollständigen Textsatz. Die Zeit für Sprache und Wiedergabe kommt im Gespräch dazu.
+2. Lokal stehen Qwen3 4B und optional Qwen3 8B zur Wahl. Ollama benötigt dafür das jeweilige Modell. Nur bei Rosts unveränderter Standardrolle mit 4B können bei offenen Erzählwünschen feste Geschichten greifen. Freche Zwischenrufe sind bei dieser Rolle auch mit anderen Modellen möglich.
+3. Für [Gemma 4 31B](https://openrouter.ai/google/gemma-4-31b-it:free) oder [Gemma 4 26B A4B](https://openrouter.ai/google/gemma-4-26b-a4b-it:free) einen [OpenRouter-Schlüssel](https://openrouter.ai/settings/keys) als Windows-Benutzervariable `OPENROUTER_API_KEY` hinterlegen. Das Studio liest ihn serverseitig. Nie in den Charakterprompt eintragen. Im laufenden Studio genügt eine erneute Modellwahl.
+4. Eine Gratisvariante wählen und **Für diese Figur an OpenRouter senden** aktivieren. Dann erhalten OpenRouter und der Modellanbieter Rolle und Regieformat, die aktuelle Frage und im Gespräch bis zu sechs abgeschlossene Runden sowie gegebenenfalls den bereits gehörten Teil einer unterbrochenen Antwort. Die Spracheingabe bleibt lokal. Beim Neuladen und beim Wechsel der Figur oder des Modells erlischt die Freigabe.
+5. Ohne Freigabe antwortet Qwen3 4B lokal. Auch bei fehlendem Schlüssel, ausgeschöpftem [Gratislimit](https://openrouter.ai/docs/api_reference/limits), ungültiger Ausgabe oder über acht Sekunden bis zum ersten Satz springt 4B ein. Nach einem bereits gelieferten Satz wird bei Ausfall keine zweite Antwort angefangen. Die [Datenverarbeitung](https://openrouter.ai/docs/guides/privacy/data-collection) unterscheidet sich je Anbieter.
+
 ### Lokale Spracherkennung
 
 Unter „Spracherkennung“ wählst du vor dem Gespräch TinyASR oder Parakeet. Der Browser speichert die Wahl. Eine feste Auswahl hat Vorrang vor der Dienstkonfiguration und wechselt bei Fehlern nicht automatisch. Bei „Automatisch“ gilt die Dienstkonfiguration. Beim ersten Mikrofonzugriff lädt der Sprachdienst standardmäßig TinyASR für Deutsch. Fehlen Bibliothek oder Modell, versucht er Parakeet. Mit MUNDSTUHL_ASR=tinyasr oder MUNDSTUHL_ASR=parakeet lässt sich die Auswahl vor dem Dienststart festlegen. Das Startprotokoll liegt unter `D:\Projekte\mundstuhl\_tools\freisprechen.log`.
