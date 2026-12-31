@@ -138,7 +138,23 @@ export default async ({cdp,goto,eval:ev,sleep,select,click,fill,screenshot})=>{
  await wait('!$("#microphone").disabled')
  assert.equal(await ev("$('#dialogModel').value"),'google/gemma-4-26b-a4b-it:free')
  assert.equal(await ev("$('#allowDialog').checked"),false)
+ // Auf älteren Text darf genau die freigegebene Figur mit diesem Modell zugreifen.
+ await ev(`openMemory('ghulfrau',true,true).record('Ich heiße Marlene.','Hallo!')
+  $('#allowDialog').click()
+  window.mode='ok';window.played=[]
+  speakQwen=async (...args)=>{await args.at(-1).release;played.push(args[0])}`)
+ for(const send of [false,true]){
+  if(send)await click('#shareMemory')
+  await ev('window.ear=null;played.length=0;cloud.length=0')
+  await cdp('Runtime.evaluate',{expression:"$('#microphone').click()",userGesture:true})
+  await wait("window.ear?.onmessage")
+  await ev("emit('ready');emit('start');emit('draft','Wie heiße ich?');emit('end')")
+  await wait('played.length')
+  assert.equal(await ev("JSON.stringify(cloud.at(-1)).includes('Marlene')"),send)
+  await click('#microphone')
+ }
  await click('#characterReset')
+ assert.ok(await ev("openMemory('ghulfrau',true,true).previous.length===1"))
  assert.ok(await ev("dialogSelection()==='qwen3:4b'&&$('#recallModel').hidden&&$('#chatRate').value==='normal'&&!$('#rescueVoice').checked"))
  return {good,permission:'Freigabe, Favorit, Figurenwechsel, Widerruf, Standard',confirmed:1,early:'Korrektur, Wiederverwendung und Widerruf geprüft'}
 }

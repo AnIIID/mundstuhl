@@ -5,7 +5,7 @@ Unter Windows öffnet `D:\Projekte\mundstuhl\Mundstuhl.cmd` die Sprechproben und
 ## Freisprechen
 
 1. Links die Figur wählen. Rechts Stimme, Mimik und Lippenbewegung einstellen. Der Ghul stellt sich als Rost vor.
-2. Oben auf das Mikrofon klicken, im Browser den Zugriff erlauben und bei „Bereit“ sprechen. Der Balken unter dem Gerätenamen zeigt den Eingangspegel. Der grüne Ring zeigt erkannte Sprache. Die Mitschrift erscheint kurz unter der Taste.
+2. Oben auf das Mikrofon klicken, im Browser den Zugriff erlauben und bei „Bereit“ sprechen. Der grüne Ring zeigt erkannte Sprache. Die Geräteauswahl neben dem Mikrofon zeigt den Eingangspegel.
 3. Bleibt der Balken beim Sprechen leer, rechts neben der Taste das gewünschte Mikrofon wählen. Der Browser merkt sich die Auswahl. Beim Wechsel bleiben abgeschlossene Gesprächsrunden erhalten. Den letzten angefangenen Satz bitte wiederholen.
 4. Du kannst jederzeit dazwischenreden. Mit einem weiteren Klick aufs Mikrofon, Esc oder einem Tabwechsel endet das Gespräch. Der Entwurf und die bisherige Probe bleiben erhalten.
 
@@ -13,14 +13,22 @@ Mundstuhl verarbeitet das Mikrofon auf diesem Rechner. Die Spracheingabe läuft 
 
 Die Erkennung nutzt die Sopro-Umgebung aus `D:\Projekte\ACC Tauri\output\tts-hoertest\sopro`, die lokalen Modelle und zwei Hilfsmodule aus `D:\Projekte\Isacc\Isacc`. Über MUNDSTUHL_OHR_PY, LOTSE_ISACC_HOME und MUNDSTUHL_PARAKEET lassen sich Python-Programm, Isacc-Stamm und Modellordner einstellen. Smart Turn muss lokal im Hugging-Face-Cache liegen. Der Isacc-Server muss dafür nicht laufen.
 
+### Erinnerungen und Plaudern
+
+Unter **Gesprächscharakter** ist das Langzeitgedächtnis zunächst eingeschaltet. Je Figur bleiben bis zu 80 kurze Textauszüge aus beendeten Beiträgen im lokalen Browserspeicher. Wer dieses Browserprofil verwendet, kann sie lesen. **Vergessen** löscht die Notizen der aktuellen Figur nach Bestätigung. Abschalten pausiert das Speichern und Abrufen. Das laufende Gespräch behält seine sechs Runden.
+
+Unter **Plaudern** legt **Beim Mikrofonstart mitplaudern** fest, ob ein Klick aufs Mikro gleich die Eigeninitiative aktiviert. Für durchgängige Beiträge **Quasselstrippe** wählen. Die Pause von 12 bis 22 Sekunden beginnt nach der Wiedergabe. Rechenzeit kommt hinzu. Die beiden ruhigeren Stufen warten nach drei eigenen Beiträgen. „Sei still“ stoppt die Initiative für dieses Gespräch.
+
+Bei **Nur bei erkanntem Gesicht plaudern** startet die Kamera beim Plauderstart mit. Ein leeres Bild unterbricht spontane Geschichten. Nach einer Ansprache kann die Figur einmal nachfragen, ob Du noch da bist. Das geht mit laufender Kamera auch im normalen Gespräch. Ohne Kamera kann ein länger anliegendes Geräusch im Plaudermodus diese Nachfrage auslösen. Es wird keine Person identifiziert.
+
 ### Antwortmodell und Rollenprobe
 
-Im [Gesprächscharakter](http://127.0.0.1:8775/web/ghoul.html?live=1&sprechprobe=1&stelle=charakter) gibt es je Figur eine eigene Modellwahl. Das Studio bevorzugt Port 8775. Aufnahmen und Einstellungen anderer Ports bleiben dort erhalten. Die Rolle wirkt auf den Antworttext, die akustische Stimme bleibt separat wählbar.
+Im [Gesprächscharakter](http://127.0.0.1:8775/web/ghoul.html?live=1&sprechprobe=1&stelle=charakter) gibt es je Figur eine eigene Modellwahl. Das Studio bevorzugt Port 8775. Aufnahmen und Einstellungen anderer Ports bleiben dort erhalten. Die Rolle wirkt auf den Antworttext, die akustische Stimme bleibt separat wählbar. Das zuletzt ausgewählte Modell wird wiederhergestellt. Der Stern merkt sich zusätzlich einen Favoriten, den Du nach dem Ausprobieren eines anderen Modells direkt aufrufen kannst. **Figur auf Standard zurücksetzen** stellt die Einstellungen der Figur zurück und erhält Gesprächsnotizen und Sprechproben.
 
 1. Mit **Antwort testen** eine Frage ohne Mikrofon und ohne Gesprächsverlauf ausprobieren. Die Anzeige nennt die Quelle und die Zeit bis zum ersten vollständigen Textsatz. Die Zeit für Sprache und Wiedergabe kommt im Gespräch dazu.
 2. Lokal stehen Qwen3 4B und optional Qwen3 8B zur Wahl. Ollama benötigt dafür das jeweilige Modell. Nur bei Rosts unveränderter Standardrolle mit 4B können bei offenen Erzählwünschen feste Geschichten greifen. Freche Zwischenrufe sind bei dieser Rolle auch mit anderen Modellen möglich.
 3. Für [Gemma 4 31B](https://openrouter.ai/google/gemma-4-31b-it:free) oder [Gemma 4 26B A4B](https://openrouter.ai/google/gemma-4-26b-a4b-it:free) einen [OpenRouter-Schlüssel](https://openrouter.ai/settings/keys) als Windows-Benutzervariable `OPENROUTER_API_KEY` hinterlegen. Das Studio liest ihn serverseitig. Nie in den Charakterprompt eintragen. Im laufenden Studio genügt eine erneute Modellwahl.
-4. Eine Gratisvariante wählen und **Für diese Figur an OpenRouter senden** aktivieren. Dann erhalten OpenRouter und der Modellanbieter Rolle und Regieformat, die aktuelle Frage und im Gespräch bis zu sechs abgeschlossene Runden sowie gegebenenfalls den bereits gehörten Teil einer unterbrochenen Antwort. Die Spracheingabe bleibt lokal. Beim Neuladen und beim Wechsel der Figur oder des Modells erlischt die Freigabe.
+4. Eine Gratisvariante wählen und **Für diese Figur an OpenRouter senden** aktivieren. Dann erhalten OpenRouter und der Modellanbieter Rolle und Regieformat, die aktuelle Frage und im Gespräch bis zu sechs abgeschlossene Runden sowie gegebenenfalls den bereits gehörten Teil einer unterbrochenen Antwort. Die Spracheingabe bleibt lokal. Die Freigabe bleibt je Figur und Modell bis zum Abwählen oder Zurücksetzen gespeichert. Ältere Auszüge gehen nur mit **Auch ältere Gesprächsnotizen mitsenden** mit. Auch Plaudern und frühe Anfragen können das Gratislimit verbrauchen.
 5. Ohne Freigabe antwortet Qwen3 4B lokal. Auch bei fehlendem Schlüssel, ausgeschöpftem [Gratislimit](https://openrouter.ai/docs/api_reference/limits), ungültiger Ausgabe oder über acht Sekunden bis zum ersten Satz springt 4B ein. Nach einem bereits gelieferten Satz wird bei Ausfall keine zweite Antwort angefangen. Die [Datenverarbeitung](https://openrouter.ai/docs/guides/privacy/data-collection) unterscheidet sich je Anbieter.
 
 ### Lokale Spracherkennung

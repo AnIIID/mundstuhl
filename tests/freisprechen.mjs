@@ -11,7 +11,7 @@ export default async ({cdp,goto,eval:ev,sleep,click,screenshot})=>{
  // Nur das physische Mikrofon und die Lautsprecher ersetzen.
  await cdp('Page.addScriptToEvaluateOnNewDocument',{source:`
   Object.defineProperty(window,'localStorage',{value:sessionStorage})
-  sessionStorage.clear()
+  if(!sessionStorage.getItem('testReload'))sessionStorage.clear()
   localStorage.setItem('mundstuhl.trialVoice',JSON.stringify('${voice}'))
   window.errors=[]
   window.events=[]
@@ -242,5 +242,27 @@ export default async ({cdp,goto,eval:ev,sleep,click,screenshot})=>{
  await click('#microphone',{until:'#callStatus.error'})
  assert.equal(await ev('document.body.classList.contains("inCall")'),false)
  assert.deepEqual(await ev("errors"),[])
- return {sizes,first,second,data,stages:await ev('stages'),origins:model?await ev('origins'):undefined}
+ const result={sizes,first,second,data,stages:await ev('stages'),origins:model?await ev('origins'):undefined}
+ if(!model&&voice==='piper'){
+  assert.ok(await ev("readLocal('memory.ghoul',{}).notes.some(n=>/Martin/.test(n.input))"))
+  await ev("sessionStorage.setItem('testReload','1');saveLocal('micDevice','usb')")
+  await goto(new URL('web/ghoul.html?live=1&sprechprobe=1',base).href)
+  await wait('!$("#microphone").disabled')
+  await cdp('Runtime.evaluate',{expression:"$('#microphone').click()",userGesture:true})
+  await wait('$("#microphone").dataset.state==="ready"')
+  await ev(`piperCall('Wie ist mein Name?',false,true).then(({rate,samples})=>{
+   const src=testCtx.createBufferSource()
+   src.buffer=testCtx.createBuffer(1,samples.length,rate)
+   src.buffer.copyToChannel(samples,0)
+   src.connect(channels,0,1)
+   src.start()
+  })`)
+  await wait('media.ended&&active.voice&&$("#microphone").dataset.state==="ready"&&events.some(([,e])=>e.event==="end")')
+  result.afterReload=await ev('active.text')
+  assert.match(result.afterReload,/Martin/i)
+  await click('#microphone')
+  await ev("window.confirm=()=>true;$('#forget').click()")
+  assert.equal(await ev("openMemory('ghoul',true,true).previous.length"),0)
+ }
+ return result
 }
