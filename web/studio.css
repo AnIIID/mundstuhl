@@ -459,7 +459,15 @@ header button{white-space:nowrap}
 #roleResult{white-space:pre-line}
 #roleResult::first-line{color:var(--lime);font-size:12px}
 #testRole{font-size:13px}
-#characterReset{flex:none;color:var(--lime);font-size:13px}
+#characterReset,#recallModel{margin-top:8px;color:var(--lime);font-size:13px}
+#characterBox #modelRow{margin-top:3px}
+#modelRow #dialogModel{width:100%;max-width:100%}
+#favoriteModel{font-size:22px;line-height:1;padding:3px 8px}
+#favoriteModel[aria-pressed=true]{background:var(--lime);color:#182012}
+#characterNote,#memoryNote{display:block;margin-top:6px;line-height:1.4;color:var(--muted)}
+#characterBox .probeRow{flex-wrap:wrap}
+#chatPanel label:has(input){display:block;margin-top:12px}
+#chatPanel #chatAuto{accent-color:var(--lime);width:16px;height:16px;vertical-align:middle}
 @media(max-width:700px){#characterPrompt{font-size:16px} #characterBox summary{font-size:12px}}
 .probes #voice{padding:8px;background:var(--fill)}
 .probes #voiceHint{font-size:12px;line-height:1.3}

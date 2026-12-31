@@ -98,7 +98,6 @@ function probeFrame(section,t,p){
 function setupProbes(){
  document.body.classList.add('probes')
  $('#speechLab').hidden=false
- setupCharacter()
  const label=document.createElement('label')
  label.htmlFor='voice'
  label.textContent='Neu sprechen mit'
@@ -309,6 +308,7 @@ function setupProbes(){
   return load(true)
  }
  $('#stop').addEventListener('click',()=>{probeSequence++;hint.textContent='Gestoppt'})
+ setupCharacter()
  const first=new Map([['regie','accent'],['haar','accent'],['mimik','accent'],['blick','blink'],['skelett','A'],['biss','A'],['zahn','F'],['offen','A'],['druck','P']]).get(sample)
  if(sample==='regie')$('#directionBox').open=true
  if(sample==='skelett'&&!layers.rig)$('#skeleton').click()
@@ -495,6 +495,7 @@ async function modelInfo(){
  const model=$('#dialogModel').value,remote=model.endsWith(':free'),note=$('#modelNote')
  $('#remoteChoice').hidden=!remote
  const consent=remote&&$('#allowDialog').checked
+ memoryInfo()
  for(const name of ['early','fast']){
   $('#'+name+'Choice').hidden=$('#'+name+'Note').hidden=!consent
   if(!consent)$('#'+name+'Dialog').checked=false
@@ -538,40 +539,123 @@ async function tryRole(){
 }
 
 const characterKey=()=>'character.'+avatarIds[avatarIndex]
-function showCharacter(reset=false){
- const saved=reset?{}:readLocal(characterKey(),{})
- const field=$('#characterPrompt'),length=$('#answerLength')
+// Die letzte Auswahl und der angeheftete Favorit sind unabhängig voneinander.
+// Freigaben gehören immer genau einem Modell einer Figur.
+const characterFields='voice wordSync voiceStyle rescueVoice expression mood hairMode speechBreath leather drama ripple useContext legacyTeeth preset delayMs echoMix roomMix chatRate chatFace chatAuto remember'.split(' ')
+const accessFields=['allowDialog','earlyDialog','fastDialog','shareMemory']
+let profileOptions,profileDefaults,restoringProfile=false
+function readControls(ids){
+ return Object.fromEntries(ids.map(id=>{
+  const field=$('#'+id)
+  return [id,field.type==='checkbox'?field.checked:field.value]
+ }))
+}
+function storeProfile(){
+ if(restoringProfile)return
+ Object.assign(profileOptions,{role:$('#characterPrompt').value,limit:+$('#answerLength').value,
+  model:$('#dialogModel').value,controls:readControls(characterFields),
+  lips:$('#artChoice [aria-pressed=true]')?.id||'pressure'})
+ saveLocal(characterKey(),profileOptions)
+ showCharacterSummary()
+}
+function restoreModel(){
  clearRoleTrial()
+ const model=$('#dialogModel').value
+ const access=profileOptions.access?.[model]
+ for(const id of accessFields)$('#'+id).checked=access?.[id]===true
+ modelInfo()
+ const pin=$('#favoriteModel'),fav=profileOptions.favorite,recall=$('#recallModel')
+ const on=model===fav
+ pressed(pin,on)
+ pin.textContent=on?'★':'☆'
+ pin.title=on?'Favorit lösen':'Als Favorit dieser Figur merken'
+ pin.setAttribute('aria-label',pin.title)
+ recall.hidden=on||!Array.from($('#dialogModel').options).some(o=>o.value===fav)
+ if(!recall.hidden)recall.textContent='★ '+modelLabel(fav)+' verwenden'
+}
+function memoryInfo(){
+ const enabled=$('#remember').checked
+ $('#shareMemory').disabled=!enabled||!$('#allowDialog').checked
+ const count=readLocal('memory.'+avatarIds[avatarIndex],{}).notes?.length||0
+ $('#memoryNote').textContent=count+' von 80 Textnotizen in diesem Browser. '+(enabled?
+  'Keine Tonaufnahmen. Ein Zurücksetzen behält die Notizen.':'Speichern und Abruf pausiert.')
+}
+function showCharacter(reset=false){
+ const saved=profileOptions=reset?{}:readLocal(characterKey(),{})
+ const field=$('#characterPrompt'),length=$('#answerLength')
  const model=$('#dialogModel')
  model.value=saved.model||'qwen3:4b'
  if(model.selectedIndex<0)model.selectedIndex=0
- $('#allowDialog').checked=false
- modelInfo()
  field.value=typeof saved.role==='string'?saved.role:defaultRoles[avatarIndex]
  length.value=[1,2,4,6].includes(saved.limit)?saved.limit:avatarIndex===0?4:2
  $('#characterLabel').textContent='Charakterprompt · '+$('#'+avatarIds[avatarIndex]).textContent.trim()
- showCharacterSummary()
+ restoringProfile=true
+ try{
+  for(const id of characterFields){
+   const el=$('#'+id)
+   const fallback=reset&&id==='voice'?'piper':profileDefaults[id]
+   const value=saved.controls?.[id]??fallback
+   if(el.type==='checkbox')el.checked=value===true
+   else if(el.tagName!=='SELECT'||Array.from(el.options).some(o=>o.value===value))el.value=value
+   else el.value=fallback
+  }
+  voiceSelect.dispatchEvent(new Event('change'))
+  applyMix()
+  showDrama()
+  const lips=document.getElementById(saved.lips)
+  if($('#pressure').onclick)(lips?.parentElement?.id==='artChoice'?lips:$('#pressure')).click()
+  restoreModel()
+  memoryInfo()
+  updateFaceControls()
+ }finally{restoringProfile=false}
 }
 function showCharacterSummary(){
  $('#characterSummary').textContent=(dialogSelection().endsWith(':free')?'Online · ':'')+$('#answerLength').selectedOptions[0].textContent.split(' · ')[0]
 }
 function setupCharacter(){
- const box=$('#characterBox'),field=$('#characterPrompt'),length=$('#answerLength')
+ const box=$('#characterBox'),model=$('#dialogModel')
  box.hidden=false
  box.open=new URLSearchParams(location.search).get('stelle')==='charakter'
- const save=()=>{
-  clearRoleTrial()
-  saveLocal(characterKey(),{role:field.value,limit:+length.value,model:$('#dialogModel').value})
-  showCharacterSummary()
+ profileDefaults=readControls(characterFields)
+ // Alte globale Einstellungen nur beim ersten Aufruf übernehmen.
+ const saved=readLocal(characterKey(),{})
+ if(!saved.controls)profileDefaults.chatRate=readLocal('chatRate','normal')
+ const save=()=>{clearRoleTrial();storeProfile()}
+ model.onchange=()=>{restoreModel();storeProfile()}
+ $('#favoriteModel').onclick=()=>{
+  profileOptions.favorite=profileOptions.favorite===model.value?null:model.value
+  storeProfile()
+  restoreModel()
  }
- $('#dialogModel').onchange=()=>{$('#allowDialog').checked=false;save();modelInfo()}
- $('#allowDialog').onchange=()=>{clearRoleTrial();modelInfo()}
+ $('#recallModel').onclick=()=>{model.value=profileOptions.favorite;model.onchange()}
+ for(const id of accessFields)$('#'+id).onchange=()=>{
+  clearRoleTrial()
+  if(!$('#allowDialog').checked)$('#shareMemory').checked=false
+  modelInfo()
+  profileOptions.access??={}
+  profileOptions.access[model.value]=readControls(accessFields)
+  storeProfile()
+ }
+ for(const id of characterFields){
+  const el=$('#'+id)
+  el.addEventListener(el.type==='range'?'input':'change',()=>{
+   storeProfile()
+   if(id==='remember')memoryInfo()
+  })
+ }
+ $('#artChoice').addEventListener('click',storeProfile)
  $('#roleQuestion').oninput=clearRoleTrial
  $('#testRole').onclick=tryRole
- field.oninput=save
- length.onchange=save
- $('#characterReset').onclick=()=>{showCharacter(true);save()}
+ $('#characterPrompt').oninput=save
+ $('#answerLength').onchange=save
+ $('#characterReset').onclick=()=>{showCharacter(true);storeProfile()}
+ $('#forget').onclick=()=>{
+  if(!confirm('Alle Gesprächsnotizen dieser Figur in diesem Browser löschen?'))return
+  saveLocal('memory.'+avatarIds[avatarIndex],{})
+  memoryInfo()
+ }
  showCharacter()
+ profileDefaults.chatRate='normal'
 }
 function character(){
  const original=defaultRoles[avatarIndex],role=$('#characterPrompt').value.trim()||original
@@ -757,8 +841,6 @@ function setupConversation(){
  let call=null,hide
  const camera=$('#trackEyes'),initiative=$('#initiative'),panel=$('#chatPanel')
  const action=$('#chatStart'),rate=$('#chatRate'),face=$('#chatFace')
- const savedRate=readLocal('chatRate','normal')
- if(Object.hasOwn(chatIntervals,savedRate))rate.value=savedRate
  initiative.hidden=initiative.disabled=false
  function updatePanel(){
   const enabled=!!call?.companion
@@ -775,12 +857,10 @@ function setupConversation(){
   $('#chatOnline').hidden=!(call?.remote??dialogSelection().endsWith(':free'))
  }
  panel.addEventListener('beforetoggle',e=>{
-  if(e.newState==='open'&&!call?.companion)face.checked=tracking()
   updatePanel()
  })
  face.onchange=updatePanel
  rate.onchange=()=>{
-  saveLocal('chatRate',rate.value)
   call?.companion?.setRate(rate.value,performance.now())
   updatePanel()
  }
@@ -1221,7 +1301,7 @@ function setupConversation(){
     'Mikrofon konnte nicht starten. Eingabegerät prüfen.')
   }
  }
- mic.onclick=()=>call?exit():enter()
+ mic.onclick=()=>call?exit():enter(undefined,[],$('#chatAuto').checked)
  devices.onchange=()=>{
   if(!call)return
   const {history,companion,aside}=call,id=devices.value

@@ -26,6 +26,33 @@ export default async ({cdp,goto,eval:ev,sleep,select,click,fill,screenshot})=>{
  assert.match(await trial('ok'),/lokal.*\nLokal hier/)
  assert.equal(await ev('cloud.length'),0)
  await click('#allowDialog')
+ await click('#favoriteModel')
+ await click('#shareMemory')
+ await click('#earlyDialog')
+ await click('#rescueVoice')
+ await select('#hairMode','air')
+ await click('#initiative',{until:'#chatPanel:popover-open'})
+ await select('#chatRate','often')
+ await click('#chatAuto')
+ await click('#chatFace')
+ await ev("$('#chatPanel').hidePopover()")
+ await goto(url.href,{until:'#dialogModel'})
+ await wait('!$("#microphone").disabled')
+ assert.ok(await ev(`dialogSelection()==='google/gemma-4-31b-it:free'&&$('#earlyDialog').checked&&$('#shareMemory').checked&&
+  $('#favoriteModel').getAttribute('aria-pressed')==='true'&&$('#rescueVoice').checked&&$('#hairMode').value==='air'&&
+  $('#chatRate').value==='often'&&$('#chatAuto').checked&&$('#chatFace').checked`))
+ await ev("$('#chatAuto').click();$('#chatFace').click()")
+ await select('#dialogModel','qwen3:8b')
+ await click('#recallModel')
+ assert.ok(await ev("$('#allowDialog').checked&&$('#earlyDialog').checked"))
+ await ev("$('#fiete').click()")
+ await wait("avatarIds[avatarIndex]==='fiete'")
+ assert.ok(await ev("!$('#allowDialog').checked&&$('#recallModel').hidden&&!$('#chatAuto').checked"))
+ await goto(new URL('/web/ghoul.html?live=1&sprechprobe=1&stelle=charakter',url).href,{until:'#dialogModel'})
+ await wait('!$("#microphone").disabled')
+ assert.equal(await ev('avatarIds[avatarIndex]'),'fiete')
+ await ev("$('#ghulfrau').click()")
+ await wait("avatarIds[avatarIndex]==='ghulfrau'")
  const good=await trial('ok')
  assert.match(good,/Gemma.*\nMoin! Der Anker sitzt\.$/)
  assert.equal(await ev('cloud.length'),1)
@@ -111,7 +138,9 @@ export default async ({cdp,goto,eval:ev,sleep,select,click,fill,screenshot})=>{
  await wait('!$("#microphone").disabled')
  assert.equal(await ev("$('#dialogModel').value"),'google/gemma-4-26b-a4b-it:free')
  assert.equal(await ev("$('#allowDialog').checked"),false)
- return {good,permission:'lokal nach Neuladen',confirmed:1,early:'Korrektur, Wiederverwendung und Widerruf geprüft'}
+ await click('#characterReset')
+ assert.ok(await ev("dialogSelection()==='qwen3:4b'&&$('#recallModel').hidden&&$('#chatRate').value==='normal'&&!$('#rescueVoice').checked"))
+ return {good,permission:'Freigabe, Favorit, Figurenwechsel, Widerruf, Standard',confirmed:1,early:'Korrektur, Wiederverwendung und Widerruf geprüft'}
 }
 
 function mock(){

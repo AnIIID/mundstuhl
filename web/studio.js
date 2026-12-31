@@ -115,7 +115,13 @@ function selectAvatar(value,vault=false,female=false,figure=null){
  $('.stage').setAttribute('aria-label',name)
  $('.subtitle').textContent=value?'Archiv · Nora':name
  if(probeMode){
-  if(changed)showCharacter()
+  if(changed&&!$('#characterBox').hidden){
+   saveLocal('lastActor',avatarIds[next])
+   const url=new URL(location.href)
+   url.searchParams.set('figur',avatarIds[next])
+   history.replaceState(null,'',url)
+   showCharacter()
+  }
   $('#cast span').textContent=name
   $('#cast img').src=$('#'+avatarIds[next]+' img').src
  }
@@ -1600,7 +1606,8 @@ async function init(){
   $('#fiete').disabled=false
   $('#liveAvatar option[value=fiete]').disabled=false
  }).catch(()=>notice('Fiete Funk konnte nicht geladen werden',true))
- const requestedVault=new URLSearchParams(location.search).get('figur')==='vault'
+ const requestedActor=new URLSearchParams(location.search).get('figur')||(probeMode&&readLocal('lastActor','ghoul'))
+ const requestedVault=requestedActor==='vault'
  const ready=vault.querySelector('img').decode().then(()=>{
   render.loadVault(vault.querySelector('img'))
   vault.disabled=false
@@ -1608,11 +1615,11 @@ async function init(){
  }).catch(()=>notice('Vault Boy konnte nicht geladen werden',true))
  await schaedel.load()
  learner.init()
- if(new URLSearchParams(location.search).get('figur')==='ghulfrau'){
+ if(requestedActor==='ghulfrau'){
   await womanReady
   if(!$('#ghulfrau').disabled)selectAvatar(false,false,true)
  }
- if(new URLSearchParams(location.search).get('figur')==='fiete'){
+ if(requestedActor==='fiete'){
   await fieteReady
   if(!$('#fiete').disabled)selectAvatar(false,false,false,'fiete')
  }
