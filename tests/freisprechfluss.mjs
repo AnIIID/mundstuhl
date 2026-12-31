@@ -10,6 +10,8 @@ export default async function({cdp,goto,sleep,eval:ev}){
   expression:'('+probe.toString()+')()',awaitPromise:true,userGesture:true,returnByValue:true})
  assert.ok(!exceptionDetails,exceptionDetails?.exception?.description)
  const r=result.value
+ assert.deepEqual(r.retort,{calls:1,fresh:[1,2],corrected:[1,2],discarded:true})
+ assert.deepEqual(r.refill,[1,.2,9,10,true])
  assert.deepEqual(r.times,[0,.08,.54,.79,1.34])
  assert.ok(r.vowel>6&&r.late>5&&r.unmarked>2,JSON.stringify(r))
  assert.ok(r.mbp<.1&&r.silence<.1,JSON.stringify(r))
@@ -58,11 +60,53 @@ async function probe(){
   player.pause()
   await new Promise(resolve=>setTimeout(resolve,160))
   report.afterStop=frames-report.frames
+  // Die Audiouhr überholt einen 200-ms-Block. Erst nach 1,6 Sekunden
+  // Vorrat neu planen. Den letzten kurzen Rest bei seal() freigeben.
+  const starts=[]
+  const clock={state:'running',currentTime:0,createGain:()=>ctx.createGain(),
+   createBuffer:(...args)=>ctx.createBuffer(...args),
+   createBufferSource:()=>({connect(){},stop(){},playbackRate:{},start(t){starts.push(t)}})}
+  const lag=pcmPlayer(clock,0,true)
+  const append=()=>lag.addBuffer(samples.subarray(0,3200),16000,true)
+  append()
+  await lag.play()
+  clock.currentTime=.4
+  append()
+  clock.currentTime=.6
+  report.refill=[starts.length,lag.currentTime]
+  for(let i=0;i<7;i++)append()
+  report.refill.push(starts.length)
+  clock.currentTime=3
+  append()
+  lag.seal()
+  report.refill.push(starts.length,starts.slice(2,9).every((v,i)=>Math.abs(v-starts[i+1]-.2)<1e-6))
+  lag.pause()
  }finally{
   player.pause()
   window.requestAnimationFrame=raf
   voiceBus=bus
   render=draw
  }
+ // Abgebrochene Teilmitschrift und ihre Korrektur teilen eine Synthese.
+ const speech=qwenRequest
+ try{
+  let calls=0,send,finish
+  qwenRequest=async(id,text,signal,cb)=>{
+   calls++
+   send=cb
+   cb(1)
+   await new Promise(resolve=>finish=resolve)
+  }
+  const session={cut:{index:0},voice:'qwen:aiden',life:new AbortController()}
+  const clip=prepareRetort(session,session.cut)
+  session.prepared=clip
+  send(2)
+  const second=prepareRetort(session,session.cut)
+  finish()
+  const [fresh,corrected]=await Promise.all([clip.ready,second.ready])
+  if(prepareRetort(session,session.cut)!==clip)throw Error('Fertiger Konter fehlt')
+  const discarded=['Stopp!','Sorry!','Hilfe!'].every(text=>!usesRetort(text,session.cut))
+  report.retort={calls,fresh,corrected,discarded}
+ }finally{qwenRequest=speech;readyRetort=null}
  return report
 }

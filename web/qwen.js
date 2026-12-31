@@ -111,7 +111,17 @@ function pcmPlayer(ctx,estimate,conversation=false){
  let output
  const lungs=breathTrack()
  const blocks=[],sources=new Set()
- let detector
+ let detector,waiting=-1
+ // Bei Unterlauf nur einmal neu ansetzen. Sonst zerfällt ein Wort bei
+ // langsamer GPU in viele einzeln gestartete Pakete. Beim Satzende
+ // auch einen kürzeren Vorrat freigeben. Die Lippen warten mit.
+ function refill(final=false){
+  if(waiting<0||!playing||(!final&&(length-position)/rate<1.6-1e-6))return
+  origin=ctx.currentTime+.018
+  const from=waiting
+  waiting=-1
+  for(let i=from;i<blocks.length;i++)schedule(blocks[i])
+ }
  let length=0,lastSound=0,position=0,origin=0,rate=1,playing=false,complete=false,fresh=true
  function schedule(block){
   const skip=Math.max(0,position-block.at)
@@ -159,7 +169,7 @@ function pcmPlayer(ctx,estimate,conversation=false){
   get completed(){return complete},
   get paused(){return !playing},
   get ended(){return complete&&!playing&&position>=length},
-  get currentTime(){return playing?Math.min(length,position+Math.max(0,ctx.currentTime-origin)*rate):position},
+  get currentTime(){return playing&&waiting<0?Math.min(length,position+Math.max(0,ctx.currentTime-origin)*rate):position},
   set currentTime(t){this.pause();position=clamp(t,0,length)},
   get playbackRate(){return rate},
   set playbackRate(v){
@@ -171,6 +181,7 @@ function pcmPlayer(ctx,estimate,conversation=false){
   pause(){
    if(!playing)return
    position=this.currentTime
+   waiting=-1
    playing=false
    const stop=ctx.currentTime+(conversation?.012:0)
    if(conversation&&sources.size){
@@ -228,13 +239,18 @@ function pcmPlayer(ctx,estimate,conversation=false){
    detector?.append(buffer.getChannelData(0),hz)
    const block={at:length,buffer}
    blocks.push(block)
-   if(playing){
+   if(playing&&waiting<0){
     const late=ctx.currentTime-origin-(length-position)/rate
-    // Bei Unterlauf bis zum Neustart am letzten Sample stehen bleiben.
-    if(late>0){position=length;origin=ctx.currentTime+.012}
-    schedule(block)
+    if(late>0&&conversation){
+     position=length
+     waiting=blocks.length-1
+    }else{
+     if(late>0){position=length;origin=ctx.currentTime+.012}
+     schedule(block)
+    }
    }
    length+=buffer.duration
+   refill()
    return (buf.length-buffer.length)/hz
   },
   publishTo(target){
@@ -258,7 +274,8 @@ function pcmPlayer(ctx,estimate,conversation=false){
    detector=detect?pauseDetector(.14):null
    return detector?.pauses
   },
-  seal(){complete=true;finish()}
+  endSection(){refill(true)},
+  seal(){refill(true);complete=true;finish()}
  }
  return player
 }
@@ -569,23 +586,23 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
   // Die ersten Lieferintervalle beobachten. Ein langsamer Start
   // soll nicht die gesamte Geschichte blockieren. Auch spätere Blöcke
   // zählen für die Reserve, einschließlich der Kosten für Satzwechsel.
-  let firstPacket,afterFirst=0,intervals=0,slow=false
+  let slow=false
+  const deliveries=[]
   const speed=+$('#speed').value
   function readyForSpeech(){
    if(!dialog||piper||queued)return true
-   if(firstPacket==null){
-    firstPacket=performance.now()
-    afterFirst=player.bufferedTime
-    return false
-   }
-   intervals++
-   if(player.bufferedTime<.60)return false
-   const produced=(player.bufferedTime-afterFirst)/speed
-   const cost=(performance.now()-firstPacket)/(produced*1000)
-   // Bei schneller Lieferung reichen zwei volle Pakete. Einen einzigen
-   // langsamen Abstand noch nicht auf die komplette Antwort hochrechnen.
-   if(intervals===1)return cost<=.68&&player.bufferedTime/speed>=.6
-   if(cost<=.90)return true
+   const at=performance.now()
+   deliveries.push({at,length:player.bufferedTime})
+   // Die letzten drei Abstände zeigen auch die Erholung nach einem
+   // teuren Modellwechsel. Alte Wartezeit nicht auf jeden Satz umlegen.
+   if(deliveries.length>4)deliveries.shift()
+   const reserveNow=player.bufferedTime/speed
+   if(deliveries.length<2||reserveNow<.60)return false
+   const first=deliveries[0]
+   const produced=(player.bufferedTime-first.length)/speed
+   const cost=(at-first.at)/(produced*1000)
+   if(deliveries.length===2)return cost<=.68
+   if(cost<=.90&&(!slow||reserveNow>=1.6))return true
    slow=true
    // Bei knapper Leistung etwa eine Satzlänge vorhalten, dazu den
    // beobachteten Rückstand für die nächsten zwölf Sekunden Sprache.
@@ -693,7 +710,9 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
      seen=pauses.length
      adjust()
     }
-    if(direct&&!sync&&readyForSpeech())start()
+    // Konter und Antwort teilen die GPU. Der vorbereitete Konter
+    // muss vollständig sein, bevor er die nächste Synthese überbrückt.
+    if(direct&&!sync&&!(partIndex===0&&dialog?.clip)&&readyForSpeech())start()
    }
    if(piper){
     // Die deutsche eSpeak-Stimme liest „Megabyte“ sonst als „Megabüte“.
@@ -710,9 +729,16 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
      const extra=Math.round((.25-tail)*16000)
      if(extra>0)player.addBuffer(new Float32Array(extra),16000)
     }
-   }else await qwenRequest(id,part,stream.signal,receive)
+   }else{
+    const clip=dialog?.clip
+    const packets=partIndex===0&&clip?.id===id&&clip.text===part?await clip.ready:null
+    stream.signal.throwIfAborted()
+    if(packets)for(const packet of packets)receive(packet)
+    else await qwenRequest(id,part,stream.signal,receive)
+   }
    stream.signal.throwIfAborted()
    if(buffer.bufferedTime<=base)throw Error('Stimme hat keinen Ton geliefert.')
+   buffer.endSection()
    const length=buffer.bufferedTime-base
    // Jede Passage beginnt am tatsächlichen Ende der vorherigen.
    // Die Korrektur muss auch bei bereits abgelaufener Schätzung greifen.
@@ -783,7 +809,7 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
    stream.signal.throwIfAborted()
   }
   if(active!==take)start()
-  if(dialog)return
+  if(dialog){if(!piper)dialog.idle?.();return}
   if(probeMode)saveTrial(take).catch(()=>$('#archiveHint').textContent='Browser-Speicher nicht verfügbar. Aufnahme nur bis zum nächsten Text verfügbar.')
   register(take,name+' · '+text)
   if(active===take){

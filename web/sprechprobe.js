@@ -672,6 +672,28 @@ function character(){
 function usesRetort(input,cut,profile=character()){
  return profile.rost&&profile.limit>1&&rostRetort(input,cut)
 }
+// Nur ein vorbereiteter fester Spruch bleibt im Arbeitsspeicher. Keine
+// Mitschrift und kein persönlicher Antworttext werden dafür verwendet.
+let readyRetort
+function prepareRetort(session,cut){
+ const text=usesRetort('',cut)
+ const id=session.voice
+ if(!text||!id.startsWith('qwen:'))return
+ if(readyRetort?.id===id&&readyRetort.text===text)return readyRetort
+ if(session.prepared?.id===id&&session.prepared.text===text)return session.prepared
+ const controller=new AbortController(),packets=[]
+ const signal=AbortSignal.any([controller.signal,session.life.signal,AbortSignal.timeout(12000)])
+ const clip={controller,id,text}
+ clip.ready=qwenRequest(id,text,signal,packet=>packets.push(packet)).then(()=>{
+  if(!packets.length||signal.aborted)return null
+  readyRetort=clip
+  return packets
+ },()=>null).finally(()=>{
+  if(session.prepared===clip)session.prepared=null
+ })
+ return clip
+}
+
 async function* dialogueLines(history,input,signal,cut,report=()=>{},model=dialogSelection(),onText,fast=false,play={}){
  const profile=character(),{role,rost}=profile
  const limit=play.cue?Math.min(profile.limit,2):profile.limit
@@ -1089,6 +1111,11 @@ function setupConversation(){
     exit(e instanceof TypeError?'Lokales Qwen nicht erreichbar. Ollama prüfen.':e.message||'Stimme konnte nicht starten.')
    }
   }
+  turn.idle=()=>{
+   // Erst wenn die komplette Antwort vorliegt und hörbar läuft.
+   if(session.turn===turn&&turn.playing&&!session.prepared)
+    session.prepared=prepareRetort(session,{index:session.retorts})
+  }
   turn.started=take=>{
    turn.playing=true
    if(usesRetort(input,cut))session.retorts++
@@ -1119,9 +1146,16 @@ function setupConversation(){
    await pause
    if(turn.signal.aborted)return
    if(!first)throw Error('Keine gesprochene Antwort erhalten.')
+   // Beim Zuhören darf der Vorrat fertig werden. Eine neue Antwort
+   // hat aber Vorrang vor jeder noch laufenden Hintergrundsynthese.
+   if(session.prepared){
+    session.prepared.controller.abort()
+    session.prepared=null
+   }
    // Während des Konters kann der Rest des Satzes noch eintreffen.
    // Qwen-TTS braucht den ganzen Vorrat für den nächsten GPU-Auftrag.
    if(usesRetort(input,cut)){
+    turn.clip=cut.clip
     const ready=pending.catch(()=>{})
     turn.release=Promise.all([turn.release,!session.remote&&session.voice==='piper'?Promise.race([firstWords,ready]):ready])
    }
@@ -1137,7 +1171,7 @@ function setupConversation(){
      if(index===replies.length)replies.push(turn.next())
      return replies[index++]
     }
-    return speak(id,{signal:turn.signal,release:turn.release,next,last:()=>turn.last()&&index===replies.length,fail:turn.fail,
+    return speak(id,{idle:turn.idle,clip:turn.clip,signal:turn.signal,release:turn.release,next,last:()=>turn.last()&&index===replies.length,fail:turn.fail,
      started:take=>{clearTimeout(timer);turn.started(take)}})
    }
    turn.release.then(()=>{
@@ -1181,6 +1215,10 @@ function setupConversation(){
       ?{index:session.retorts,input:session.turn.input,heard:heardPart(active,t)}:null
     }
     interrupt()
+    if(speaking&&session.cut){
+     session.cut.clip=prepareRetort(session,session.cut)
+     session.prepared=null
+    }
     state('hearing')
     break
    }
@@ -1201,6 +1239,7 @@ function setupConversation(){
      break
     }
     if(session.turn)interrupt()
+    if(session.cut?.clip&&msg.event==='partial')break
     if(session.remote){
      // Höchstens ein vorläufiger Aufruf pro Beitrag, nur mit eigener
      // Freigabe und bei wahrscheinlichem Ende. Nie laufende Wortfragmente.
@@ -1211,6 +1250,7 @@ function setupConversation(){
     break
    }
    case 'empty':
+    session.cut?.clip?.controller.abort()
     session.wasCut=false
     session.cut=null
     interrupt()
@@ -1218,6 +1258,8 @@ function setupConversation(){
     break
    case 'end':
     session.requested=false
+    if(!session.lastWords||!usesRetort(session.prefix+session.lastWords,session.cut))
+     session.cut?.clip?.controller.abort()
     if(session.lastWords){
      if(/^(?:bitte )?(?:sei (?:mal )?(?:still|ruhig)|ruhe|stopp?|hör auf(?: zu (?:reden|quatschen))?|halt (?:mal )?(?:den mund|die klappe))[.! ]*$/iu.test(session.lastWords.trim())&&(session.companion||tracking())){
       interrupt()
