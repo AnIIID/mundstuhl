@@ -443,6 +443,7 @@ function configureDirections(){
   const max=Math.max(180,Math.round(innerHeight*.75))
   const value=clamp(Math.round(px),64,max)
   words.style.height=value+'px'
+  if(probeMode&&profileOptions)storeProfile()
  }
  grip.setAttribute('aria-valuemin',64)
  new ResizeObserver(()=>{

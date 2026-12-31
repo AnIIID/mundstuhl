@@ -432,7 +432,7 @@ const rostStories=[
   ['Nur der Hausmeister stand draußen und hat die Zeit gestoppt.','ruhig'],
   ['Ja, Glatthaut. Ich war der Hausmeister.','widerwillig']]]
 ]
-function rostStory(input,history){
+function rostStory(input,history,previous=[]){
  const words=input.toLowerCase().replace(/\bgeschich(?:t)?\b/g,'geschichte')
   .replace(/\berzählen (?:wir|mir)\b/g,'erzähl mir').match(/\p{L}+/gu)||[]
  // Nur offene Wünsche. Schon ein zusätzlicher Eigenname oder ein
@@ -443,7 +443,7 @@ function rostStory(input,history){
  if(subject===request||!/^(?:(?:geschichte|anekdote|was|etwas)(?: (?:bunker|vault|wüste|ödland))?)?$/u.test(subject))return
  const topic=subject.split(' ')[1]?.replace('vault','bunker').replace('ödland','wüste')
  return rostStories.find(([where,lines])=>(!topic||where===topic)&&
-  !history.some(msg=>msg.role==='assistant'&&msg.content.includes(lines[0][0])))?.[1]
+  !repeatedLine(lines[0][0],previous)&&!history.some(msg=>msg.role==='assistant'&&msg.content.includes(lines[0][0])))?.[1]
 }
 
 function heardPart(take,time){
@@ -541,7 +541,7 @@ async function tryRole(){
 const characterKey=()=>'character.'+avatarIds[avatarIndex]
 // Die letzte Auswahl und der angeheftete Favorit sind unabhängig voneinander.
 // Freigaben gehören immer genau einem Modell einer Figur.
-const characterFields='voice wordSync voiceStyle rescueVoice expression mood hairMode speechBreath leather drama ripple useContext legacyTeeth preset delayMs echoMix roomMix chatRate chatFace chatAuto remember'.split(' ')
+const characterFields='asrModel voice wordSync voiceStyle rescueVoice expression mood hairMode speechBreath leather drama ripple useContext legacyTeeth preset delayMs echoMix roomMix chatRate chatFace chatAuto remember'.split(' ')
 const accessFields=['allowDialog','earlyDialog','fastDialog','shareMemory']
 let profileOptions,profileDefaults,restoringProfile=false
 function readControls(ids){
@@ -554,6 +554,7 @@ function storeProfile(){
  if(restoringProfile)return
  Object.assign(profileOptions,{role:$('#characterPrompt').value,limit:+$('#answerLength').value,
   model:$('#dialogModel').value,controls:readControls(characterFields),
+  textHeight:words.style.height,
   lips:$('#artChoice [aria-pressed=true]')?.id||'pressure'})
  saveLocal(characterKey(),profileOptions)
  showCharacterSummary()
@@ -599,6 +600,7 @@ function showCharacter(reset=false){
    else if(el.tagName!=='SELECT'||Array.from(el.options).some(o=>o.value===value))el.value=value
    else el.value=fallback
   }
+  words.style.height=/^\d+px$/.test(saved.textHeight)?Math.min(parseInt(saved.textHeight),Math.max(180,innerHeight*.75))+'px':''
   voiceSelect.dispatchEvent(new Event('change'))
   applyMix()
   showDrama()
@@ -619,7 +621,10 @@ function setupCharacter(){
  profileDefaults=readControls(characterFields)
  // Alte globale Einstellungen nur beim ersten Aufruf übernehmen.
  const saved=readLocal(characterKey(),{})
- if(!saved.controls)profileDefaults.chatRate=readLocal('chatRate','normal')
+ if(!saved.controls){
+  profileDefaults.chatRate=readLocal('chatRate','normal')
+  profileDefaults.asrModel=readLocal('asrModel','')
+ }
  const save=()=>{clearRoleTrial();storeProfile()}
  model.onchange=()=>{restoreModel();storeProfile()}
  $('#favoriteModel').onclick=()=>{
@@ -656,6 +661,7 @@ function setupCharacter(){
  }
  showCharacter()
  profileDefaults.chatRate='normal'
+ profileDefaults.asrModel=''
 }
 function character(){
  const original=defaultRoles[avatarIndex],role=$('#characterPrompt').value.trim()||original
@@ -676,7 +682,7 @@ async function* dialogueLines(history,input,signal,cut,report=()=>{},model=dialo
   return
  }
  if(retort){report('Rost · Zwischenruf');yield line(retort,'genervt')}
- const story=!play.cue&&model==='qwen3:4b'&&rost&&limit>=4&&!retort&&rostStory(input,history)
+ const story=!play.cue&&model==='qwen3:4b'&&rost&&limit>=4&&!retort&&rostStory(input,history,play.memory?.previous)
  if(story){
   report('Rost · feste Geschichte')
   for(const [text,mimik] of story)yield line(text,mimik)
@@ -711,7 +717,10 @@ async function* dialogueLines(history,input,signal,cut,report=()=>{},model=dialo
  if(cut){
   messages.push({role:'user',content:cut.input},{role:'assistant',content:example([cut.heard+' …'])})
  }
- messages.push({role:'user',content:play.cue?chatDirection(play.cue):input})
+ const recall=play.memory?.context(input,!!play.cue)
+ // Unvertraute Mitschriften bleiben auf der Benutzerseite des Dialogs.
+ const current=play.cue?chatDirection(play.cue):input
+ messages.push({role:'user',content:recall?recall+'\nJetzt: '+current:current})
  const remote=model.endsWith(':free')
  async function* local(stop){
   const system={role:'system',content:prompt+' Gib ein JSON-Array zurück.'+instruction}
@@ -826,9 +835,6 @@ function setupConversation(){
  voiceSelect.addEventListener('change',voiceOptions)
  voiceOptions()
  const asr=$('#asrModel')
- asr.value=readLocal('asrModel','')
- if(asr.selectedIndex<0)asr.selectedIndex=0
- asr.onchange=()=>saveLocal('asrModel',asr.value)
  $('#asrRow').hidden=false
  const mic=$('#microphone'),status=$('#callStatus')
  const devices=$('#micDevice'),meter=$('#micLevel'),picker=$('#micInput')
@@ -853,7 +859,8 @@ function setupConversation(){
   $('#chatLimit').textContent=rate.value==='often'?
    'Redet auch nach drei Beiträgen weiter, bis Du stoppst.':'Wartet nach drei eigenen Beiträgen auf Dich.'
   $('#chatPresence').textContent=face.checked?
-   'Die Kamera bleibt lokal. Ohne Gesicht pausiert die Figur.':'Ein Kamerabild ist zum Plaudern nicht nötig.'
+   'Beim Start geht die Kamera an. Ohne Gesicht pausieren Geschichten. Nach einer Ansprache fragt die Figur einmal nach.':
+   'Ohne Kamera genügt das Mikrofon. Nach einer Ansprache kann die Figur bei einem Geräusch nachfragen.'
   $('#chatOnline').hidden=!(call?.remote??dialogSelection().endsWith(':free'))
  }
  panel.addEventListener('beforetoggle',e=>{
@@ -867,6 +874,8 @@ function setupConversation(){
  function stopChat(){
   if(!call?.companion)return
   call.companion=null
+  call.presence=newPresence()
+  call.silent=true
   attention.companion=null
   if(call.turn?.cue){interrupt();state('ready')}
   updatePanel()
@@ -877,6 +886,7 @@ function setupConversation(){
   else stopChat()
  })
  function startChat(session){
+  session.silent=false
   session.companion=attention.companion=newCompanion(rate.value)
   session.companion.needsFace=face.checked
   session.cameraReady=tracking()
@@ -890,20 +900,23 @@ function setupConversation(){
   else enter(undefined,[],true)
  }
  function chatTick(session){
-  if(call!==session||!session.companion)return
-  const {needsFace}=session.companion
+  if(call!==session||session.silent||(!session.companion&&!tracking()&&session.turn?.cue?.kind!=='check'))return
+  const needsFace=session.companion?.needsFace
   if(needsFace&&!tracking())return
   session.cameraReady=tracking()
   const now=performance.now()
   const absent=needsFace&&attention.absent(now)
-  if(session.turn?.cue&&absent){
+  const checking=session.turn?.cue?.kind==='check'
+  if(session.turn?.cue&&(checking?tracking()&&attention.present(now):absent)){
    // Auch das Verschwinden während der eigenen Pointe zählt als Weggehen.
    if(!session.turn.playing||media.currentTime<.5)session.thread=null
    interrupt()
    state('ready')
   }
   const idle=session.ready&&!session.turn&&mic.dataset.state==='ready'&&!document.hidden
-  const cue=session.companion.poll(now,!needsFace||attention.present(now),absent,idle)
+  const healthy=idle&&now-session.lastFrame<1200&&!session.mic?.getAudioTracks()[0]?.muted
+  const check=session.presence.poll(now,tracking()?attention.absent(now):null,healthy)
+  const cue=check||session.companion?.poll(now,!needsFace||attention.present(now),absent,idle)
   if(!cue)return
   state('thinking')
   answer(session,'',false,cue)
@@ -930,9 +943,11 @@ function setupConversation(){
   devices.disabled=false
  }
  function monitor(session,data){
-  let peak=0
-  for(const x of new Int16Array(data))peak=Math.max(peak,Math.abs(x))
+  let peak=0,power=0
+  const samples=new Int16Array(data)
+  for(const x of samples){peak=Math.max(peak,Math.abs(x));power+=x*x}
   const now=session.lastFrame=performance.now()
+  session.presence.level(now,Math.sqrt(power/samples.length),mic.dataset.state==='ready'&&!session.turn)
   if(peak>32){
    session.signalAt=now
    if(session.warning==='quiet'&&mic.dataset.state==='ready')state('ready','Signal da · Sprich mit mir')
@@ -1036,10 +1051,12 @@ function setupConversation(){
   turn.cue=cue
   const cut=cue?null:session.cut
   const opening=cue&&chatOpening(cue,session)
-  const playState={cue,opening,aside:session.aside,mood:cue?.mood||(session.wasCut&&session.companion?'genervt':session.companion?.moodAt(performance.now()))}
+  if(cue&&!opening&&cue.kind!=='check')cue.subject=chatSubjects[session.memory.nextTopic()]
+  const playState={cue,opening,memory:session.memory,aside:session.aside,mood:cue?.mood||(session.wasCut&&session.companion?'genervt':session.companion?.moodAt(performance.now()))}
   let flowing
   const firstWords=new Promise(resolve=>flowing=resolve)
-  const lines=dialogueLines(session.history,input,turn.signal,cut,()=>{},session.model,flowing,session.fast,playState)
+  const generate=()=>dialogueLines(session.history,input,turn.signal,cut,()=>{},session.model,flowing,session.fast,playState)
+  const lines=cue?freshRemarks(generate,playState,turn.signal):generate()
   turn.signal.onabort=()=>lines.return().catch(()=>{})
   // Während die Stimme einen Satz erzeugt, den nächsten schon lesen.
   // Das gilt auch für die eigentliche Antwort hinter dem Zwischenruf.
@@ -1053,6 +1070,12 @@ function setupConversation(){
   }
   turn.fail=e=>{
    if(session.turn===turn&&call===session){
+    if(cue){
+     interrupt()
+     session.companion?.wait(performance.now())
+     state('ready','Plaudern pausiert kurz. Ich höre weiter zu.',true)
+     return
+    }
     exit(e instanceof TypeError?'Lokales Qwen nicht erreichbar. Ollama prüfen.':e.message||'Stimme konnte nicht starten.')
    }
   }
@@ -1065,6 +1088,8 @@ function setupConversation(){
    media.onended=()=>{
     if(call!==session||session.turn!==turn)return
     end()
+    session.memory.record(input,take.text)
+    memoryInfo()
     if(cue){
      session.aside=[...(session.aside||[]),take.text].slice(-2)
     }else{
@@ -1184,15 +1209,17 @@ function setupConversation(){
    case 'end':
     session.requested=false
     if(session.lastWords){
-     if(/^(?:bitte )?(?:sei (?:mal )?(?:still|ruhig)|ruhe|stopp?|hör auf(?: zu (?:reden|quatschen))?|halt (?:mal )?(?:den mund|die klappe))[.! ]*$/iu.test(session.lastWords.trim())&&session.companion){
+     if(/^(?:bitte )?(?:sei (?:mal )?(?:still|ruhig)|ruhe|stopp?|hör auf(?: zu (?:reden|quatschen))?|halt (?:mal )?(?:den mund|die klappe))[.! ]*$/iu.test(session.lastWords.trim())&&(session.companion||tracking())){
       interrupt()
       stopChat()
+      session.silent=true
       session.wasCut=false
       session.cut=null
       state('ready')
       break
      }
      session.thread=null
+     session.presence.addressed(performance.now())
      session.companion?.heard(performance.now(),session.lastWords,session.wasCut)
     }
     session.wasCut=false
@@ -1217,7 +1244,8 @@ function setupConversation(){
   media.pause()
   clearRoleTrial()
   const model=dialogSelection(),remote=model.endsWith(':free')
-  const session=call={model,remote,take:active,time:media.currentTime,draft:words.value,preview,disabled:play.disabled,
+  const memory=openMemory(avatarIds[avatarIndex],$('#remember').checked,!remote||$('#shareMemory').checked)
+  const session=call={model,remote,memory,presence:newPresence(),take:active,time:media.currentTime,draft:words.value,preview,disabled:play.disabled,
    early:remote&&$('#earlyDialog').checked,fast:remote&&$('#fastDialog').checked,
    rescue:$('#rescueVoice').checked,
    voice:voiceSelect.value,style:voiceSelect.value==='piper'?$('#voiceStyle').value:'klar',
@@ -1304,11 +1332,15 @@ function setupConversation(){
  mic.onclick=()=>call?exit():enter(undefined,[],$('#chatAuto').checked)
  devices.onchange=()=>{
   if(!call)return
-  const {history,companion,aside}=call,id=devices.value
+  const {history,companion,aside,memory,presence,silent}=call,id=devices.value
   // Angefangene Äußerung und Audiopuffer verwerfen, abgeschlossene Runden behalten.
   exit('',true)
   enter(id,history)
-  if(call){call.companion=attention.companion=companion;call.aside=aside;updatePanel()}
+  if(call){
+   attention.companion=companion
+   Object.assign(call,{companion,aside,memory,presence,silent})
+   updatePanel()
+  }
  }
  mic.disabled=false
  document.addEventListener('keydown',e=>{
