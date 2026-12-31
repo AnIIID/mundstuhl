@@ -733,8 +733,12 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
     const clip=dialog?.clip
     const packets=partIndex===0&&clip?.id===id&&clip.text===part?await clip.ready:null
     stream.signal.throwIfAborted()
-    if(packets)for(const packet of packets)receive(packet)
-    else await qwenRequest(id,part,stream.signal,receive)
+    if(packets){
+     for(const packet of packets)receive(packet)
+     // Eine vollständige längere Replik deckt den Start des nächsten
+     // GPU-Auftrags bereits ab. Kurze Konter brauchen dessen Vorrat.
+     if((buffer.bufferedTime-base)/speed>=2.4)start()
+    }else await qwenRequest(id,part,stream.signal,receive)
    }
    stream.signal.throwIfAborted()
    if(buffer.bufferedTime<=base)throw Error('Stimme hat keinen Ton geliefert.')
