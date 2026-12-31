@@ -116,6 +116,19 @@ export default async ({cdp,goto,eval:ev,sleep,select,click,fill,screenshot})=>{
  assert.equal(await ev('cloud.length'),4)
  assert.ok(await ev("$('#callStatus').hidden"))
  await click('#microphone')
+ // Nach dem ersten Satz darf kein zweiter Sprecher einsetzen.
+ const deadlines=await ev(`(async()=>{
+  const results=[]
+  for(const kind of ['hang','tail']){
+   window.mode=kind
+   const before=performance.now(),words=[]
+   for await(const reply of dialogueLines([],'Wie spät ist es?',new AbortController().signal,null,()=>{},dialogSelection(),()=>{}))words.push(reply.text)
+   results.push({kind,words,ms:Math.round(performance.now()-before)})
+  }
+  return results
+ })()`)
+ assert.deepEqual(deadlines.map(d=>d.words),[['Lokal hier.'],['Moin!']])
+ assert.ok(deadlines[0].ms<4500&&deadlines[1].ms<3500,JSON.stringify(deadlines))
  await click('#fastDialog')
  await ev(`window.ear=null;window.aborted=false;window.mode='hang';window.answers=[]
   speakQwen=async (...args)=>{
@@ -156,7 +169,7 @@ export default async ({cdp,goto,eval:ev,sleep,select,click,fill,screenshot})=>{
  await click('#characterReset')
  assert.ok(await ev("openMemory('ghulfrau',true,true).previous.length===1"))
  assert.ok(await ev("dialogSelection()==='qwen3:4b'&&$('#recallModel').hidden&&$('#chatRate').value==='normal'&&!$('#rescueVoice').checked"))
- return {good,permission:'Freigabe, Favorit, Figurenwechsel, Widerruf, Standard',confirmed:1,early:'Korrektur, Wiederverwendung und Widerruf geprüft'}
+ return {good,deadlines,permission:'Freigabe, Favorit, Figurenwechsel, Widerruf, Standard',confirmed:1,early:'Korrektur, Wiederverwendung und Widerruf geprüft'}
 }
 
 function mock(){
@@ -183,6 +196,10 @@ function mock(){
    const push=s=>c.enqueue(new TextEncoder().encode(s))
    push(first.slice(0,7))
    push(first.slice(7))
+   if(window.mode==='tail'){
+    options.signal.addEventListener('abort',()=>c.error(options.signal.reason),{once:true})
+    return
+   }
    push(rest)
    c.close()
   }}))

@@ -510,7 +510,7 @@ async function modelInfo(){
  if(model!==$('#dialogModel').value)return
  note.textContent=!info||info.models&&!info.models.includes(model)?'Studio über Mundstuhl.cmd aktualisieren. Ersatz ist Qwen3 4B.':
   !info.ready?'OPENROUTER_API_KEY fehlt in Windows. Ersatz ist Qwen3 4B.':
-  $('#allowDialog').checked?'Bei Ausfall übernimmt Qwen3 4B lokal.':'Ohne Freigabe antwortet Qwen3 4B lokal.'
+  $('#allowDialog').checked?'Bei Ausfall übernimmt Qwen3 4B lokal. Im Gespräch gilt das auch nach 3,5 Sekunden ohne ersten Satz.':'Ohne Freigabe antwortet Qwen3 4B lokal.'
 }
 async function tryRole(){
  if(roleTrial)return clearRoleTrial()
@@ -737,7 +737,10 @@ async function* dialogueLines(history,input,signal,cut,report=()=>{},model=dialo
    return m.role==='assistant'?{role:m.role,content:wrap(m.content)}:m
   })
   const deadline=new AbortController()
-  const timer=setTimeout(()=>deadline.abort(),8000)
+  // In der Rollenprobe darf der Anbieter länger brauchen. Im Gespräch
+  // darf auch ein hängender Folgesatz die Audiouhr nicht offen halten.
+  const live=!!onText
+  let timer=setTimeout(()=>deadline.abort(),live?3500:8000)
   // Dieselbe Rolle und Historie, genau ein Sprecher. Erst ein vollständig
   // lesbarer lokaler Satz darf die Wartezeit auf den Anbieter verkürzen.
   const backup=new AbortController()
@@ -763,6 +766,7 @@ async function* dialogueLines(history,input,signal,cut,report=()=>{},model=dialo
     backup.abort()
     report(modelLabel(model))
     yield entry
+    if(live)timer=setTimeout(()=>deadline.abort(),2500)
    }
    if(started)return
    throw Error('Unlesbare Antwort')
@@ -1060,11 +1064,17 @@ function setupConversation(){
   turn.signal.onabort=()=>lines.return().catch(()=>{})
   // Während die Stimme einen Satz erzeugt, den nächsten schon lesen.
   // Das gilt auch für die eigentliche Antwort hinter dem Zwischenruf.
-  let pending=lines.next()
+  let last=false
+  turn.last=()=>last
+  const read=()=>lines.next().then(result=>{
+   last=result.done
+   return result
+  })
+  let pending=read()
   turn.next=async()=>{
    const line=await pending
    if(line.done||turn.signal.aborted)return
-   pending=lines.next()
+   pending=read()
    pending.catch(()=>{}) // Bei Abbruch gibt es keinen weiteren Leser.
    return line.value
   }
@@ -1127,7 +1137,7 @@ function setupConversation(){
      if(index===replies.length)replies.push(turn.next())
      return replies[index++]
     }
-    return speak(id,{signal:turn.signal,release:turn.release,next,fail:turn.fail,
+    return speak(id,{signal:turn.signal,release:turn.release,next,last:()=>turn.last()&&index===replies.length,fail:turn.fail,
      started:take=>{clearTimeout(timer);turn.started(take)}})
    }
    turn.release.then(()=>{

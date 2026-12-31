@@ -380,6 +380,15 @@ async function alignSection(section,samples,signal){
   }
  }
 }
+// Maßgeblich ist der gemessene Zeitpunkt. Bei langsam gesprochenen Sätzen
+// kann die Schätzung schon zu Ende sein, während ganze Wörter noch folgen.
+function liveMarks(old,fitted,shown){
+ return fitted.map((mark,i)=>{
+  if(mark[0]>shown)return mark
+  return old[i][0]<=shown?old[i]:[shown,...mark.slice(1)]
+ })
+}
+
 function timingLabel(sections){
  const n=sections.filter(s=>s.timing==='ctc-ipa').length
  const total=sections.filter(s=>s.timing!=='sch').length
@@ -557,7 +566,7 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
   // Erst ein bestätigtes Satzende gibt das vorbereitete Audio frei.
   let queued=false
   // Die Antwortgeschwindigkeit hängt stark von der gemeinsamen GPU ab.
-  // Erst zwei echte Lieferintervalle beobachten. Ein langsamer Start
+  // Die ersten Lieferintervalle beobachten. Ein langsamer Start
   // soll nicht die gesamte Geschichte blockieren. Auch spätere Blöcke
   // zählen für die Reserve, einschließlich der Kosten für Satzwechsel.
   let firstPacket,afterFirst=0,intervals=0,slow=false
@@ -569,10 +578,14 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
     afterFirst=player.bufferedTime
     return false
    }
-   if(++intervals<2||player.bufferedTime<.60)return false
+   intervals++
+   if(player.bufferedTime<.60)return false
    const produced=(player.bufferedTime-afterFirst)/speed
    const cost=(performance.now()-firstPacket)/(produced*1000)
-   if(!slow&&cost<=.90)return true
+   // Bei schneller Lieferung reichen zwei volle Pakete. Einen einzigen
+   // langsamen Abstand noch nicht auf die komplette Antwort hochrechnen.
+   if(intervals===1)return cost<=.68&&player.bufferedTime/speed>=.6
+   if(cost<=.90)return true
    slow=true
    // Bei knapper Leistung etwa eine Satzlänge vorhalten, dazu den
    // beobachteten Rückstand für die nächsten zwölf Sekunden Sprache.
@@ -659,13 +672,8 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
     const fitted=fitSpeechPauses(track,pauses,end)
     if(!fitted)return false
     const elapsed=player.currentTime-startTime
-    // Bereits dargestellte Laute nicht wiederholen. Die Zeitachse der
-    // Mundformen hängt im Cache an cues und muss neu aufgebaut werden.
-    section.marks=fitted.marks.map((mark,i)=>{
-     const old=section.marks[i]
-     if(old[0]<=elapsed)return old
-     return mark[0]<elapsed?[elapsed,...mark.slice(1)]:mark
-    })
+    // Die Zeitachse der Mundformen hängt im Cache an cues.
+    section.marks=liveMarks(section.marks,fitted.marks,elapsed)
     estimateEnd=fitted.duration
     section.cues=[[estimateEnd,'X']]
     return true
@@ -707,10 +715,20 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
    if(buffer.bufferedTime<=base)throw Error('Stimme hat keinen Ton geliefert.')
    const length=buffer.bufferedTime-base
    // Jede Passage beginnt am tatsächlichen Ende der vorherigen.
-   // Bereits gezeigte Lautzentren bei der Korrektur stehen lassen.
+   // Die Korrektur muss auch bei bereits abgelaufener Schätzung greifen.
    const end=buffer.speechEnd>base?buffer.speechEnd-base:length
    const elapsed=Math.max(0,player.currentTime-startTime)
-   if(!track.measured&&!adjust(end)&&elapsed<estimateEnd){
+   // Ein vollständiger einzelner Satz braucht keinen weiteren Vorrat.
+   // Das folgende Generator-Ergebnis ist bereits parallel angefordert.
+   if(dialog&&!queued&&partIndex===parts.length-1&&dialog.last?.())start()
+   const needsScale=!track.measured&&!adjust(end)
+   if(needsScale&&dialog&&track.duration>0&&end>estimateEnd+.24&&elapsed>estimateEnd*.65){
+    // Wenig Restspur oder komplett verbraucht. Über die volle Dauer
+    // schätzen, statt den letzten Konsonanten sekundenlang zu dehnen.
+    const fitted=track.marks.map(([t,...rest])=>[t*end/track.duration,...rest])
+    section.marks=liveMarks(section.marks,fitted,elapsed)
+    section.cues=[[length,'X']]
+   }else if(needsScale&&elapsed<estimateEnd){
     const scale=(end-elapsed)/(estimateEnd-elapsed)
     section.marks=section.marks.map(([t,...rest])=>[t<=elapsed?t:elapsed+(t-elapsed)*Math.max(0,scale),...rest])
     section.cues=[[length,'X']]
@@ -727,11 +745,7 @@ async function speakQwen(text,id,audition=false,sent=null,originalText=text,styl
      const fitted=await alignSection(section,samples,AbortSignal.any([stream.signal,AbortSignal.timeout(600)]))
      const shown=player.paused?-1:player.currentTime-startTime+.045
      if(shown<length){
-      section.marks=fitted.marks.map((mark,i)=>{
-       const old=section.marks[i]
-       if(old[0]<=shown)return old
-       return [Math.max(shown,mark[0]),...mark.slice(1)]
-      })
+      section.marks=liveMarks(section.marks,fitted.marks,shown)
       section.cues=fitted.cues
       section.timing=shown>0?'live-ctc':'ctc-ipa'
      }

@@ -631,7 +631,7 @@ function watchful(t,clock){
  // Beim ersten Ton die letzte Haltung kurz lösen. Ein manueller
  // Zeitsprung bleibt dagegen immer auf der reinen Medienuhr.
  if(entryPose&&clock<.62){
-  const carry=1-ease(clock/(actingCues(active)[0]?.short ? .19 : .62))
+  const carry=1-ease(clock/(!active.conversation&&actingCues(active)[0]?.short ? .19 : .62))
   for(const key of ['yaw','pitch','roll','brow','knit','blink','lookX','lookY','lift']){
    f[key]+=carry*(entryPose[key]-f[key])
   }
@@ -838,6 +838,26 @@ function driveLips(section,local,p,t){
   }
  }
 }
+// Nur im Gespräch und außerhalb der Reichweite aller Lautziele.
+// Stimmhafte Energie fängt fehlende oder verspätete Marken und Lachen ab.
+// Ein echter Verschluss, Rauschen oder ein gehaltenes U behalten Vorrang.
+function bridgeVoice(section,local,p,t){
+ if(!section||active.piper||!media.vowelAt||!isActor()||!['gewebe','druck'].includes(artMode))return
+ const phones=articulation.track(section.marks).phones
+ let distance=Infinity
+ for(const ph of phones)distance=Math.min(distance,Math.abs(ph.at-local))
+ if(distance<.13)return
+ const ease=x=>clamp(x)**2*(3-2*clamp(x))
+ const strength=media.vowelAt(t,t)*ease((distance-.13)/.095)*ease(local/.07)*
+  ease(((section.duration??Infinity)-local)/.09)
+ if(strength<=0)return
+ const open=(4+12*media.breathAt(t).amplitude)*strength
+ const extra=Math.max(0,open-p.gap)
+ p.gap+=extra
+ p.flank=(p.flank??0)+extra*.86
+ p.angle=(p.angle??0)+extra*.007
+ if(p.tissue)p.tissue.gap=Math.max(p.tissue.gap,open)
+}
 // Der Ghul zieht das Kinn zur linken Bildseite und hält dort den
 // Mundwinkel höher. Der Lippenspalt und die Zahnkontakte bleiben vorgegeben.
 function ghoulJaw(p,section,t,drive){
@@ -896,6 +916,7 @@ function paint(t=media?.currentTime||0,eyeTime=t){
  // Stille im bereits gepufferten Ton auch vor dem Satzende berücksichtigen.
  if(active.qwen&&!active.aligned&&!preview&&!neutral){
   driveLips(section,local,p,t)
+  if(active.conversation)bridgeVoice(section,local,p,t)
  }
  // Die Blickrichtung des Sprechers ist kein Ziel im Raum des Betrachters.
  p.lookX=gazeTarget.x
@@ -1069,6 +1090,7 @@ function jump(t){
  media.currentTime=clamp(t,0,media.duration)
  paint(media.currentTime)
 }
+let frameCheck
 function playing(on){
  resetSkinStats()
  if(on){
@@ -1078,18 +1100,31 @@ function playing(on){
   }
   stopIdle()
  }
+ clearInterval(frameCheck)
  cancelAnimationFrame(timer)
  play.setAttribute('aria-label',on?'Pause':'Abspielen')
  $('#play use').setAttribute('href',on?'#pause':'#start')
  let shown=-1
- function tick(){
+ function update(){
   const time=media.currentTime
   // Die Messwerte bleiben einzeln anwählbar. Dazwischen die
   // Kopfdrehung zur tatsächlichen Medienzeit darstellen.
   if(!media.seeking&&time!==shown){paint(time);shown=time}
+ }
+ function tick(){
+  update()
   timer=requestAnimationFrame(tick)
  }
- if(on)timer=requestAnimationFrame(tick)
+ if(!on)return
+ if(active.conversation){
+  // Chrome kann selbst bei sichtbarem Tab Bildtermine auslassen. Nur
+  // dann nachziehen, dieselbe Audiouhr nutzen und nie Bilder nachholen.
+  update()
+  frameCheck=setInterval(()=>{
+   if(!document.hidden&&!media.paused&&media.currentTime-shown>.040)update()
+  },25)
+ }
+ timer=requestAnimationFrame(tick)
 }
 $('#stop').onclick=()=>{
  stopAnalysis()

@@ -4,7 +4,7 @@
 - figuren-mimik.mjs legt je Figur eine Tafel mit allen Stimmungen und Grenzhaltungen nach ergebnis/vergleich/.
 - ghoul-mesh.mjs für Büsten, Player und V2.
 - konversation.mjs wie bildrig.mjs mit lokalem Piper-Zeitmodell und GNM. MUNDSTUHL_ERIC=1 testet zusätzlich Qwen.
-- freisprechen.mjs mit Testmikro und MUNDSTUHL_DIALOG (piper oder qwen:aiden).
+- freisprechen.mjs mit Testmikro und MUNDSTUHL_DIALOG (piper oder qwen:aiden). freisprechfluss.mjs für verspätete Lautmarken und Bildausfall.
 - blickkontakt.mjs und plaudern.mjs mit Testkamera. plauderpausen.mjs per Node.
 - ghoul-haut-v2.mjs wie ghoul-dehnung.mjs starten. Prüft Layout, Kontakt, Kinn und Kanten.
 - ghoul-dehnung.mjs wie bildrig.mjs mit --timeout 180000. Prüft Kinnnetze, Kiefer und Wangen über Diego1.
